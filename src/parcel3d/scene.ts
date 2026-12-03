@@ -61,6 +61,12 @@ const TOP_ROWS = 10;
 const BITS = 28;
 /** Corners round each bit. */
 const FLAKE = 6;
+/**
+ * The most pixels a small picture may be drawn with when it is drawn finer
+ * than the screen. Low power: what the recipient's page draws on a phone
+ * already (375 x 536 at 1.75 is 615 000).
+ */
+const PIXEL_BUDGET = { full: 1_600_000, lowPower: 650_000 };
 
 export interface SceneCallbacks {
   /** The bow was pulled far enough (or tapped) to untie. */
@@ -526,7 +532,7 @@ export class ParcelScene {
     const { container, lowPower } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.75 : 2));
+    this.renderer.setPixelRatio(this.pixelRatioFor(container.clientWidth, container.clientHeight));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -1083,7 +1089,8 @@ export class ParcelScene {
     this.scene.add(this.ribbon);
 
     const [tagCanvas] = makeCanvas(640, 352);
-    const tagTexture = texture(tagCanvas);
+    // Mipmapped: the tag is small on screen, and its words would break up.
+    const tagTexture = texture(tagCanvas, true, true);
     const tagMaterial = new THREE.MeshStandardMaterial({
       map: tagTexture,
       alphaTest: 0.5,
@@ -1829,9 +1836,32 @@ export class ParcelScene {
     this.frame = requestAnimationFrame(this.tick);
   };
 
+  /**
+   * How finely the picture is drawn. A full-size picture is drawn at the
+   * screen's own density (at most 2, or 1.75 on a modest GPU), as before. A
+   * small one (the front page on a narrow window or a phone, the preview) is
+   * drawn finer, up to twice the screen's density (at most 3, or 2 on a modest
+   * GPU), and the browser scales it down: the parcel, its print and the words
+   * on the tag stay crisp instead of going soft. It never draws more pixels
+   * than PIXEL_BUDGET, which is less than the full-size picture costs on that
+   * kind of device already.
+   */
+  private pixelRatioFor(w: number, h: number): number {
+    const screen = window.devicePixelRatio || 1;
+    const lowPower = this.options.lowPower;
+    const base = Math.min(screen, lowPower ? 1.75 : 2);
+    if (w <= 0 || h <= 0) return base;
+    const afford = Math.sqrt((lowPower ? PIXEL_BUDGET.lowPower : PIXEL_BUDGET.full) / (w * h));
+    const finer = Math.min(afford, screen * 2, lowPower ? 2 : 3);
+    // In eighths, so a slightly different size does not reallocate the canvas.
+    return Math.max(base, Math.floor(finer * 8) / 8);
+  }
+
   private fit() {
     const { clientWidth: w, clientHeight: h } = this.options.container;
     if (w === 0 || h === 0) return;
+    const ratio = this.pixelRatioFor(w, h);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     const narrow = w / h < 0.9;
