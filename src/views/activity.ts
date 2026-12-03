@@ -2,23 +2,26 @@
  * What has happened to a sent gift, for the sender's page. Built from three
  * sources that overlap: the gift's stored state (from loading it), the
  * room's full event log (sent on every connect and reconnect), and live
- * events. Every redemption, unlock and note appears once however many of
- * those sources report it. No DOM here: runs in tests.
+ * events. Every redemption, unlock, note and reaction appears once however
+ * many of those sources report it. No DOM here: runs in tests.
  */
 import type { Gift, GiftState } from "../../shared/gift";
-import { REACTIONS, type Phase, type Reaction, type RoomEvent } from "../../shared/protocol";
+import type { Phase, Reaction, RoomEvent } from "../../shared/protocol";
 
 export type Entry =
   | { key: "opened"; kind: "opened" }
   | { key: string; kind: "redeemed"; objectId: string; index: number }
   | { key: string; kind: "unlocked"; objectId: string }
-  | { key: string; kind: "note"; text: string };
+  | { key: string; kind: "note"; text: string }
+  | { key: string; kind: "reacted"; reaction: Reaction };
+
+/** What came back from them: a note or a reaction, each a reply of its own. */
+export type Reply = Extract<Entry, { kind: "note" | "reacted" }>;
 
 export interface Activity {
   phase: Phase;
   /** In the order things happened; unique by key. */
   entries: Entry[];
-  reactions: Record<Reaction, number>;
 }
 
 /** A live event, as the room's handlers deliver them. */
@@ -29,12 +32,6 @@ export type LiveEvent =
   | { k: "react"; kind: Reaction }
   | { k: "note"; text: string };
 
-function noReactions(): Record<Reaction, number> {
-  const counts = {} as Record<Reaction, number>;
-  for (const kind of REACTIONS) counts[kind] = 0;
-  return counts;
-}
-
 const OPENED: Entry = { key: "opened", kind: "opened" };
 
 function redeemKey(objectId: string, index: number): string {
@@ -43,6 +40,19 @@ function redeemKey(objectId: string, index: number): string {
 
 function unlockKey(objectId: string): string {
   return `unlock:${objectId}`;
+}
+
+/**
+ * Notes and reactions are keyed by their place among their own kind, the
+ * same whether they came in the full log or one at a time, so a key names
+ * the same reply on every load of the page.
+ */
+function noteKey(n: number): string {
+  return `note:${n}`;
+}
+
+function reactKey(n: number): string {
+  return `react:${n}`;
 }
 
 function has(entries: readonly Entry[], key: string): boolean {
@@ -70,7 +80,7 @@ function fromState(state: GiftState | null): Entry[] {
 
 /** Before the room has said anything: what loading the gift told us. */
 export function initialActivity(state: GiftState | null): Activity {
-  return { phase: "wrapped", entries: withOpened(fromState(state), "wrapped"), reactions: noReactions() };
+  return { phase: "wrapped", entries: withOpened(fromState(state), "wrapped") };
 }
 
 /**
@@ -80,8 +90,8 @@ export function initialActivity(state: GiftState | null): Activity {
  */
 export function applySync(state: GiftState | null, events: readonly RoomEvent[], phase: Phase): Activity {
   const entries: Entry[] = [];
-  const reactions = noReactions();
   let notes = 0;
+  let reactions = 0;
   let opened = phase === "open";
   for (const event of events) {
     switch (event.k) {
@@ -99,17 +109,17 @@ export function applySync(state: GiftState | null, events: readonly RoomEvent[],
         break;
       }
       case "note":
-        entries.push({ key: `note:${notes++}`, kind: "note", text: event.text });
+        entries.push({ key: noteKey(notes++), kind: "note", text: event.text });
         break;
       case "react":
-        reactions[event.kind] += 1;
+        entries.push({ key: reactKey(reactions++), kind: "reacted", reaction: event.kind });
         break;
       case "tear":
         break;
     }
   }
   for (const entry of fromState(state)) if (!has(entries, entry.key)) entries.push(entry);
-  return { phase, entries: withOpened(entries, opened ? "open" : phase), reactions };
+  return { phase, entries: withOpened(entries, opened ? "open" : phase) };
 }
 
 /** One live event, on top of what is already known. */
@@ -131,18 +141,43 @@ export function applyLive(activity: Activity, event: LiveEvent): Activity {
     }
     case "note": {
       const notes = activity.entries.filter((e) => e.kind === "note").length;
-      const entry: Entry = { key: `note:${notes}`, kind: "note", text: event.text };
+      const entry: Entry = { key: noteKey(notes), kind: "note", text: event.text };
       return { ...activity, entries: withOpened([...activity.entries, entry], activity.phase) };
     }
-    case "react":
-      return { ...activity, reactions: { ...activity.reactions, [event.kind]: activity.reactions[event.kind] + 1 } };
+    case "react": {
+      const reactions = activity.entries.filter((e) => e.kind === "reacted").length;
+      const entry: Entry = { key: reactKey(reactions), kind: "reacted", reaction: event.kind };
+      return { ...activity, entries: withOpened([...activity.entries, entry], activity.phase) };
+    }
   }
+}
+
+export function isReply(entry: Entry): entry is Reply {
+  return entry.kind === "note" || entry.kind === "reacted";
+}
+
+/**
+ * The replies this browser has not shown yet, oldest first, split into the
+ * few most recent to play now and the rest, which are only marked as seen.
+ */
+export function repliesToPlay(entries: readonly Entry[], seen: ReadonlySet<string>, most: number): { play: Reply[]; skip: Reply[] } {
+  const waiting = entries.filter(isReply).filter((e) => !seen.has(e.key));
+  const cut = Math.max(0, waiting.length - Math.max(0, most));
+  return { play: waiting.slice(cut), skip: waiting.slice(0, cut) };
 }
 
 /** Whether the recipient has got into the box. */
 export function isOpened(activity: Activity): boolean {
   return activity.phase === "open" || has(activity.entries, OPENED.key);
 }
+
+/** A reaction as a line of its own, worded like the other entries. */
+export const REACTION_LINE: Record<Reaction, string> = {
+  confetti: "Sent you confetti",
+  heart: "Sent you love",
+  clap: "Sent you a bravo",
+  wow: "Sent you a wow",
+};
 
 /** The words for one entry, using the gift's own text where there is some. */
 export function describeEntry(entry: Entry, gift: Gift | null): { line: string; quote?: string } {
@@ -161,5 +196,7 @@ export function describeEntry(entry: Entry, gift: Gift | null): { line: string; 
     }
     case "note":
       return { line: "Sent you a note", quote: entry.text };
+    case "reacted":
+      return { line: REACTION_LINE[entry.reaction] };
   }
 }

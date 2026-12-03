@@ -6,6 +6,7 @@ import {
   describeEntry,
   initialActivity,
   isOpened,
+  repliesToPlay,
   type Activity,
   type LiveEvent,
 } from "../../src/views/activity";
@@ -35,33 +36,63 @@ describe("sender activity", () => {
 
   it("builds everything from the room log, in order", () => {
     const a = applySync(null, LOG, "open");
-    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "note:0", "unlock:ticket1"]);
-    expect(a.reactions).toEqual({ confetti: 0, heart: 2, clap: 0, wow: 0 });
+    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "react:0", "react:1", "note:0", "unlock:ticket1"]);
     expect(a.phase).toBe("open");
   });
 
   it("does not count what both the state and the log report twice", () => {
     const state = { redeemed: { coupons1: [1, 2] }, unlocked: ["ticket1"] };
     const a = applySync(state, LOG, "open");
-    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "note:0", "unlock:ticket1", "redeem:coupons1:2"]);
+    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "react:0", "react:1", "note:0", "unlock:ticket1", "redeem:coupons1:2"]);
   });
 
   it("ignores live events it already knows, and adds new ones", () => {
     let a = applySync(null, LOG, "open");
     a = live(a, { k: "redeem", objectId: "coupons1", index: 1 }, { k: "unlock", objectId: "ticket1" });
-    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "note:0", "unlock:ticket1"]);
+    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "react:0", "react:1", "note:0", "unlock:ticket1"]);
     a = live(a, { k: "redeem", objectId: "coupons1", index: 0 }, { k: "note", text: "Again" }, { k: "react", kind: "wow" });
-    expect(keys(a)).toEqual(["opened", "redeem:coupons1:1", "note:0", "unlock:ticket1", "redeem:coupons1:0", "note:1"]);
-    expect(a.reactions.wow).toBe(1);
+    expect(keys(a)).toEqual([
+      "opened",
+      "redeem:coupons1:1",
+      "react:0",
+      "react:1",
+      "note:0",
+      "unlock:ticket1",
+      "redeem:coupons1:0",
+      "note:1",
+      "react:2",
+    ]);
+    expect(a.entries.at(-1)).toEqual({ key: "react:2", kind: "reacted", reaction: "wow" });
   });
 
-  it("a reconnect's full log replaces live counts instead of adding to them", () => {
+  it("a reconnect's full log replaces what came live, under the same keys", () => {
     let a = applySync(null, LOG.slice(0, 5), "open");
     a = live(a, { k: "react", kind: "heart" }, { k: "note", text: "Thank you!" });
-    expect(a.reactions.heart).toBe(2);
     const again = applySync(null, LOG, "open");
-    expect(again.reactions.heart).toBe(2);
-    expect(again.entries.filter((e) => e.kind === "note")).toHaveLength(1);
+    const replies = (x: Activity) => x.entries.filter((e) => e.kind === "reacted" || e.kind === "note");
+    expect(replies(again)).toEqual(replies(a));
+    expect(again.entries.filter((e) => e.kind === "reacted")).toHaveLength(2);
+  });
+
+  it("keeps every reaction as its own entry, in order among the rest", () => {
+    const a = applySync(
+      null,
+      [
+        { k: "phase", at: 1, phase: "open" },
+        { k: "react", at: 2, by: "p1", kind: "confetti" },
+        { k: "note", at: 3, by: "p1", text: "Oh" },
+        { k: "react", at: 4, by: "p1", kind: "confetti" },
+        { k: "react", at: 5, by: "p1", kind: "clap" },
+      ],
+      "open",
+    );
+    expect(a.entries.map((e) => describeEntry(e, GIFT).line)).toEqual([
+      "Opened the box",
+      "Sent you confetti",
+      "Sent you a note",
+      "Sent you confetti",
+      "Sent you a bravo",
+    ]);
   });
 
   it("keeps two notes with the same words as two notes", () => {
@@ -86,10 +117,45 @@ describe("sender activity", () => {
     expect(a.entries.map((e) => describeEntry(e, GIFT))).toEqual([
       { line: "Opened the box" },
       { line: "Redeemed a promise", quote: "A long walk" },
+      { line: "Sent you love" },
+      { line: "Sent you love" },
       { line: "Sent you a note", quote: "Thank you!" },
       { line: "Revealed the ticket", quote: "Two seats at the Tron" },
     ]);
     const unknown = { key: "redeem:gone:9", kind: "redeemed" as const, objectId: "gone", index: 9 };
     expect(describeEntry(unknown, GIFT)).toEqual({ line: "Redeemed a promise" });
+  });
+});
+
+describe("repliesToPlay", () => {
+  const a = applySync(
+    null,
+    [
+      { k: "phase", at: 1, phase: "open" },
+      { k: "redeem", at: 2, objectId: "coupons1", index: 0 },
+      { k: "react", at: 3, by: "p1", kind: "heart" },
+      { k: "note", at: 4, by: "p1", text: "One" },
+      { k: "react", at: 5, by: "p1", kind: "wow" },
+      { k: "react", at: 6, by: "p1", kind: "clap" },
+      { k: "note", at: 7, by: "p1", text: "Two" },
+    ],
+    "open",
+  );
+
+  it("plays only replies, oldest first, and none already seen", () => {
+    const { play, skip } = repliesToPlay(a.entries, new Set(["react:0"]), 10);
+    expect(play.map((e) => e.key)).toEqual(["note:0", "react:1", "react:2", "note:1"]);
+    expect(skip).toEqual([]);
+  });
+
+  it("with many waiting, plays the newest few and passes over the rest", () => {
+    const { play, skip } = repliesToPlay(a.entries, new Set(), 2);
+    expect(play.map((e) => e.key)).toEqual(["react:2", "note:1"]);
+    expect(skip.map((e) => e.key)).toEqual(["react:0", "note:0", "react:1"]);
+  });
+
+  it("has nothing to play once everything has been seen", () => {
+    const all = new Set(a.entries.map((e) => e.key));
+    expect(repliesToPlay(a.entries, all, 5)).toEqual({ play: [], skip: [] });
   });
 });

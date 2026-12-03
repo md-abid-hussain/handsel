@@ -32,6 +32,8 @@ export interface RoomStore {
   settle(id: string): void;
   /** Forgets a room from memory; durable copies stay. May refuse while a write is pending. */
   evict(id: string): void;
+  /** Deletes a room for good, from memory and durable storage, cancelling pending writes. */
+  remove(id: string): Promise<void>;
   /** Writes every pending change now. */
   flush(): Promise<void>;
   /** False when rooms only live in this process's memory. */
@@ -59,6 +61,11 @@ export class MemoryRoomStore implements RoomStore {
 
   evict(id: string): void {
     this.rooms.delete(id);
+  }
+
+  remove(id: string): Promise<void> {
+    this.rooms.delete(id);
+    return Promise.resolve();
   }
 
   flush(): Promise<void> {

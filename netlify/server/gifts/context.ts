@@ -13,4 +13,6 @@ export interface GiftsContext {
   media: MediaStore;
   /** Tells the gift's live room; never throws. */
   emit: (roomId: string, event: GiftRoomEvent) => Promise<void>;
+  /** Deletes the gift's live room and its log (closing its sockets). May throw; the delete is then retried by the caller. */
+  forgetRoom: (roomId: string) => Promise<void>;
 }

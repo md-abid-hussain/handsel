@@ -8,6 +8,40 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 ---
 
+## 0. Update, Thu Dec 3, 3:30 pm local (second lead). Read this before section 3
+
+**State**
+- `main` is at `7d81817`, pushed, and the main folder is on it with nothing uncommitted. Types are clean and 693 tests pass. Nothing has been deployed.
+- **Pull request 2 is merged** (landing round 2, the recipient's hand-over, packing in the make flow). Steps 1 to 5 of "What to do first" below are done.
+- **Group 1 is done and merged**: all six problems in section 5, in two commits (`74c57f0`, `7d81817`).
+  - Wrap a gift back carries the names: `startReplyGift({ to, from })` in `src/make/reply.ts`, called from `src/views/OpenView.tsx`. An unsent box with something in it is left alone.
+  - Focus: "Pull the ribbon" shows above the canvas when focused; focus moves to the first object when the box opens, with a screen-reader announcement; the make steps keep focus when lines, photos and tickets are added or removed.
+  - Tap areas of 44 px on the logo, the sound switch, "Open it for me", reactions and the share buttons (`TAP_AREA` in `src/ui/Shell.tsx`).
+  - Copy: no countdown promised; "Draft it again" only after a draft, with a "Replace it" / "Keep mine" question before typed words are replaced; two versions of the "no gift here" notice.
+  - Privacy wording on the photos step, the voice step, the last step and the reply panel. The sender's page keeps the same id as the gift link and the pages say so (the lead chose this over a separate secret; the owner was told).
+  - Drafts: the letter is asked for in 40 to 70 words and asked for again rather than cut; rules against inventing or hinting at facts; the sign-off carries no name; `signoffLines` drops the name line when the sign-off already names the sender.
+- **Checked by the lead in a browser** after those merges: opening a fresh gift by keyboard and by "Open it for me", wrap a gift back, the privacy lines, the whole make flow with a typed letter, the packing animation, arrival on the sender's page. Not re-checked by the lead: a real drafted letter, the "no gift here" notices (the server was restarting at that moment).
+
+**Sessions**
+- The owner asked for every sub-session to be stopped at 3:25 pm, and they were. None is running.
+- Two new sessions were started by this lead at 3:20 pm, each in its own worktree cut from `74c57f0`, Opus 5.5 at high effort. Both were stopped after a few minutes and are waiting to be told to carry on; their notes do come back to this lead.
+  - `open-and-share` (`local_009b31a2-0115-484b-aec7-cde8fabcc889`, branch `claude/open-and-share-4c2b5e`): confetti when the box opens and share buttons on the sender's page (PLAN 12 C). It has an uncommitted `src/ui/confetti.ts`, a dev server on port 5315, and a local change to `.claude/launch.json` hidden with `--skip-worktree` that must be undone before its branch is merged.
+  - `flow-check` (`local_c14c706e-9ad6-4b2b-be41-e4a0f2fcda1d`, branch `claude/flow-check-be0a9e`): the whole flow with real photos at desktop and phone size, findings in `docs/flow-check.md`, no code changes (PLAN 12 B). Barely started.
+- The sessions in section 4 were started by the first lead: their notes do not come back here. Check them with `list_sessions` and `list_events`. A message queued for a working session runs after it is stopped, so stop it a second time.
+- The landing session has nothing unmerged. Still open on its side: the landing page's own header has small tap targets at 375 px (logo, "Open it for me", sound switch in `src/views/Landing.tsx`).
+
+**Open with the owner**
+- Whether to carry on the two stopped sessions.
+- The sender's page still shows "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`), against the decision in section 7. Left as it is until he says.
+- Known limit he may care about: a first name that is also an ordinary word ("Hope", "Will") is taken as the name when it appears in a sign-off.
+
+**Practical**
+- The second lead session works from the worktree `.claude/worktrees/handoff-docs-review-f2c310`. It cannot edit files in the main folder, so document updates are made on its branch and land through a pull request; it commits the shared-folder sessions' work with `git -C` on the main folder.
+- The main folder's dev server is up on port 5273. While a server session is mid-edit the server can fail to load and every `/api` call returns an error; check `/api/health` before blaming the page.
+- Small copy slip seen on the look-over step: the line under "In the box" starts with a lower-case letter ("a letter. Sam Lee pulls the ribbon…").
+
+---
+
 ## 1. What this is, in five lines
 
 - **Tear Here**: one person packs a small box (letter, photos, voice note, promise coupons, a ticket carrying a real present as a code or link), sends one link, and the other person unwraps a 3D parcel by pulling the ribbon and tearing the paper.

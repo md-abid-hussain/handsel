@@ -38,6 +38,9 @@ describe("POST / and GET /:id", () => {
       expiresAt: clock.now() + 60 * DAY,
       secret: { tickets: {} },
       state: { redeemed: {}, unlocked: [] },
+      // The sender's key only as a salted hash; places start empty.
+      owner: { salt: expect.stringMatching(/^[0-9a-f]{32}$/), hash: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      places: { salt: expect.stringMatching(/^[0-9a-f]{32}$/), hashes: [] },
     });
 
     const loaded = await app.request(`/${id}`);

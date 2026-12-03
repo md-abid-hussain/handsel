@@ -137,6 +137,27 @@ export class RoomHub {
     if (this.store.size() > this.maxRooms) this.evictIdle(this.now());
   }
 
+  /**
+   * Deletes a room for good: closes every socket in it with `gone` (clients
+   * must not reconnect) and removes its log from memory and storage. A
+   * socket that connects afterwards finds an empty room, as for an id that
+   * never existed.
+   */
+  async deleteRoom(id: string): Promise<void> {
+    const room = this.live.get(id);
+    if (room) {
+      this.live.delete(id);
+      for (const conn of [...room.conns]) {
+        conn.closed = true;
+        this.socketCount--;
+        safeClose(conn.socket, CLOSE_CODES.gone, "This gift was deleted");
+      }
+      room.conns.clear();
+      room.members.clear();
+    }
+    await this.store.remove(id);
+  }
+
   /** Stops taking messages and writes every pending change. Call before closing sockets. */
   async shutdown(): Promise<void> {
     this.stopping = true;

@@ -114,8 +114,15 @@ export interface MediaMeta {
   size: number;
   createdAt: number;
   expiresAt: number;
-  /** The gift that keeps this file, once one is saved. */
+  /** The gifts that use this file, once saved. */
+  giftIds?: string[];
+  /** Older records name a single gift. */
   giftId?: string;
+}
+
+/** The gifts a file belongs to. */
+export function claimants(meta: MediaMeta): string[] {
+  return meta.giftIds ?? (meta.giftId ? [meta.giftId] : []);
 }
 
 function parseMeta(raw: unknown, key: string): MediaMeta | null {
@@ -206,13 +213,48 @@ export class MediaStore {
     return problems;
   }
 
-  /** Keeps files for as long as the gift that uses them. Never shortens a file's life. */
+  /**
+   * Keeps files for as long as the gifts that use them, and notes each gift
+   * (a file can be in two gifts, say when a save was retried). Never shortens
+   * a file's life.
+   */
   async claim(keys: readonly string[], giftId: string, expiresAt: number): Promise<void> {
     await Promise.all(
       [...new Set(keys)].map(async (key) => {
         const meta = await this.meta(key);
-        if (!meta || meta.expiresAt >= expiresAt) return;
-        await this.backend.setJSON(`meta/${key}`, { ...meta, expiresAt, giftId });
+        if (!meta) return;
+        const giftIds = claimants(meta);
+        if (giftIds.includes(giftId) && meta.expiresAt >= expiresAt) return;
+        const next: MediaMeta = {
+          ...meta,
+          expiresAt: Math.max(meta.expiresAt, expiresAt),
+          giftIds: giftIds.includes(giftId) ? giftIds : [...giftIds, giftId],
+        };
+        delete next.giftId;
+        await this.backend.setJSON(`meta/${key}`, next);
+      }),
+    );
+  }
+
+  /**
+   * A deleted gift lets go of its files: each file no other gift uses is
+   * deleted for good, bytes and record. Missing files are skipped.
+   */
+  async release(keys: readonly string[], giftId: string): Promise<void> {
+    await Promise.all(
+      [...new Set(keys)].map(async (key) => {
+        if (!MEDIA_KEY_PATTERN.test(key)) return;
+        const found = await this.backend.getJSON(`meta/${key}`);
+        const meta = found ? parseMeta(found.value, key) : null;
+        const others = meta ? claimants(meta).filter((id) => id !== giftId) : [];
+        if (meta && others.length > 0) {
+          const next: MediaMeta = { ...meta, giftIds: others };
+          delete next.giftId;
+          await this.backend.setJSON(`meta/${key}`, next);
+          return;
+        }
+        await this.backend.delete(`data/${key}`);
+        await this.backend.delete(`meta/${key}`);
       }),
     );
   }

@@ -618,3 +618,46 @@ describe("RoomHub: one browser, sender's page and recipient's page", () => {
     }
   });
 });
+
+describe("RoomHub deleting a room", () => {
+  it("closes every socket with gone, forgets the log, and starts afresh for later sockets", async () => {
+    const store = new MemoryRoomStore();
+    const { join, hub } = setup({ store });
+    const opener = join(OPENER, "opener");
+    const giver = join(ALICE);
+    opener.send({ t: "note", text: "Thank you" });
+    expect(hub.events(ROOM).events).toHaveLength(1);
+
+    await hub.deleteRoom(ROOM);
+    for (const client of [opener, giver]) expect(client.socket.closed?.code).toBe(CLOSE_CODES.gone);
+    expect(giver.socket.of("peer-leave")).toEqual([]);
+    expect(hub.stats().sockets).toBe(0);
+    expect(hub.info(ROOM).exists).toBe(false);
+    expect(store.get(ROOM)).toBeUndefined();
+    // The old sockets' close events arrive later and change nothing.
+    opener.conn.close();
+    giver.conn.close();
+    expect(hub.stats().sockets).toBe(0);
+
+    // As for an id that never existed: an empty room, and the seat is free again.
+    const later = join(BOB, "opener");
+    expect(later.socket.last("welcome")).toMatchObject({ events: [], phase: "wrapped", you: { role: "opener" } });
+  });
+
+  it("deletes a room that has no sockets, and one that never existed", async () => {
+    const { join, hub } = setup();
+    join(OPENER, "opener").conn.close();
+    await hub.deleteRoom(ROOM);
+    expect(hub.info(ROOM).exists).toBe(false);
+    await expect(hub.deleteRoom(ROOM_B)).resolves.toBeUndefined();
+  });
+});
+
+describe("the gone close code and browsers built before it", () => {
+  it("is new, and today's client treats it as a dropped connection: one reconnect, into an empty room", async () => {
+    const { reconnectDelay } = await import("../../src/live/backoff.ts");
+    expect(Object.values(CLOSE_CODES).filter((c) => c === CLOSE_CODES.gone)).toHaveLength(1);
+    expect(reconnectDelay(CLOSE_CODES.gone, 0, () => 0)).toBe(200);
+    expect(reconnectDelay(CLOSE_CODES.replaced, 0)).toBeNull();
+  });
+});

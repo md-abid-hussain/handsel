@@ -14,6 +14,7 @@ import { findPhrase } from "../../ui/effects/underline";
 import { LINE_FADE_MS, lineIndexes, lineStep, readKey, splitWords } from "./logic/letter";
 import { browserMarks } from "./logic/marks";
 import { signoffLines } from "./logic/paper";
+import { MEASURE_EVENT } from "./dom";
 import type { ObjectProps } from "./types";
 
 /** Each panel swings open like creased paper: quick, then a little give at the end. */
@@ -136,20 +137,38 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
   const top = useMotionValue(0);
   const bottom = useMotionValue(0);
   const full = useMotionValue(0);
+  const boxRef = useRef<HTMLDivElement>(null);
   const innerRef = useRef<HTMLDivElement>(null);
   const letterRef = useRef<HTMLElement>(null);
+
+  const boxHeight = useTransform(() => (full.get() / 3) * (1 + clamp01(top.get()) + clamp01(bottom.get())));
 
   useLayoutEffect(() => {
     const el = innerRef.current;
     if (!el) return;
-    const measure = () => full.set(el.offsetHeight);
+    const measure = () => {
+      const h = el.offsetHeight;
+      full.set(h);
+      // Motion draws the new height on its next frame; the table lays things out (and the
+      // box hands them over) before then, so the folded letter must have its size already.
+      const box = boxRef.current;
+      // (A transform's own value also only catches up on that frame, so work it out here.)
+      if (box && box.dataset.state !== "open") {
+        box.style.height = `${(h / 3) * (1 + clamp01(top.get()) + clamp01(bottom.get()))}px`;
+      }
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
-  }, [full]);
+    // The table asks again, at once, when it has just given the letter its width.
+    const box = boxRef.current;
+    box?.addEventListener(MEASURE_EVENT, measure);
+    return () => {
+      ro.disconnect();
+      box?.removeEventListener(MEASURE_EVENT, measure);
+    };
+  }, [full, top, bottom]);
 
-  const boxHeight = useTransform(() => (full.get() / 3) * (1 + clamp01(top.get()) + clamp01(bottom.get())));
   const innerY = useTransform(() => (-full.get() / 3) * (1 - clamp01(top.get())));
   // Shadow the lifted panels cast on the middle third, strongest when they stand upright.
   const topCast = useTransform(top, (p) => 0.32 * Math.sin(Math.PI * clamp01(p)));
@@ -157,7 +176,11 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
 
   function finishUnfold(firstReading: boolean) {
     setState("open");
-    if (firstReading) setInk("writing");
+    if (firstReading) {
+      // Written out once only: from now on it is simply a letter, even if put down half-written.
+      browserMarks().mark(readKey(object.id));
+      setInk("writing");
+    }
     requestAnimationFrame(() => letterRef.current?.focus({ preventScroll: true }));
   }
 
@@ -177,14 +200,30 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
     // The first time, the paper unfolds blank and the lines then appear; after that it is just a letter.
     const firstReading = !marks.has(readKey(object.id));
     if (firstReading) setInk("hidden");
-    const finish = () => finishUnfold(firstReading);
+    // Open as soon as the bottom panel lies flat, not when its spring has quite finished settling.
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      stop();
+      finishUnfold(firstReading);
+    };
+    const stop = bottom.on("change", (p) => {
+      if (p >= 0.995) finish();
+    });
     void animate(top, 1, FLAP);
     void animate(bottom, 1, { ...FLAP, delay: SECOND_FLAP_DELAY }).then(finish);
   }
 
   function written() {
     browserMarks().mark(readKey(object.id));
-    setInk("plain");
+    setInk((was) => (was === "plain" ? was : "plain"));
+  }
+
+  // A tap, Enter or Space while the lines are still appearing puts them all down at once.
+  const writing = state === "open" && ink === "writing";
+  function hurry() {
+    if (writing) written();
   }
 
   // Picked up off the table while still folded: it unfolds in the hand.
@@ -202,15 +241,25 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
 
   return (
     <div className="gobj-letter-wrap">
-      <motion.div className="gobj-letter-box" data-state={state} style={{ height: open ? "auto" : boxHeight }}>
+      <motion.div ref={boxRef} className="gobj-letter-box" data-measure="" data-state={state} style={{ height: open ? "auto" : boxHeight }}>
         <motion.div ref={innerRef} className="gobj-letter-inner" style={{ y: open ? 0 : innerY }}>
           <article
             ref={letterRef}
             tabIndex={-1}
             className="gobj-letter sheet"
             aria-label={`Letter from ${gift.from}`}
-            aria-hidden={!open}
             style={{ clipPath: open ? undefined : MIDDLE_THIRD }}
+            onPointerDown={writing ? hurry : undefined}
+            onKeyDown={
+              writing
+                ? (event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      hurry();
+                    }
+                  }
+                : undefined
+            }
           >
             <LetterFace
               object={object}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineIndexes, lineStep, readKey, splitWords } from "../../src/gift/objects/logic/letter";
+import { lineIndexes, lineStep, readKey, splitWords, writingTime } from "../../src/gift/objects/logic/letter";
 
 describe("splitWords", () => {
   it("keeps every character, marking which parts are words", () => {
@@ -28,13 +28,19 @@ describe("lineIndexes", () => {
 });
 
 describe("lineStep", () => {
-  it("is unhurried for a short letter and never slow for a long one", () => {
+  it("is brisk for a short letter and quicker still for a long one", () => {
     expect(lineStep(1)).toBe(0);
-    expect(lineStep(5)).toBe(120);
-    expect(lineStep(26)).toBe(100);
-    expect(lineStep(200)).toBe(45);
-    // The whole of a long letter is down within about three seconds.
-    expect(30 * lineStep(30)).toBeLessThanOrEqual(3000);
+    expect(lineStep(5)).toBe(110);
+    expect(lineStep(14)).toBeLessThan(lineStep(5));
+    expect(lineStep(200)).toBe(28);
+  });
+
+  it("has any letter written out within about a second and a half, two seconds at the most", () => {
+    expect(writingTime(0)).toBe(0);
+    expect(writingTime(1)).toBeLessThan(600);
+    for (const lines of [3, 8, 14, 20, 30, 40]) expect(writingTime(lines)).toBeLessThanOrEqual(1600);
+    // Longer than any 600-character letter gets, and still under two seconds.
+    expect(writingTime(50)).toBeLessThanOrEqual(2000);
   });
 });
 

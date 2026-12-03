@@ -117,9 +117,27 @@ export function Coupons({ object, preview, held, giftId, state, onEvent }: Objec
   const { redeemed, redeem, said, problem } = useRedemptions(object, preview, giftId, state, onEvent);
 
   const left = object.promises.length - redeemed.filter(Boolean).length;
+  const bookRef = useRef<HTMLElement>(null);
+
+  // A Redeem button that had focus goes when its coupon is torn off: hand focus to the next one, or the booklet.
+  function keepFocus(index: number) {
+    requestAnimationFrame(() => {
+      const book = bookRef.current;
+      if (!book || (document.activeElement && book.contains(document.activeElement))) return;
+      const buttons = Array.from(book.querySelectorAll<HTMLButtonElement>("[data-redeem]"));
+      const next = buttons.find((b) => Number(b.dataset.redeem) > index) ?? buttons[buttons.length - 1];
+      (next ?? book).focus({ preventScroll: true });
+    });
+  }
 
   return (
-    <article className="gobj-coupons" data-preview={preview || undefined} aria-labelledby={titleId}>
+    <article
+      ref={bookRef}
+      className="gobj-coupons"
+      data-preview={preview || undefined}
+      aria-labelledby={titleId}
+      tabIndex={preview ? undefined : -1}
+    >
       <header className="gobj-coupons-cover">
         <h2 id={titleId} className="font-display">
           {object.title}
@@ -138,6 +156,7 @@ export function Coupons({ object, preview, held, giftId, state, onEvent }: Objec
             // Lying on the table it is only looked at: no buttons until it is picked up.
             live={!preview && held !== false}
             onRedeem={() => redeem(i)}
+            onFocusLost={() => keepFocus(i)}
           />
         ))}
       </ol>
@@ -163,6 +182,8 @@ interface CouponProps {
   /** Can be torn off here and now (not a preview, not lying on the table). */
   live: boolean;
   onRedeem: () => void;
+  /** Its Redeem button had focus and is going away. */
+  onFocusLost: () => void;
 }
 
 interface Pull {
@@ -177,7 +198,7 @@ interface Pull {
  * One coupon, joined to the booklet's spine by a perforation. Pull it to the
  * right and the perforation gives; or press Redeem.
  */
-function Coupon({ promise, index, redeemed, live, onRedeem }: CouponProps) {
+function Coupon({ promise, index, redeemed, live, onRedeem, onFocusLost }: CouponProps) {
   const reduce = useReducedMotion();
   const leafRef = useRef<HTMLDivElement>(null);
   const pullRef = useRef<Pull | null>(null);
@@ -210,6 +231,7 @@ function Coupon({ promise, index, redeemed, live, onRedeem }: CouponProps) {
   const rotate = useTransform(() => pull.get() * 3.5 + torn.get() * lean);
 
   function tearOff() {
+    if (leafRef.current?.contains(document.activeElement)) onFocusLost();
     pullRef.current = null;
     tearing.current = true;
     setFreshlyTorn(true);
@@ -272,7 +294,7 @@ function Coupon({ promise, index, redeemed, live, onRedeem }: CouponProps) {
       >
         <p className="gobj-coupon-promise font-hand">{promise}</p>
         {live && !redeemed && (
-          <button type="button" className="gobj-paper-btn" onClick={tearOff}>
+          <button type="button" className="gobj-paper-btn" data-redeem={index} onClick={tearOff}>
             Redeem<span className="sr-only">: {promise}</span>
           </button>
         )}

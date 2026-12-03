@@ -52,7 +52,7 @@
   gap: 0.75rem;
   padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
   /* Soft, never a hard edge: the felt darkens under the bar and fades out below it. */
-  background: linear-gradient(to bottom, rgb(8 39 36 / 0.9), rgb(8 39 36 / 0.55) 60%, rgb(8 39 36 / 0));
+  background: none;
   pointer-events: none;
 }
 .land-bar > * {
@@ -424,6 +424,20 @@
 /* ---------- Wide screens: words beside the parcel ---------- */
 
 @media (min-width: 900px) {
+  /* The felt darkens under the bar and fades out below it, so words passing
+     under the bar disappear softly rather than meeting the wordmark. */
+  .land-bar {
+    height: calc(var(--bar) + 2.5rem);
+    align-items: flex-start;
+    padding-top: calc(env(safe-area-inset-top) + 0.65rem);
+    background: linear-gradient(
+      to bottom,
+      rgb(8 39 36) 0,
+      rgb(8 39 36) calc(var(--bar) - 0.25rem),
+      rgb(8 39 36 / 0.6) calc(var(--bar) + 0.9rem),
+      rgb(8 39 36 / 0) 100%
+    );
+  }
   .land-beat {
     justify-content: center;
     padding: 12svh 3rem;
@@ -665,6 +679,19 @@
   .land-hero {
     justify-content: flex-start;
     padding-top: 0.5rem;
+  }
+  /* One column, centred: on a phone it is the whole width; on a tablet held
+     upright it is a comfortable measure under the parcel, not a strip at the left. */
+  .land-beat {
+    align-items: center;
+  }
+  .land-beat > *,
+  .land-hero-words {
+    width: min(100%, 34rem);
+    max-width: none;
+  }
+  .land-close > * {
+    width: auto;
   }
   .land-hero h1 {
     font-size: clamp(2rem, 1.5rem + 2.6vw, 2.6rem);

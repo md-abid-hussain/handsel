@@ -64,6 +64,8 @@ export const GIFT_LIMITS = {
   rerolls: 5,
   /** Days a stored gift is kept. */
   keepDays: 60,
+  /** Most browsers a gift can be limited to (Gift.openLimit). */
+  openLimitMax: 20,
 } as const;
 
 /* ---------- Tune: a melody the model may write, kept inside one scale ---------- */
@@ -234,6 +236,12 @@ export const Gift = z
     objects: z.array(GiftObject).min(1).max(GIFT_LIMITS.objectsMax),
     /** If set, the server will not hand over the contents before this moment (ISO 8601, UTC). */
     openAt: z.string().datetime().optional(),
+    /**
+     * If set, only this many browsers can open the gift: the first ones to load
+     * it each take a place and can come back; later ones get a
+     * LimitReachedGiftResponse. Missing means anyone with the link.
+     */
+    openLimit: z.number().int().min(1).max(GIFT_LIMITS.openLimitMax).optional(),
   })
   .refine((g) => new Set(g.objects.map((o) => o.id)).size === g.objects.length, "object ids must be unique")
   .refine(
@@ -298,6 +306,14 @@ export const SaveGiftRequest = z.object({
 export interface SaveGiftResponse {
   /** Same format as a room id; the gift's live room uses this id too. */
   id: string;
+  /**
+   * The sender's secret for this gift, returned only here, once. Send it as
+   * `Authorization: Bearer <ownerKey>` to delete the gift (DELETE) or to load
+   * it without taking one of its places (GET). The server keeps only a hash,
+   * so it cannot be shown again. Present from the server version that added
+   * deletion; optional for older servers.
+   */
+  ownerKey?: string;
 }
 /** What has happened to a gift since it was sent. */
 export interface GiftState {
@@ -325,6 +341,20 @@ export interface LockedGiftResponse {
   wrapping: Wrapping;
 }
 
+/**
+ * Returned instead of the gift to a browser beyond the gift's openLimit (or one
+ * that sent no client id): enough to show the wrapped parcel and say it has
+ * already been opened by as many people as it allows. Never any contents.
+ */
+export interface LimitReachedGiftResponse {
+  id: string;
+  limitReached: true;
+  openLimit: number;
+  to: string;
+  from: string;
+  wrapping: Wrapping;
+}
+
 export const UnlockRequest = z.object({
   objectId: z.string(),
   /** Required when the ticket's lock is a question. */
@@ -335,7 +365,8 @@ export interface UnlockResponse {
   url: string;
 }
 export interface UnlockRefusal {
-  error: "wrong_answer" | "too_many_tries" | "not_found" | "locked";
+  /** limit_reached: the gift has an openLimit and this browser holds no place. */
+  error: "wrong_answer" | "too_many_tries" | "not_found" | "locked" | "limit_reached";
   /** Tries left before a pause, when the answer was wrong. */
   triesLeft?: number;
 }
@@ -345,6 +376,22 @@ export const RedeemRequest = z.object({ objectId: z.string(), index: z.number().
 export type MediaKind = "photo" | "voice";
 export interface UploadResponse {
   key: string;
+}
+
+/**
+ * Request headers. A browser sends its client id (src/live/client-id.ts) on
+ * GET, unlock and redeem so a gift with an openLimit knows which places it
+ * holds; the sender sends the owner key instead.
+ */
+export const GIFT_HEADERS = {
+  clientId: "X-Tear-Here-Client",
+  /** `Bearer <ownerKey>`. */
+  authorization: "Authorization",
+} as const;
+
+/** Why a DELETE was refused. A gift that does not exist (or no longer does) answers 204. */
+export interface DeleteGiftRefusal {
+  error: "unauthorized" | "wrong_key" | "too_many_tries";
 }
 
 export const GIFT_API = {
