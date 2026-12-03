@@ -7,6 +7,7 @@ import { NoGiftNotice, readerOfPath } from "./views/GiftNotice";
 const Landing = lazy(() => import("./views/Landing").then((m) => ({ default: m.Landing })));
 const OpenView = lazy(() => import("./views/OpenView").then((m) => ({ default: m.OpenView })));
 const MakeView = lazy(() => import("./make").then((m) => ({ default: m.MakeView })));
+const SentView = lazy(() => import("./views/SentView").then((m) => ({ default: m.SentView })));
 const GiverView = lazy(() => import("./views/GiverView").then((m) => ({ default: m.GiverView })));
 
 function Screen() {
@@ -16,6 +17,8 @@ function Screen() {
       return <Landing />;
     case "make":
       return <MakeView />;
+    case "sent":
+      return <SentView />;
     case "open":
       return <OpenView key={route.id} id={route.id} />;
     case "watch":

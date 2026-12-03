@@ -4,6 +4,7 @@ import { ROOM_ID_PATTERN } from "../../shared/protocol";
 export type Route =
   | { name: "home" }
   | { name: "make" }
+  | { name: "sent" }
   | { name: "open"; id: string }
   | { name: "watch"; id: string }
   | { name: "missing" };
@@ -11,6 +12,7 @@ export type Route =
 function parse(pathname: string): Route {
   if (pathname === "/" || pathname === "") return { name: "home" };
   if (pathname === "/make" || pathname === "/make/") return { name: "make" };
+  if (pathname === "/sent" || pathname === "/sent/") return { name: "sent" };
   const match = /^\/(g|w)\/([^/]+)\/?$/.exec(pathname);
   const kind = match?.[1];
   const id = match?.[2];
@@ -49,6 +51,8 @@ export function useRoute(): Route {
 
 export const paths = {
   make: "/make",
+  /** Gifts sent from this browser. */
+  sent: "/sent",
   open: (id: string) => `/g/${id}`,
   watch: (id: string) => `/w/${id}`,
 };

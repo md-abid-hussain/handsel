@@ -1,0 +1,333 @@
+/* Gifts you've sent: a few gift tags laid on the table, newest on top. */
+
+.sent-page {
+  display: grid;
+  gap: 2.25rem;
+  width: 100%;
+  max-width: 62rem;
+  padding: 0.75rem 0 4rem;
+}
+.sent-page h1:focus {
+  outline: none;
+}
+@media (min-width: 1024px) {
+  .sent-page {
+    grid-template-columns: 20rem minmax(0, 1fr);
+    gap: 4.5rem;
+    padding-top: 2.5rem;
+  }
+  .sent-intro {
+    position: sticky;
+    top: 1.5rem;
+    align-self: start;
+  }
+}
+
+.sent-privacy {
+  margin-top: 1.6rem;
+  padding: 1rem 1.15rem 1.05rem;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 0.05);
+  box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.14);
+}
+.sent-privacy p {
+  margin: 0.45rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: rgb(245 235 221 / 0.78);
+}
+.sent-clear {
+  margin-top: 1.1rem;
+}
+.sent-confirm {
+  display: grid;
+  gap: 0.6rem;
+}
+.sent-confirm p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--color-cream);
+}
+.sent-plain {
+  min-height: 2.75rem;
+  padding: 0 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--color-cream);
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: rgb(245 235 221 / 0.45);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.sent-plain:hover {
+  text-decoration-color: var(--color-cream);
+}
+
+.sent-count {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgb(245 235 221 / 0.7);
+}
+.sent-list {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sent-make {
+  margin-top: 2rem;
+}
+
+/* One gift: a kraft tag with a hole for the string. */
+.sent-tag {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "words remove"
+    "status status";
+  align-items: start;
+  column-gap: 0.75rem;
+  padding: 0.7rem 0.9rem 0.7rem 3.1rem;
+  color: var(--color-ink);
+  filter: drop-shadow(0 6px 9px rgb(0 0 0 / 0.32));
+  transition: translate 0.18s var(--ease-paper);
+}
+.sent-tag::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  clip-path: polygon(1.7rem 0, 100% 0, 100% 100%, 1.7rem 100%, 0 50%);
+}
+.sent-tag::after {
+  content: "";
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  width: 0.75rem;
+  height: 0.75rem;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--color-felt-deep);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 2px rgb(255 255 255 / 0.22);
+}
+.sent-tag:nth-child(odd) {
+  rotate: -0.45deg;
+}
+.sent-tag:nth-child(even) {
+  rotate: 0.35deg;
+}
+.sent-tag:has(.sent-tag-link:hover) {
+  translate: 0 -2px;
+}
+.sent-tag:has(.sent-tag-link:focus-visible) {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.sent-tag-words {
+  grid-area: words;
+  min-width: 0;
+}
+/* Where there is room, everything sits on one line: who, where it stands, and the way to take it off. */
+@container (min-width: 34rem) {
+  .sent-tag {
+    grid-template-columns: minmax(0, 1fr) 13.5rem auto;
+    grid-template-areas: "words status remove";
+    align-items: center;
+  }
+  .sent-tag .sent-tag-status {
+    margin: 0;
+    padding: 0 0 0 1rem;
+    border-top: 0;
+    border-left: 1.5px dashed rgb(27 26 23 / 0.25);
+    align-self: stretch;
+  }
+  .sent-tag .sent-remove {
+    margin: 0 -0.2rem 0 0;
+  }
+}
+.sent-tag-name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+  min-width: 0;
+  color: var(--color-ink);
+  text-decoration: none;
+}
+.sent-tag-name .font-hand {
+  overflow: hidden;
+  font-size: 1.9rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.sent-tag-for {
+  flex: none;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: rgb(27 26 23 / 0.72);
+}
+.sent-tag-name:focus {
+  outline: none;
+}
+/* The whole tag is the link; the remove button sits above it. */
+.sent-tag-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.sent-tag-when {
+  margin: 0.1rem 0 0;
+  font-size: 0.88rem;
+  color: rgb(27 26 23 / 0.7);
+}
+.sent-tag-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 1.3;
+  margin: 0.55rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.25);
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+.sent-tag-detail {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: rgb(27 26 23 / 0.72);
+}
+.sent-dot {
+  flex: none;
+  align-self: flex-start;
+  margin-top: 0.3rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.55);
+}
+.sent-tag[data-status="opened"] .sent-dot {
+  background: var(--color-cranberry);
+  box-shadow: none;
+}
+.sent-tag[data-status="locked"] .sent-dot {
+  background: var(--color-navy);
+  box-shadow: none;
+}
+.sent-tag[data-status="checking"] .sent-tag-status {
+  color: rgb(27 26 23 / 0.6);
+}
+.sent-tag[data-status="checking"] .sent-dot {
+  animation: sent-pulse 1.2s ease-in-out infinite;
+}
+.sent-tag[data-status="unknown"] .sent-tag-status {
+  font-weight: 550;
+  color: rgb(27 26 23 / 0.7);
+}
+/* Gone from the server: the tag fades, and the only thing left to do is take it off the list. */
+.sent-tag[data-status="cleared"] {
+  filter: none;
+}
+.sent-tag[data-status="cleared"]::before {
+  opacity: 0.55;
+}
+.sent-tag[data-status="cleared"] .sent-dot {
+  display: none;
+}
+.sent-tag[data-status="cleared"] .sent-tag-status {
+  font-weight: 550;
+}
+
+.sent-remove {
+  grid-area: remove;
+  position: relative;
+  z-index: 1;
+  min-height: 2.75rem;
+  margin: -0.45rem -0.2rem 0 0;
+  padding: 0 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(27 26 23 / 0.78);
+  font-size: 0.88rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: rgb(27 26 23 / 0.35);
+  text-underline-offset: 3px;
+}
+.sent-remove:hover {
+  color: var(--color-ink);
+  text-decoration-color: var(--color-ink);
+}
+.sent-remove:focus-visible {
+  outline-color: var(--color-navy);
+}
+.sent-tag[data-status="cleared"] .sent-remove {
+  background: rgb(27 26 23 / 0.08);
+  text-decoration: none;
+}
+
+/* Nothing yet: an empty tag drawn in chalk. */
+.sent-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.75rem 0 0;
+}
+.sent-empty-tag {
+  position: relative;
+  width: min(100%, 17rem);
+  margin-bottom: 1.5rem;
+  rotate: -2deg;
+}
+.sent-empty-tag svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.sent-empty-tag span {
+  position: absolute;
+  left: 26%;
+  top: 50%;
+  translate: 0 -50%;
+  font-size: 2rem;
+  color: rgb(245 235 221 / 0.4);
+}
+@media (min-width: 1024px) {
+  .sent-empty {
+    padding-top: 0;
+  }
+}
+
+@keyframes sent-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sent-tag {
+    transition: none;
+  }
+  .sent-tag[data-status="checking"] .sent-dot {
+    animation: none;
+  }
+}

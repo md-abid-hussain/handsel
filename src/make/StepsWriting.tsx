@@ -8,6 +8,8 @@ import type { StepProps } from "./Frame";
 import { NameTag } from "./NameTag";
 import { TICKET_MAX, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
 import { Inked } from "./ink";
+import { navigate, paths } from "../lib/router";
+import { useSentGifts } from "./sent";
 import { CrossIcon, Field, PlusIcon } from "./ui";
 import { pickedPhrase, type Picked } from "./validate";
 

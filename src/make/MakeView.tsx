@@ -29,6 +29,7 @@ import {
   type DraftTarget,
   type Step,
 } from "./draft";
+import { localStore, rememberSent, useSentGifts } from "./sent";
 import { loadDraft, saveDraft, sessionStore } from "./storage";
 import { focusFirstInvalid } from "./ui";
 import { usePhotoUploads } from "./uploads";
@@ -200,6 +201,8 @@ export function MakeView() {
   function sent(id: string) {
     // Saved now: the page is about to change and this view will not render again.
     saveDraft(sessionStore(), reducer(draft, { type: "sent", id }));
+    // Kept in this browser so the sender can find the gift's page again (see Gifts you've sent).
+    rememberSent(localStore(), { id, to: draft.to.trim(), at: Date.now() });
     dispatch({ type: "sent", id });
     navigate(paths.watch(id));
   }

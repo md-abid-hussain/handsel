@@ -659,6 +659,68 @@
   border-radius: 999px;
   background: var(--color-cream);
 }
+/*
+ * Direction-aware feedback (see direction.ts): a wash that slides into an
+ * option from the side the pointer or keyboard focus came from, and out the
+ * side it left by. It rests outside the option, clipped, until it is wanted.
+ */
+.mk-wash {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.mk-wash::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--wash, rgb(245 235 221 / 0.3));
+  translate: 0 101%;
+  transition: translate 0.26s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+[data-from="top"] > .mk-wash::before {
+  translate: 0 -101%;
+}
+[data-from="left"] > .mk-wash::before {
+  translate: -101% 0;
+}
+[data-from="right"] > .mk-wash::before {
+  translate: 101% 0;
+}
+[data-over] > .mk-wash::before {
+  translate: 0 0;
+}
+[data-instant] > .mk-wash::before {
+  transition: none;
+}
+.mk-swatch {
+  --wash: linear-gradient(rgb(255 253 249 / 0.38), rgb(255 253 249 / 0.2));
+}
+.mk-table-swatch {
+  --wash: rgb(245 235 221 / 0.22);
+}
+.mk-ribbon-swatch {
+  --wash: rgb(245 235 221 / 0.2);
+}
+.mk-ribbon-chip {
+  position: relative;
+  z-index: 1;
+}
+.mk-tune-option {
+  --wash: rgb(245 235 221 / 0.16);
+}
+.mk-tune-option[data-checked] {
+  --wash: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-wash::before {
+    transition: none;
+  }
+}
+
 .mk-swatch:has(:focus-visible),
 .mk-table-swatch:has(:focus-visible),
 .mk-tune-option:has(:focus-visible),

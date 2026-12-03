@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { navigate } from "../lib/router";
+import { navigate, paths, useRoute } from "../lib/router";
+import { useSentGifts } from "../make/sent";
 import { toggleMuted, useMuted } from "../sound";
 
 /**
@@ -18,6 +19,10 @@ interface ShellProps {
 /** The table every screen sits on, with the wordmark and the sound switch. */
 export function Shell({ aside, children }: ShellProps) {
   const muted = useMuted();
+  const route = useRoute();
+  const sent = useSentGifts();
+  // Only for someone who has sent a gift from this browser, and never on a recipient's page, where the gift is the point.
+  const showSent = sent.length > 0 && route.name !== "open" && route.name !== "sent";
   return (
     <div className="scene flex flex-col">
       <header className="flex items-center justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
@@ -31,8 +36,22 @@ export function Shell({ aside, children }: ShellProps) {
         >
           Tear Here
         </a>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
           {aside}
+          {showSent && (
+            <a
+              href={paths.sent}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                event.preventDefault();
+                navigate(paths.sent);
+              }}
+              className={`${TAP_AREA} text-sm font-semibold text-cream/80 underline decoration-cream/35 decoration-[1.5px] underline-offset-[3px] hover:text-cream hover:decoration-cream`}
+            >
+              <span className="sm:hidden">Sent</span>
+              <span className="hidden sm:inline">Gifts you've sent</span>
+            </a>
+          )}
           <button
             type="button"
             onClick={toggleMuted}
