@@ -1,6 +1,6 @@
 # Handsel demo video: script and shot list
 
-Target 75 s (hard limit 90 s), 1920×1080, about 165 spoken words.
+Final cut: 70 s, 1920×1080 at 60 fps, about 165 spoken words. The times below are the plan; `timeline.mjs` and `captions.json` hold the final ones (hook 0–4, title 4–5.9, make flow 5.9–28.2, unwrapping 28.2–40.2, letter, promise and ticket 40.2–46.8, two windows 46.8–64, end card 64–70).
 Tone: warm, plain, a little playful. No exclamation marks, no company or model names other than Netlify.
 Every frame is the real app on `http://localhost:5273`, driven by `demo/record.mjs`.
 

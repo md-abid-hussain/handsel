@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..");
 const OUT = path.join(HERE, "out", "cards");
 /** Shown on the end card. Not final: change it here or with HANDSEL_ADDRESS. */
-export const ADDRESS = process.env.HANDSEL_ADDRESS ?? "under-wraps-889.netlify.app";
+export const ADDRESS = process.env.HANDSEL_ADDRESS ?? "handsel-gift.netlify.app";
 
 /** The project's installed fonts, found by walking up to a node_modules that has them. */
 function fontDir(pkg) {
@@ -25,15 +25,15 @@ function fontDir(pkg) {
 }
 // Embedded, since a page made with setContent may not load file:// fonts.
 const url = (p) => `data:font/woff2;base64,${fs.readFileSync(p).toString("base64")}`;
-const FONTS = `
+export const FONTS = `
 @font-face { font-family: Caprasimo; src: url(${url(path.join(fontDir("@fontsource/caprasimo"), "caprasimo-latin-400-normal.woff2"))}); }
 @font-face { font-family: Hanken; font-weight: 100 900; src: url(${url(path.join(fontDir("@fontsource-variable/hanken-grotesk"), "hanken-grotesk-latin-wght-normal.woff2"))}); }
 @font-face { font-family: Caveat; font-weight: 400 700; src: url(${url(path.join(fontDir("@fontsource-variable/caveat"), "caveat-latin-wght-normal.woff2"))}); }
 `;
-const LOGO = fs.readFileSync(path.join(ROOT, "public", "logo.svg"), "utf8");
+export const LOGO = fs.readFileSync(path.join(ROOT, "public", "logo.svg"), "utf8");
 
 // The app's palette (src/styles/index.css).
-const C = { felt: "#0e3a35", feltLit: "#1a5d54", feltDeep: "#082724", cream: "#f5ebdd", core: "#fbf7f0", marigold: "#efa72b", ink: "#1b1a17" };
+export const C = { felt: "#0e3a35", feltLit: "#1a5d54", feltDeep: "#082724", cream: "#f5ebdd", core: "#fbf7f0", marigold: "#efa72b", ink: "#1b1a17" };
 
 const BASE = `
 ${FONTS}
@@ -66,11 +66,11 @@ function endCard() {
   .addr { position: absolute; left: 0; right: 0; top: 690px; text-align: center; font-weight: 600; font-size: 46px; letter-spacing: .01em; color: ${C.core}; }
   .made { position: absolute; left: 0; right: 0; top: 770px; text-align: center; font-size: 30px; color: ${C.cream}; opacity: .78; }
   </style><div class="felt"></div>${lights}<div class="logo">${recolourLogo(LOGO)}</div>
-  <div class="addr">${ADDRESS}</div><div class="made">Made for Netlify Unwrapped 2026 · runs on Netlify Server</div>`;
+  ${ADDRESS ? `<div class="addr">${ADDRESS}</div>` : ""}<div class="made">Made for Netlify Unwrapped 2026 · runs on Netlify Server</div>`;
 }
 
 /** The logo's word is dark felt for light pages; on the felt cards it is cream. */
-function recolourLogo(svg) {
+export function recolourLogo(svg) {
   return svg.replace('fill="#082724"', `fill="${C.core}"`).replace(/width="1500" height="400"/, "");
 }
 

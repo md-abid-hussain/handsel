@@ -28,7 +28,7 @@ export const GIFT = {
   captions: ["Cocoa at the window, last December", "Biscuit, braver than both of us"],
   promises: ["Breakfast in bed, any Sunday", "A whole afternoon, phones away"],
   ticket: { what: "Two tickets to the winter lights", detail: "Friday 19 December, 7 pm, by the river", code: "LIGHTS-4821-MAYA", when: "Friday 19 December" },
-  look: { paper: "Night stars", ribbon: "Marigold", table: "Midnight" },
+  look: { paper: "Night stars", ribbon: "Marigold", table: "Charcoal felt", tune: "Tissue Paper Lullaby" },
 };
 
 const readGifts = () => (fs.existsSync(GIFTS) ? JSON.parse(fs.readFileSync(GIFTS, "utf8")) : {});
@@ -100,11 +100,11 @@ export async function pack(page, { rec, draft }) {
   await next();
 
   mark("promises");
-  const p1 = page.getByLabel("Promise 1");
-  const p2 = page.getByLabel("Promise 2");
+  const p1 = page.getByRole("textbox", { name: "Promise 1", exact: true });
+  const p2 = page.getByRole("textbox", { name: "Promise 2", exact: true });
   if (!(await p1.inputValue()).trim()) {
     await type(page, p1, GIFT.promises[0], { cps: 22 });
-    await page.getByLabel("Promise 2").fill(GIFT.promises[1]);
+    await page.getByRole("textbox", { name: "Promise 2", exact: true }).fill(GIFT.promises[1]);
   } else {
     // The draft filled them; show the first one being made our own.
     await click(page, p1);
@@ -135,6 +135,9 @@ export async function pack(page, { rec, draft }) {
     mark(`pick-${i}`);
     await sleep(900);
   }
+  // A recorded tune, so the edit can carry the same music box the page plays.
+  await swatch(page, GIFT.look.tune).scrollIntoViewIfNeeded();
+  await swatch(page, GIFT.look.tune).click();
   await sleep(800);
   mark("wrapping-done");
   await next();
@@ -222,7 +225,7 @@ export async function isOpening(page) {
 
 /** Gift 1, from the parcel on the table to the things in the box. The first seconds are also the hook. */
 async function takeOpen() {
-  const { gift1 } = readGifts();
+  const gift1 = process.env.OPEN_GIFT ?? readGifts().gift1;
   const b = await launch();
   const page = await (await newContext(b)).newPage();
   await page.goto(`${APP}/g/${gift1}`, { waitUntil: "networkidle" });
@@ -239,8 +242,11 @@ async function takeOpen() {
   await page.waitForFunction(() => document.querySelector('[aria-label$="Pick it up"]'), null, { timeout: 30000 });
   rec.mark("contents");
   await sleep(3500);
-  await takeThingsOut(page, rec);
-  await rec.stop();
+  try {
+    await takeThingsOut(page, rec);
+  } finally {
+    await rec.stop();
+  }
   await page.close();
   await b.close();
 }
@@ -269,7 +275,7 @@ export async function takeThingsOut(page, rec) {
   await putBack();
 
   rec?.mark("coupon");
-  await click(page, page.getByRole("button", { name: /promises\. Pick it up$/ }));
+  await click(page, promisesOnTable(page));
   await sleep(1300);
   await tearCoupon(page, rec);
   await sleep(1800);
@@ -292,6 +298,15 @@ export async function takeThingsOut(page, rec) {
   await sleep(3500);
 }
 
+/** The promise booklet on the table: the one thing to pick up that is not the letter, the photos or a ticket. */
+function promisesOnTable(page) {
+  return page
+    .locator('[aria-label$="Pick it up"]')
+    .filter({ hasNot: page.locator("canvas") })
+    .and(page.locator(':not([aria-label^="Letter from"]):not([aria-label^="Photographs"]):not([aria-label^="' + GIFT.ticket.what + '"])'))
+    .first();
+}
+
 /** Tear the first promise off the booklet: drag it sideways until it gives. */
 async function tearCoupon(page, rec) {
   const row = page.getByRole("dialog").getByText(GIFT.promises[0]).first();
@@ -307,7 +322,7 @@ async function tearCoupon(page, rec) {
 
 /** Gift 2: the recipient on the left, the sender's page on the right, both recorded at once. */
 async function takeLive() {
-  const { gift2 } = readGifts();
+  const gift2 = process.env.LIVE_GIFT ?? readGifts().gift2;
   const b = await launch();
   const left = await (await newContext(b, { w: 720, h: 810 })).newPage();
   const right = await (await newContext(b, { w: 720, h: 810 })).newPage();
@@ -326,7 +341,7 @@ async function takeLive() {
   await left.waitForFunction(() => document.querySelector('[aria-label$="Pick it up"]'), null, { timeout: 30000 });
   recL.mark("contents");
   await sleep(2500);
-  await click(left, left.getByRole("button", { name: /promises\. Pick it up$/ }));
+  await click(left, promisesOnTable(left));
   await sleep(1300);
   await tearCoupon(left, recL);
   await sleep(1800);
