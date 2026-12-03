@@ -174,7 +174,7 @@ Totals: **0 blockers, 11 should fix, 15 small.**
 
 ## Test gifts created
 
-All left in place on the local server:
+All left in place on the local server. Rechecked at 16:09, after the restart: all four load from `GET /api/gifts/:id`, and `6nveep9nbd` still has its redeemed coupon and both revealed tickets in its stored state.
 
 - `6nveep9nbd` — Sam → Amira: letter with underline, 4 photos, 3 promises (1 redeemed), 2 tickets (scratch; question "What did the dog steal at the beach?", answer "sandal"), all four reactions and a note. Night stars / Marigold / Midnight.
 - `ec84e3rquu` — Amira → Sam (wrap back), drafted letter and promises, time-locked to 15:56, then opened with "Open it for me" by keyboard.
