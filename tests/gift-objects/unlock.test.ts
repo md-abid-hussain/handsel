@@ -7,6 +7,29 @@ import { fakeFetch } from "./fakeFetch";
 const memory = () => createRevealMemory(() => null);
 
 describe("requestUnlock", () => {
+  it("says which browser is asking, when it knows", async () => {
+    const f = fakeFetch({ status: 200, body: { code: "A", url: "" } }, { status: 200, body: { code: "A", url: "" } });
+    await requestUnlock(f.fetch, "g", "t", undefined, "browser-0123456789abcdef");
+    await requestUnlock(f.fetch, "g", "t");
+    expect(f.headers[0]?.["X-Tear-Here-Client"]).toBe("browser-0123456789abcdef");
+    expect(f.headers[1]?.["X-Tear-Here-Client"]).toBeUndefined();
+  });
+
+  it("tells a gift with every place taken apart from a wrong answer, and does not ask again", async () => {
+    const f = fakeFetch({ status: 403, body: { error: "limit_reached" } });
+    const result = await requestUnlock(f.fetch, "g", "t", "x", "browser-0123456789abcdef");
+    expect(result).toEqual({ ok: false, reason: "limit_reached" });
+    expect(viewFor(result)).toEqual({ phase: "closed", reason: "limit_reached" });
+    const u = createUnlocker({
+      fetch: fakeFetch({ status: 403, body: { error: "limit_reached" } }).fetch,
+      giftId: "g",
+      objectId: "t",
+      memory: memory(),
+      clientId: "browser-0123456789abcdef",
+    });
+    expect(await u.unlock("x")).toEqual({ phase: "closed", reason: "limit_reached" });
+  });
+
   it("posts the ticket id, and the answer when there is one", async () => {
     const f = fakeFetch({ status: 200, body: { code: "AB-12", url: "" } }, { status: 200, body: { code: "", url: "https://x.example/r" } });
     await requestUnlock(f.fetch, "gift123", "tick1");

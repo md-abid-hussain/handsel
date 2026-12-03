@@ -30,13 +30,15 @@ export interface RedeemerOptions {
   objectId: string;
   /** What the gift's state said when the page loaded. */
   confirmed: readonly number[];
+  /** This browser's id, sent so a gift limited to a number of browsers knows it. */
+  clientId?: string;
   /** Called once per coupon, when the server confirms it. */
   onConfirmed?: (index: number) => void;
 }
 
 const union = (a: readonly number[], b: readonly number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
 
-export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, onConfirmed }: RedeemerOptions): Redeemer {
+export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, clientId, onConfirmed }: RedeemerOptions): Redeemer {
   let confirmed = union(initial, []);
   let pending: number[] = [];
   let failed: RedeemView["failed"] = null;
@@ -54,7 +56,7 @@ export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, on
     pending = [...pending, index];
     failed = null;
     publish();
-    const result = await requestRedeem(fetch, giftId, objectId, index);
+    const result = await requestRedeem(fetch, giftId, objectId, index, clientId);
     pending = pending.filter((i) => i !== index);
     if (result.ok) {
       confirmed = union(confirmed, result.state.redeemed[objectId] ?? []);
