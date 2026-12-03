@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { GIFT_LIMITS } from "../../shared/gift";
 import { LIMITS, REACTIONS, type Reaction } from "../../shared/protocol";
 import { Unpacked } from "../parcel/ParcelStage";
 
@@ -40,14 +41,17 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
         <h2 id="reply-heading" className="font-display text-xl leading-tight">
           Send something back to {to}
         </h2>
-        <p className="mt-1 text-sm opacity-70">Your reactions and notes go to {to}, on their page for this gift.</p>
+        <p className="mt-1 text-sm opacity-70">
+          Your reactions and notes go to {to}, on their page for this gift. They're kept with the gift and deleted with it
+          after {GIFT_LIMITS.keepDays} days, and anyone who has this gift's link can see them.
+        </p>
 
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Send a reaction">
           {REACTIONS.map((kind) => (
             <button
               key={kind}
               type="button"
-              className="btn min-h-10 px-4 py-1.5 text-sm ring-1 ring-ink/30"
+              className="btn min-h-11 px-4 py-1.5 text-sm ring-1 ring-ink/30"
               onClick={() => onReact(kind)}
             >
               {REACTION_LABEL[kind]}
