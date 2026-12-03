@@ -190,8 +190,10 @@ describe("GET /media/:key", () => {
       "x-content-type-options": "nosniff",
       "content-disposition": "inline",
       "content-security-policy": "default-src 'none'; sandbox",
-      "cache-control": "public, max-age=31536000, immutable",
-      "netlify-cdn-cache-control": "public, max-age=31536000, immutable",
+      // An hour, not a year: a deleted file must stop being served.
+      "cache-control": "public, max-age=3600",
+      "netlify-cdn-cache-control": "public, max-age=3600",
+      "netlify-cache-tag": `gift-media,media-${key}`,
       "accept-ranges": "bytes",
     });
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(JPEG);
@@ -247,7 +249,7 @@ describe("media in saved gifts", () => {
     const { id } = (await res.json()) as { id: string };
     const expiresAt = stored(id)?.expiresAt;
     for (const key of [photo, voice]) {
-      expect(stored(`meta/${key}`, media)).toMatchObject({ expiresAt, giftId: id });
+      expect(stored(`meta/${key}`, media)).toMatchObject({ expiresAt, giftIds: [id] });
     }
 
     clock.advance(30 * DAY);
@@ -296,7 +298,7 @@ describe("MediaStore sweeping", () => {
     expect(blobs.has(`data/${loose.key}`)).toBe(false);
     expect(blobs.has(`meta/${loose.key}`)).toBe(false);
     expect(blobs.has(`data/${kept.key}`)).toBe(true);
-    expect(await store.meta(kept.key)).toMatchObject({ giftId: "abcdefghjk" });
+    expect(await store.meta(kept.key)).toMatchObject({ giftIds: ["abcdefghjk"] });
   });
 
   it("never shortens a file's life when claimed again", async () => {

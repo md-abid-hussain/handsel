@@ -17,4 +17,9 @@ export const CLOSE_CODES = {
   misbehaving: 4003,
   /** Server cannot take the room right now. */
   unavailable: 4004,
+  /**
+   * The gift was deleted by its sender, and its room with it: do not reconnect.
+   * (Browsers built before this code reconnect once and find an empty room.)
+   */
+  gone: 4005,
 } as const;

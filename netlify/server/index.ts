@@ -35,11 +35,13 @@ const app = createApp({
 });
 
 // Making, saving and loading gifts. Redeemed coupons and unlocked tickets are
-// also logged in the gift's live room (same id), so the giver sees them.
+// also logged in the gift's live room (same id), so the giver sees them; a
+// deleted gift takes its room with it.
 app.route(
   "/api/gifts",
   createGiftsApp({
     onRoomEvent: (roomId, event) => hub.addServerEvent(roomId, event),
+    onGiftDeleted: (giftId) => hub.deleteRoom(giftId),
   }),
 );
 

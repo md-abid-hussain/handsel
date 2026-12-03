@@ -12,7 +12,7 @@ import { z } from "zod";
 import { Gift, GIFT_LIMITS, type GiftState } from "../../../shared/gift.ts";
 import type { BlobsBackend } from "./blobs.ts";
 import { isRoomId, newRoomId } from "../ids.ts";
-import { GiftSecret, sealGift } from "./secrets.ts";
+import { AnswerHash, GiftSecret, newSalt, sealGift } from "./secrets.ts";
 
 const DAY = 86_400_000;
 export const GIFT_TTL_MS = GIFT_LIMITS.keepDays * DAY;
@@ -31,6 +31,10 @@ export const StoredGift = z.object({
   expiresAt: z.number().finite(),
   secret: GiftSecret.optional(),
   state: StateSchema.optional(),
+  /** Salted hash of the sender's key; missing on gifts saved before deletion existed. */
+  owner: AnswerHash.nullable().optional(),
+  /** Places taken in a gift with an openLimit: salted hashes of browsers' client ids. */
+  places: z.object({ salt: z.string(), hashes: z.array(z.string()) }).optional(),
 });
 export type StoredGift = z.infer<typeof StoredGift>;
 
@@ -43,6 +47,14 @@ export interface GiftRecord {
   expiresAt: number;
   secret: GiftSecret;
   state: GiftState;
+  /** null: saved before senders had keys, so it cannot be deleted by its sender. */
+  owner: AnswerHash | null;
+  places: Places;
+}
+
+export interface Places {
+  salt: string;
+  hashes: string[];
 }
 
 export function emptyState(): GiftState {
@@ -92,7 +104,7 @@ export class GiftStore {
   }
 
   /** Stores a new gift (already sealed) under a fresh id. */
-  async create(gift: Gift, secret: GiftSecret): Promise<GiftRecord> {
+  async create(gift: Gift, secret: GiftSecret, owner: AnswerHash | null = null): Promise<GiftRecord> {
     const createdAt = this.now();
     for (let attempt = 0; attempt < 5; attempt++) {
       const record: GiftRecord = {
@@ -103,6 +115,8 @@ export class GiftStore {
         expiresAt: this.expiryFor(gift),
         secret,
         state: emptyState(),
+        owner,
+        places: { salt: newSalt(), hashes: [] },
       };
       if (await this.backend.setJSON(record.id, record, { ifNew: true })) return record;
     }
@@ -120,8 +134,19 @@ export class GiftStore {
    * Resolves to null when the gift does not exist.
    */
   update(id: string, change: (record: GiftRecord) => GiftRecord | null): Promise<{ record: GiftRecord; changed: boolean } | null> {
+    return this.enqueue(id, () => this.applyChange(id, change));
+  }
+
+  /** Deletes a gift record for good: the gift, its secrets, state, owner hash and places. */
+  remove(id: string): Promise<void> {
+    if (!isRoomId(id)) return Promise.resolve();
+    return this.enqueue(id, () => this.backend.delete(id));
+  }
+
+  /** One change at a time per gift in this process. */
+  private enqueue<T>(id: string, task: () => Promise<T>): Promise<T> {
     const previous = this.queues.get(id) ?? Promise.resolve();
-    const run = previous.then(() => this.applyChange(id, change));
+    const run = previous.then(task);
     // The queue holds a promise that never rejects, so a failed change cannot go unhandled.
     const tail = run.then(
       () => {},
@@ -167,6 +192,8 @@ export class GiftStore {
       expiresAt: stored.expiresAt,
       secret: sealed.secret,
       state: stored.state ?? emptyState(),
+      owner: stored.owner ?? null,
+      places: stored.places ?? { salt: newSalt(), hashes: [] },
     };
     return { record, etag: found.etag };
   }

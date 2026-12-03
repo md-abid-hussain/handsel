@@ -8,7 +8,7 @@ import type { Hono } from "hono";
 import type { GiftsContext } from "./context.ts";
 import { json, retryAfter } from "./http.ts";
 import { DailyCap, WindowLimiter } from "./limits.ts";
-import { MEDIA_LIMITS, readCapped, sniffMedia } from "./media.ts";
+import { claimants, MEDIA_LIMITS, readCapped, sniffMedia } from "./media.ts";
 
 export interface MediaRouteOptions {
   uploadLimit: { limit: number; windowMs: number };
@@ -16,7 +16,18 @@ export interface MediaRouteOptions {
   uploadDailyCap: number;
 }
 
-const YEAR = "public, max-age=31536000, immutable";
+/**
+ * One hour, in browsers and at the edge. A file never changes, so it could be
+ * cached for a year, but a deleted gift's photos must stop being served: with
+ * no purge on delete yet, the cache time is how long a deleted file can still
+ * be fetched by someone who already has its URL. The tags let a purge target
+ * one file or one gift's files (`Netlify-Cache-Tag`).
+ */
+export const MEDIA_CACHE = "public, max-age=3600";
+
+export function mediaCacheTags(key: string, giftIds: readonly string[]): string {
+  return ["gift-media", `media-${key}`, ...giftIds.map((id) => `gift-${id}`)].join(",");
+}
 
 /** One `bytes=a-b` range, or null for none, or "invalid". */
 export function parseRange(header: string | undefined, size: number): { start: number; end: number } | null | "invalid" {
@@ -83,8 +94,9 @@ export function registerMediaRoutes(app: Hono, ctx: GiftsContext, options: Media
       // Never run as a page, whatever happens to be in the file.
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Accept-Ranges": "bytes",
-      "Cache-Control": YEAR,
-      "Netlify-CDN-Cache-Control": YEAR,
+      "Cache-Control": MEDIA_CACHE,
+      "Netlify-CDN-Cache-Control": MEDIA_CACHE,
+      "Netlify-Cache-Tag": mediaCacheTags(key, claimants(meta)),
     };
     const range = parseRange(c.req.header("range"), bytes.byteLength);
     if (range === "invalid") {

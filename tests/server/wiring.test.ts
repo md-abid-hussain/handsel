@@ -3,7 +3,8 @@
  * rooms and gifts live in memory. Checks that a coupon redeemed through the
  * gift API lands in the gift's room log (same id).
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import server from "../../netlify/server/index.ts";
 import type { Gift } from "../../shared/gift.ts";
 import type { RoomEventsResponse } from "../../shared/protocol.ts";
 
@@ -18,14 +19,8 @@ const GIFT: Gift = {
   ],
 };
 
-let app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> };
+const app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> } = server;
 const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-// Loads the whole server (SDKs included) on first import, which can take more
-// than the default 10 s when the full suite runs in parallel.
-beforeAll(async () => {
-  app = (await import("../../netlify/server/index.ts")).default;
-}, 30_000);
 
 afterAll(() => {
   warn.mockRestore();
@@ -54,5 +49,21 @@ describe("server entry wiring", () => {
     expect((await app.request("/api/gifts/media/" + "a".repeat(24))).status).toBe(404);
     expect((await app.request("/api/gifts/uploads?kind=photo", { method: "POST", body: "<svg onload=alert(1)>" })).status).toBe(415);
     expect((await app.request("/api/gifts/uploads?kind=gif", { method: "POST", body: "x" })).status).toBe(400);
+  });
+});
+
+describe("deleting through the server entry", () => {
+  it("removes the gift and the room's log with it", async () => {
+    const saved = await post("/api/gifts", { gift: GIFT });
+    const { id, ownerKey } = (await saved.json()) as { id: string; ownerKey: string };
+    expect(ownerKey).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await post(`/api/gifts/${id}/redeem`, { objectId: "coup0001", index: 0 });
+    expect(((await (await app.request(`/api/rooms/${id}/events`)).json()) as RoomEventsResponse).events).toHaveLength(1);
+
+    const res = await app.request(`/api/gifts/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${ownerKey}` } });
+    expect(res.status).toBe(204);
+    expect((await app.request(`/api/gifts/${id}`)).status).toBe(404);
+    expect(await (await app.request(`/api/rooms/${id}/events`)).json()).toMatchObject({ events: [] });
+    expect(await (await app.request(`/api/rooms/${id}`)).json()).toMatchObject({ exists: false });
   });
 });

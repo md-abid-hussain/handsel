@@ -5,10 +5,13 @@
  *   POST /reroll              RerollRequest   -> text/event-stream of GenerateEvent
  *   POST /uploads?kind=...    raw photo or voice note -> 201 { key }
  *   GET  /media/:key          the uploaded bytes
- *   POST /                    SaveGiftRequest -> 201 { id }
- *   GET  /:id                 LoadGiftResponse | LockedGiftResponse
+ *   POST /                    SaveGiftRequest -> 201 { id, ownerKey }
+ *   GET  /:id                 LoadGiftResponse | LockedGiftResponse | LimitReachedGiftResponse
  *   POST /:id/unlock          UnlockRequest -> UnlockResponse
  *   POST /:id/redeem          RedeemRequest -> GiftState
+ *   DELETE /:id               Authorization: Bearer <ownerKey> -> 204
+ *
+ * routes-gift.ts lists the request headers and every status.
  *
  * JSON bodies are capped at 64 KB (413); uploads at the per-kind size caps.
  */
@@ -61,6 +64,12 @@ export interface GiftsAppDeps {
    * so the gift's live room (same id) can log it and tell the giver.
    */
   onRoomEvent?: (roomId: string, event: GiftRoomEvent) => unknown;
+  /**
+   * Called when a sender deletes a gift: delete its live room and log, and
+   * close the room's sockets. Awaited; if it throws, the DELETE fails and can
+   * be repeated.
+   */
+  onGiftDeleted?: (giftId: string) => unknown;
 
   /** Model-backed jobs per UTC day; defaults to TEAR_HERE_DAILY_CAP, then 300. */
   dailyCap?: number;
@@ -72,6 +81,8 @@ export interface GiftsAppDeps {
   triesPerVisitor?: RateSpec;
   /** Wrong ticket answers allowed per gift. */
   triesPerGift?: RateSpec;
+  /** Wrong owner keys on DELETE allowed per visitor. */
+  deleteTriesPerVisitor?: RateSpec;
 
   budgetMs?: number;
   callTimeoutMs?: number;
@@ -102,6 +113,9 @@ export function createGiftsApp(deps: GiftsAppDeps = {}): Hono {
       } catch (error) {
         console.warn("[gifts] could not tell the room", error instanceof Error ? error.name : "unknown");
       }
+    },
+    forgetRoom: async (roomId) => {
+      await deps.onGiftDeleted?.(roomId);
     },
   };
 
@@ -142,6 +156,7 @@ export function createGiftsApp(deps: GiftsAppDeps = {}): Hono {
   registerGiftRoutes(app, ctx, {
     triesPerVisitor: deps.triesPerVisitor ?? { limit: 5, windowMs: 10 * MINUTE },
     triesPerGift: deps.triesPerGift ?? { limit: 40, windowMs: DAY },
+    deleteTriesPerVisitor: deps.deleteTriesPerVisitor ?? { limit: 10, windowMs: 10 * MINUTE },
   });
 
   app.notFound((c) => json(c, { error: "not_found" }, 404));

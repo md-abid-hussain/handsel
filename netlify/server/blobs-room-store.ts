@@ -102,6 +102,32 @@ export class BlobsRoomStore implements RoomStore {
     if (entry && !entry.dirty && !entry.writing && entry.timer === null) this.rooms.delete(id);
   }
 
+  /**
+   * Deletes a room for good. Waits for a load or write already under way, so
+   * neither can bring the room back after the delete.
+   */
+  async remove(id: string): Promise<void> {
+    const loading = this.loading.get(id);
+    if (loading) await loading;
+    const entry = this.rooms.get(id);
+    if (entry) {
+      if (entry.timer !== null) clearTimeout(entry.timer);
+      entry.timer = null;
+      entry.dirty = false;
+      entry.again = false;
+      this.rooms.delete(id);
+      // `writing` never rejects (write() catches), so this only waits.
+      if (entry.writing) await entry.writing;
+    }
+    const backend = this.connect();
+    if (!backend) return;
+    try {
+      await backend.delete(id);
+    } catch (err) {
+      this.degrade(err);
+    }
+  }
+
   async flush(): Promise<void> {
     for (;;) {
       const writes: Promise<void>[] = [];
@@ -232,7 +258,10 @@ export function encodeRoom(record: RoomRecord, ttlMs: number): StoredRoom {
   };
 }
 
-/** The stored room, or null when it is missing, malformed or another version. */
+/**
+ * The stored room, or null when it is missing, malformed or another version.
+ * A missing `openerClientId` reads as "no opener yet", so a room keeps its log.
+ */
 export function decodeRoom(raw: unknown): StoredRoom | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
@@ -241,7 +270,7 @@ export function decodeRoom(raw: unknown): StoredRoom | null {
   if (typeof id !== "string") return null;
   if (typeof createdAt !== "number" || typeof lastActiveAt !== "number" || typeof expiresAt !== "number") return null;
   if (!PHASES.some((p) => p === phase) || !Array.isArray(events)) return null;
-  if (openerClientId !== null && typeof openerClientId !== "string") return null;
+  if (openerClientId !== undefined && openerClientId !== null && typeof openerClientId !== "string") return null;
   return {
     v: STORED_VERSION,
     id,
@@ -250,7 +279,7 @@ export function decodeRoom(raw: unknown): StoredRoom | null {
     expiresAt,
     phase: phase as Phase,
     events: events as RoomEvent[],
-    openerClientId,
+    openerClientId: typeof openerClientId === "string" ? openerClientId : null,
   };
 }
 

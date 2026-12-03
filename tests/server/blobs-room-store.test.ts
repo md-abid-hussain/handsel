@@ -298,3 +298,57 @@ describe("rooms survive a restart", () => {
     expect(socket.raw.length).toBe(before);
   });
 });
+
+describe("BlobsRoomStore remove", () => {
+  it("deletes a stored room and cancels a write that was still waiting", async () => {
+    const { store, blobs } = makeStore();
+    store.put(roomWithTear(), "prompt");
+    await store.flush();
+    expect(blobs.stored(ROOM)).toBeDefined();
+    const r = store.get(ROOM)!;
+    addTear(r);
+    store.put(r, "lazy");
+    await store.remove(ROOM);
+    expect(store.get(ROOM)).toBeUndefined();
+    expect(blobs.stored(ROOM)).toBeUndefined();
+    expect(blobs.deletes).toEqual([ROOM]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(blobs.stored(ROOM)).toBeUndefined();
+  });
+
+  it("waits for a write already under way, so it cannot bring the room back", async () => {
+    const { store, blobs } = makeStore();
+    let open!: () => void;
+    blobs.gate = new Promise((resolve) => (open = resolve));
+    store.put(roomWithTear(), "prompt");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(blobs.inFlight).toBe(1);
+    const removing = store.remove(ROOM);
+    open();
+    await removing;
+    expect(blobs.stored(ROOM)).toBeUndefined();
+  });
+
+  it("waits for a load under way, so a hydrate cannot bring it back either", async () => {
+    const { store, blobs } = makeStore();
+    blobs.data.set(ROOM, JSON.stringify({ v: 1, id: ROOM, createdAt: 1, lastActiveAt: 1, expiresAt: Date.now() + DAY, phase: "open", events: [], openerClientId: "x" }));
+    const loading = store.hydrate(ROOM);
+    await store.remove(ROOM);
+    await loading;
+    expect(store.get(ROOM)).toBeUndefined();
+    expect(blobs.stored(ROOM)).toBeUndefined();
+  });
+});
+
+describe("BlobsRoomStore reading rooms written with hashed seats", () => {
+  it("keeps their log and reads them as having no opener yet", async () => {
+    const { store, blobs } = makeStore();
+    blobs.data.set(
+      ROOM,
+      JSON.stringify({ v: 1, id: ROOM, createdAt: 1, lastActiveAt: 1, expiresAt: Date.now() + DAY, phase: "open", events: [{ k: "phase", at: 2, phase: "open" }], openers: ["hash"] }),
+    );
+    await store.hydrate(ROOM);
+    expect(store.get(ROOM)).toMatchObject({ phase: "open", openerClientId: null });
+    expect(store.get(ROOM)?.events).toHaveLength(1);
+  });
+});

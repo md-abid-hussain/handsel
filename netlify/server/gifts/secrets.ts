@@ -89,3 +89,33 @@ export function sealGift(
   });
   return { gift: { ...gift, objects }, secret: { tickets } };
 }
+
+/* ---------- The sender's key, and places ---------- */
+
+/** 256 random bits, base64url (43 characters). Returned to the sender once; only a hash is kept. */
+export function newOwnerKey(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/** A bearer key as the server accepts it: base64url, of a sane length. */
+export const OWNER_KEY_PATTERN = /^[A-Za-z0-9_-]{20,200}$/;
+
+/** Salted SHA-256 of the key exactly as given (a key is case-sensitive, so it is not normalised). */
+export function hashOwnerKey(key: string, salt = randomBytes(16).toString("hex")): AnswerHash {
+  return { salt, hash: createHash("sha256").update(`owner\n${salt}\n${key}`, "utf8").digest("hex") };
+}
+
+export function ownerKeyMatches(key: string, stored: AnswerHash): boolean {
+  const given = Buffer.from(hashOwnerKey(key, stored.salt).hash, "hex");
+  const expected = Buffer.from(stored.hash, "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+/** A browser's place in a limited gift, as a salted hash of its client id: the id itself is never kept. */
+export function placeHash(salt: string, clientId: string): string {
+  return createHash("sha256").update(`place\n${salt}\n${clientId}`, "utf8").digest("base64url").slice(0, 32);
+}
+
+export function newSalt(): string {
+  return randomBytes(16).toString("hex");
+}
