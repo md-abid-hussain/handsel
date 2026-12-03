@@ -1,0 +1,101 @@
+/* Looks for the small reusable effects in this folder. */
+
+/* ---------- LabelCursor: a kraft label beside the cursor ---------- */
+.fx-label-cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 90;
+  padding: 0.22rem 0.7rem 0.28rem 1.15rem;
+  background-color: #b98b5e;
+  color: #1b1a17;
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  transform-origin: 0 50%;
+  /* A gift tag: a point on the left, where the string goes. */
+  clip-path: polygon(0.55rem 0, 100% 0, 100% 100%, 0.55rem 100%, 0 50%);
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.4));
+}
+.fx-label-cursor::before {
+  content: "";
+  position: absolute;
+  left: 0.5rem;
+  top: 50%;
+  width: 0.28rem;
+  height: 0.28rem;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: rgb(27 26 23 / 0.55);
+}
+
+/* ---------- InkUnderline ---------- */
+.fx-underline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.fx-underline path {
+  fill: none;
+  stroke: var(--underline-ink, #c5283d);
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-opacity: 0.86;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.fx-underline .fx-underline-back {
+  stroke-width: 1.5;
+  stroke-opacity: 0.62;
+}
+.fx-underline[data-draw] path {
+  animation: fx-underline-draw 0.5s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes fx-underline-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- Lamplight on paper (useLamplight) ---------- */
+[data-lamplit] {
+  position: relative;
+}
+[data-lamplit]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  /* Paper is nearly white already, so the pool is made by shading what lies outside it. */
+  background: radial-gradient(
+    26rem circle at var(--lamp-x, 50%) var(--lamp-y, 50%),
+    rgb(255 248 228 / 0.3),
+    rgb(255 248 228 / 0) 34%,
+    rgb(84 54 18 / 0.1) 100%
+  );
+  transition: opacity 0.35s cubic-bezier(0.3, 0, 0.2, 1);
+}
+[data-lamplit][data-lamp="on"]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-underline[data-draw] path {
+    animation: none;
+  }
+  [data-lamplit]::after {
+    transition: none;
+  }
+}

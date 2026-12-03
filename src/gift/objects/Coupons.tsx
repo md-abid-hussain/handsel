@@ -1,0 +1,181 @@
+import { type PointerEvent as ReactPointerEvent, useId, useMemo, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
+import type { CouponsObject } from "../../../shared/gift";
+import { sfx } from "../../sound";
+import { capturePointer } from "./dom";
+import { browserMarks, redeemKey } from "./logic/marks";
+import { tearProgress } from "./logic/paper";
+import type { ObjectProps } from "./types";
+
+/** A torn edge: little teeth down a straight line, as card leaves it. */
+function raggedEdge(side: "left" | "right", teeth = 22, depth = 4): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= teeth; i++) {
+    const y = (i / teeth) * 100;
+    const out = i % 2 === 0 ? 0 : depth;
+    pts.push(side === "left" ? `${out}px ${y}%` : `calc(100% - ${out}px) ${y}%`);
+  }
+  return side === "left"
+    ? `polygon(100% 0, ${pts.join(", ")}, 100% 100%)`
+    : `polygon(0 0, ${pts.join(", ")}, 0 100%)`;
+}
+
+const LEAF_TORN = raggedEdge("left");
+const STUB_TORN = raggedEdge("right", 22, 3);
+
+export function Coupons({ object, preview, onEvent }: ObjectProps<CouponsObject>) {
+  const titleId = useId();
+  const marks = preview ? null : browserMarks();
+  const [redeemed, setRedeemed] = useState<boolean[]>(() =>
+    object.promises.map((_, i) => marks?.has(redeemKey(object.id, i)) ?? false),
+  );
+  const [said, setSaid] = useState("");
+
+  function redeem(index: number) {
+    if (preview || redeemed[index]) return;
+    marks?.mark(redeemKey(object.id, index));
+    setRedeemed((was) => object.promises.map((_, i) => i === index || (was[i] ?? false)));
+    setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
+    sfx.rip();
+    onEvent?.({ objectId: object.id, kind: "redeem", index });
+  }
+
+  const left = object.promises.length - redeemed.filter(Boolean).length;
+
+  return (
+    <article className="gobj-coupons" data-preview={preview || undefined} aria-labelledby={titleId}>
+      <header className="gobj-coupons-cover">
+        <h2 id={titleId} className="font-display">
+          {object.title}
+        </h2>
+        {!preview && <p>{left === 0 ? "All redeemed. Every one of them." : "Tear one off when you want it."}</p>}
+        {!preview && <span className="gobj-sheen" aria-hidden />}
+      </header>
+      <ol className="gobj-coupons-leaves">
+        {object.promises.map((promise, i) => (
+          <Coupon
+            key={i}
+            promise={promise}
+            index={i}
+            redeemed={redeemed[i] ?? false}
+            preview={preview}
+            onRedeem={() => redeem(i)}
+          />
+        ))}
+      </ol>
+      {!preview && (
+        <p className="sr-only" aria-live="polite">
+          {said}
+        </p>
+      )}
+    </article>
+  );
+}
+
+interface CouponProps {
+  promise: string;
+  index: number;
+  redeemed: boolean;
+  preview: boolean;
+  onRedeem: () => void;
+}
+
+interface Pull {
+  id: number;
+  x0: number;
+  width: number;
+  /** Progress at the last tearing sound, so sounds follow the paper giving way, not every move. */
+  heard: number;
+}
+
+/**
+ * One coupon, joined to the booklet's spine by a perforation. Pull it to the
+ * right and the perforation gives; or press Redeem.
+ */
+function Coupon({ promise, index, redeemed, preview, onRedeem }: CouponProps) {
+  const reduce = useReducedMotion();
+  const leafRef = useRef<HTMLDivElement>(null);
+  const pullRef = useRef<Pull | null>(null);
+  // `pull` follows the finger, 0 to 1. `torn` is 0 attached, 1 lying torn off.
+  const pull = useMotionValue(0);
+  const torn = useMotionValue(redeemed ? 1 : 0);
+  const [freshlyTorn, setFreshlyTorn] = useState(false);
+  const lean = useMemo(() => (index % 2 === 0 ? 1 : -1) * (1.4 + (index % 3) * 0.35), [index]);
+
+  const x = useTransform(() => pull.get() * 16 + torn.get() * 7);
+  const rotate = useTransform(() => pull.get() * 3.5 + torn.get() * lean);
+
+  function tearOff() {
+    pullRef.current = null;
+    setFreshlyTorn(true);
+    onRedeem();
+    if (reduce) {
+      pull.set(0);
+      torn.set(1);
+      return;
+    }
+    void animate(pull, 0, { duration: 0.35, ease: "easeOut" });
+    void animate(torn, [0, 1.9, 1], { duration: 0.6, times: [0, 0.3, 1], ease: "easeOut" });
+  }
+
+  function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
+    if (redeemed || preview || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    const el = leafRef.current;
+    if (!el) return;
+    pullRef.current = { id: e.pointerId, x0: e.clientX, width: el.offsetWidth, heard: 0 };
+    capturePointer(el, e.pointerId);
+  }
+
+  function onPointerMove(e: ReactPointerEvent<HTMLDivElement>) {
+    const p = pullRef.current;
+    if (!p || p.id !== e.pointerId) return;
+    const progress = tearProgress(e.clientX - p.x0, p.width);
+    pull.set(progress);
+    if (progress > p.heard + 0.12) {
+      sfx.tear(0.2 + progress * 0.6);
+      p.heard = progress;
+    }
+    if (progress >= 1) tearOff();
+  }
+
+  function onPointerEnd(e: ReactPointerEvent<HTMLDivElement>) {
+    const p = pullRef.current;
+    if (!p || p.id !== e.pointerId) return;
+    pullRef.current = null;
+    if (reduce) pull.set(0);
+    else void animate(pull, 0, { type: "spring", stiffness: 520, damping: 26 });
+  }
+
+  return (
+    <li className="gobj-coupon" data-torn={redeemed || undefined}>
+      <span className="gobj-coupon-stub" style={{ clipPath: redeemed ? STUB_TORN : undefined }} aria-hidden />
+      <motion.div
+        ref={leafRef}
+        className="gobj-coupon-leaf"
+        style={{ x, rotate, clipPath: redeemed ? LEAF_TORN : undefined }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+      >
+        <p className="gobj-coupon-promise font-hand">{promise}</p>
+        {!preview && !redeemed && (
+          <button type="button" className="gobj-paper-btn" onClick={tearOff}>
+            Redeem<span className="sr-only">: {promise}</span>
+          </button>
+        )}
+        {redeemed && (
+          <motion.span
+            className="gobj-stamp font-display"
+            initial={freshlyTorn && !reduce ? { scale: 1.7, opacity: 0, rotate: -16 } : false}
+            animate={{ scale: 1, opacity: 1, rotate: -9 }}
+            transition={{ delay: 0.18, duration: 0.22, ease: [0.2, 0, 0, 1] }}
+          >
+            Redeemed
+          </motion.span>
+        )}
+      </motion.div>
+    </li>
+  );
+}

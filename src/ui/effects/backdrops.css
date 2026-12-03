@@ -1,0 +1,146 @@
+/*
+ * The tables a gift can sit on. Evergreen is the app's own .scene and has no
+ * rules here, so it looks exactly as it always has. The others re-colour the
+ * felt by overriding the three felt colours, so everything that uses them
+ * (the scene, the body behind it, the hole in a gift tag) follows.
+ *
+ * The attribute may sit on the root element (applyBackdrop does this) or on
+ * a .scene itself.
+ */
+
+[data-backdrop="midnight"] {
+  --color-felt: #151e3d;
+  --color-felt-lit: #26386a;
+  --color-felt-deep: #090e21;
+}
+[data-backdrop="cranberry"] {
+  --color-felt: #6b1626;
+  --color-felt-lit: #962338;
+  --color-felt-deep: #3f0b16;
+}
+[data-backdrop="oak"] {
+  --color-felt: #5b3a20;
+  --color-felt-lit: #845530;
+  --color-felt-deep: #33200f;
+}
+
+/* Midnight: a window's worth of stars behind the lamp's pool of light. */
+[data-backdrop="midnight"] .scene,
+.scene[data-backdrop="midnight"] {
+  background:
+    radial-gradient(1.1px 1.1px at 12% 18%, rgb(245 235 221 / 0.7) 50%, transparent 51%) 0 0 / 23rem 19rem,
+    radial-gradient(1.4px 1.4px at 71% 9%, rgb(245 235 221 / 0.55) 50%, transparent 51%) 0 0 / 29rem 23rem,
+    radial-gradient(0.9px 0.9px at 38% 62%, rgb(245 235 221 / 0.5) 50%, transparent 51%) 0 0 / 17rem 21rem,
+    radial-gradient(1.2px 1.2px at 88% 77%, rgb(239 167 43 / 0.5) 50%, transparent 51%) 0 0 / 31rem 27rem,
+    radial-gradient(0.8px 0.8px at 55% 34%, rgb(245 235 221 / 0.4) 50%, transparent 51%) 0 0 / 13rem 15rem,
+    radial-gradient(120% 85% at 50% 36%, var(--color-felt-lit) 0%, var(--color-felt) 44%, var(--color-felt-deep) 100%);
+}
+
+/*
+ * Three shooting stars, far apart in time. One layer holds all three as
+ * short fading strokes; the layer is turned so they fall at a slant, and
+ * each stroke crosses once in a long, mostly empty cycle.
+ */
+[data-backdrop="midnight"] .scene::after,
+.scene[data-backdrop="midnight"]::after {
+  content: "";
+  position: fixed;
+  inset: -30% -30%;
+  z-index: -1;
+  pointer-events: none;
+  rotate: -24deg;
+  opacity: 0.4;
+  background-repeat: no-repeat;
+  background-image:
+    linear-gradient(90deg, rgb(251 247 240 / 0.9), transparent),
+    linear-gradient(90deg, rgb(251 247 240 / 0.75), transparent),
+    linear-gradient(90deg, rgb(239 167 43 / 0.7), transparent);
+  background-size:
+    7rem 1.5px,
+    5rem 1px,
+    6rem 1px;
+  background-position:
+    130% 22%,
+    130% 48%,
+    130% 71%;
+  animation: backdrop-meteors 34s linear infinite;
+}
+@keyframes backdrop-meteors {
+  0% {
+    background-position:
+      130% 22%,
+      130% 48%,
+      130% 71%;
+  }
+  9% {
+    background-position:
+      -30% 22%,
+      130% 48%,
+      130% 71%;
+  }
+  38% {
+    background-position:
+      -30% 22%,
+      130% 48%,
+      130% 71%;
+  }
+  48% {
+    background-position:
+      -30% 22%,
+      -30% 48%,
+      130% 71%;
+  }
+  72% {
+    background-position:
+      -30% 22%,
+      -30% 48%,
+      130% 71%;
+  }
+  83%,
+  100% {
+    background-position:
+      -30% 22%,
+      -30% 48%,
+      -30% 71%;
+  }
+}
+
+/* Oak: boards running across, their seams just visible under the lamp. */
+[data-backdrop="oak"] .scene,
+.scene[data-backdrop="oak"] {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 8.4rem,
+      rgb(0 0 0 / 0.2) 8.4rem calc(8.4rem + 1.5px),
+      rgb(255 255 255 / 0.05) calc(8.4rem + 1.5px) calc(8.4rem + 3px)
+    ),
+    repeating-linear-gradient(
+      178.6deg,
+      transparent 0 1.1rem,
+      rgb(0 0 0 / 0.045) 1.1rem 1.25rem,
+      transparent 1.25rem 2.7rem,
+      rgb(255 255 255 / 0.025) 2.7rem 2.9rem
+    ),
+    radial-gradient(120% 85% at 50% 36%, var(--color-felt-lit) 0%, var(--color-felt) 44%, var(--color-felt-deep) 100%);
+}
+
+/* The circular reveal: the new table grows over the old, with no cross-fade. */
+:root.backdrop-reveal::view-transition-old(root),
+:root.backdrop-reveal::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root.backdrop-reveal::view-transition-old(root) {
+  z-index: 0;
+}
+:root.backdrop-reveal::view-transition-new(root) {
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-backdrop="midnight"] .scene::after,
+  .scene[data-backdrop="midnight"]::after {
+    display: none;
+  }
+}

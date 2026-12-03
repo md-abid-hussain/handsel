@@ -1,0 +1,953 @@
+/*
+ * The things in the gift box. Printed paper goods on a felt table: flat spot
+ * colours, a little paper grain (var(--grain) from .scene), real shadows.
+ * Colours are repeated here as local properties so this file never depends on
+ * which theme variables Tailwind decided to emit.
+ */
+.gobj {
+  --o-cream: #f5ebdd;
+  --o-core: #fbf7f0;
+  --o-cranberry: #c5283d;
+  --o-marigold: #efa72b;
+  --o-navy: #1c2a4a;
+  --o-blush: #f3a9b6;
+  --o-spruce: #1f5a4e;
+  --o-kraft: #b98b5e;
+  --o-kraft-deep: #6f4e2e;
+  --o-ink: #1b1a17;
+  /* The table's own dark, so holes punched through paper show whichever backdrop is under them. */
+  --o-felt-deep: var(--color-felt-deep, #082724);
+  --o-ease: cubic-bezier(0.3, 0, 0.2, 1);
+  --o-shadow: 0 1px 1px rgb(0 0 0 / 0.22), 0 12px 28px rgb(0 0 0 / 0.36);
+  position: relative;
+}
+
+/* Guidance printed on the table, under an object. */
+.gobj-hint {
+  margin: 0.7rem 0 0;
+  text-align: center;
+  font-size: 0.875rem;
+  color: rgb(245 235 221 / 0.74);
+}
+
+/* A small button printed on paper. */
+.gobj-paper-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.75rem;
+  padding: 0.35rem 1rem;
+  border: 1.5px solid var(--o-ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--o-ink);
+  font-size: 0.9rem;
+  font-weight: 650;
+  line-height: 1;
+  touch-action: manipulation;
+  transition: background-color 0.15s var(--o-ease);
+}
+.gobj-paper-btn:hover {
+  background: rgb(27 26 23 / 0.07);
+}
+.gobj-paper-btn:active {
+  translate: 0 1px;
+}
+/* Marigold focus rings vanish on cream paper; navy reads on every paper here. */
+.gobj :is(.gobj-letter, .gobj-coupons, .gobj-ticket) :focus-visible {
+  outline-color: var(--o-navy);
+}
+
+/* ---------- Letter ---------- */
+
+.gobj-letter-wrap {
+  position: relative;
+}
+.gobj-letter-box {
+  position: relative;
+}
+.gobj-letter-box:not([data-state="open"])::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  box-shadow: var(--o-shadow);
+}
+.gobj-letter-inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  perspective: 1600px;
+}
+.gobj-letter-box[data-state="open"] .gobj-letter-inner {
+  position: relative;
+}
+.gobj-letter {
+  position: relative;
+  outline: none;
+}
+
+.gobj-letter-face {
+  --rule: 2rem;
+  --pad-top: 1.55rem;
+  --margin: 2rem;
+  position: relative;
+  /* At least a sheet of letter paper, so a short note still folds into a letter, not a strip. */
+  aspect-ratio: 5 / 6;
+  padding: var(--pad-top) 1.35rem 1.4rem calc(var(--margin) + 0.8rem);
+  color: var(--o-ink);
+  /* Letter paper: a red margin rule and faint blue lines, printed. */
+  background-image:
+    linear-gradient(
+      90deg,
+      transparent var(--margin),
+      rgb(197 40 61 / 0.42) var(--margin) calc(var(--margin) + 1.5px),
+      transparent calc(var(--margin) + 1.5px)
+    ),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0 calc(var(--rule) - 1px),
+      rgb(28 42 74 / 0.17) calc(var(--rule) - 1px) var(--rule)
+    );
+  background-position:
+    0 0,
+    0 calc(var(--pad-top) - 0.28rem);
+}
+.gobj-letter-body {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: var(--rule);
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.gobj-letter-signoff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: var(--rule) 0 0;
+  padding-right: 0.4rem;
+  font-size: 1.5rem;
+  line-height: var(--rule);
+}
+.gobj-letter-face[data-preview] {
+  aspect-ratio: auto;
+  /* A glimpse of the letter, not all of it: previews sit in small places. */
+  max-height: 12.5rem;
+  overflow: hidden;
+  --rule: 1.5rem;
+  --pad-top: 1rem;
+  --margin: 1.4rem;
+  padding: var(--pad-top) 1rem 1rem calc(var(--margin) + 0.6rem);
+}
+.gobj-letter-face[data-preview] :is(.gobj-letter-body, .gobj-letter-signoff) {
+  font-size: 1.15rem;
+}
+
+.gobj-flap {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.gobj-flap-top {
+  z-index: 3;
+  clip-path: inset(0 0 66.6667% 0);
+  transform-origin: 50% 33.3333%;
+}
+.gobj-flap-bottom {
+  z-index: 2;
+  clip-path: inset(66.6667% 0 0 0);
+  transform-origin: 50% 66.6667%;
+}
+.gobj-flap-front,
+.gobj-flap-back {
+  position: absolute;
+  box-shadow: none;
+}
+.gobj-flap-front {
+  inset: 0;
+}
+.gobj-flap-back {
+  left: 0;
+  right: 0;
+  height: 33.3333%;
+  display: grid;
+  place-items: center;
+  /* Seen from behind once the panel turns over, so printed upside down. */
+  transform: scaleY(-1);
+}
+/*
+ * The top third's free edge stops a hair short of the bottom crease, so the
+ * folded letter shows two layers of paper along its bottom edge.
+ */
+.gobj-flap-top .gobj-flap-back {
+  top: 3px;
+  height: calc(33.3333% - 3px);
+  box-shadow: 0 -1px 2px rgb(27 26 23 / 0.22);
+}
+.gobj-flap-bottom .gobj-flap-back {
+  bottom: 0;
+}
+.gobj-flap-shade {
+  position: absolute;
+  inset: 0;
+  background: var(--o-ink);
+}
+.gobj-letter-to {
+  font-size: 2.2rem;
+  line-height: 1;
+  color: var(--o-ink);
+  rotate: -4deg;
+}
+.gobj-letter-cast {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 16%;
+  pointer-events: none;
+}
+.gobj-letter-cast-top {
+  top: 33.3333%;
+  background: linear-gradient(rgb(27 26 23 / 0.9), transparent);
+}
+.gobj-letter-cast-bottom {
+  bottom: 33.3333%;
+  background: linear-gradient(transparent, rgb(27 26 23 / 0.9));
+}
+/* Where the folds were: a pressed line catching the lamp on one side. */
+.gobj-letter-creases {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      180deg,
+      transparent calc(33.3333% - 7px),
+      rgb(27 26 23 / 0.06) calc(33.3333% - 1px),
+      rgb(255 255 255 / 0.55) 33.3333%,
+      transparent calc(33.3333% + 5px)
+    ),
+    linear-gradient(
+      180deg,
+      transparent calc(66.6667% - 5px),
+      rgb(255 255 255 / 0.5) calc(66.6667% - 1px),
+      rgb(27 26 23 / 0.07) 66.6667%,
+      transparent calc(66.6667% + 7px)
+    );
+}
+.gobj-letter-button {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+}
+
+/* ---------- Promise coupons ---------- */
+
+.gobj-coupons {
+  position: relative;
+  padding-bottom: 0.6rem;
+  border-radius: 5px;
+  background-color: var(--o-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow: var(--o-shadow);
+  color: var(--o-ink);
+}
+/* The spine the leaves are bound into, stitched. */
+.gobj-coupons::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 1.5rem;
+  border-radius: 5px 0 0 5px;
+  background:
+    linear-gradient(rgb(245 235 221 / 0.6) 55%, transparent 0) 50% 0.3rem / 1.5px 0.6rem repeat-y,
+    var(--o-cranberry);
+}
+.gobj-coupons-cover {
+  position: relative;
+  padding: 0.9rem 1.1rem 0.85rem 2.35rem;
+  border-radius: 5px 5px 0 0;
+  background: var(--o-cranberry);
+  color: var(--o-cream);
+}
+.gobj-coupons-cover h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.gobj-coupons-cover p {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: rgb(245 235 221 / 0.85);
+}
+.gobj-coupons-leaves {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.55rem 0.6rem 0 1.5rem;
+  list-style: none;
+}
+.gobj-coupon {
+  position: relative;
+  display: grid;
+  grid-template-columns: 0.7rem minmax(0, 1fr);
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.22));
+}
+.gobj-coupon[data-torn] {
+  filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3));
+}
+.gobj-coupon-stub {
+  position: relative;
+  background-color: var(--o-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+}
+/* The perforation: a line of punched holes. */
+.gobj-coupon-stub::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  right: -2.5px;
+  width: 5px;
+  background: radial-gradient(circle, rgb(27 26 23 / 0.42) 1.4px, transparent 1.9px) 50% 2px / 5px 7px repeat-y;
+}
+.gobj-coupon[data-torn] .gobj-coupon-stub::after {
+  display: none;
+}
+.gobj-coupon-leaf {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  min-height: 4.4rem;
+  padding: 0.6rem 0.75rem 0.6rem 0.95rem;
+  background-color: var(--o-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  transform-origin: 0% 100%;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gobj-coupon-leaf:active {
+  cursor: grabbing;
+}
+.gobj-coupon[data-torn] .gobj-coupon-leaf {
+  cursor: default;
+}
+/* Keep the words clear of the stamp, where the button used to be. */
+.gobj-coupon[data-torn] .gobj-coupon-promise {
+  padding-right: 6.6rem;
+}
+.gobj-coupon-promise {
+  flex: 1 1 10rem;
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+.gobj-stamp {
+  position: absolute;
+  right: 0.7rem;
+  top: 50%;
+  margin-top: -1.05rem;
+  padding: 0.1rem 0.55rem 0.18rem;
+  border: 2.5px solid var(--o-cranberry);
+  border-radius: 6px;
+  color: var(--o-cranberry);
+  font-size: 1.15rem;
+  line-height: 1.25;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  /* Ink that did not quite take everywhere. */
+  mask-image: linear-gradient(#000 0 0), var(--grain, none);
+  mask-composite: subtract;
+  mask-size: auto, 90px;
+}
+.gobj-coupons[data-preview] .gobj-coupons-cover h2 {
+  font-size: 1.1rem;
+}
+.gobj-coupons[data-preview] .gobj-coupon-leaf {
+  min-height: 2.75rem;
+  cursor: default;
+}
+.gobj-coupons[data-preview] .gobj-coupon-promise {
+  font-size: 1.2rem;
+}
+
+/* ---------- Music box ---------- */
+
+.gobj-mb {
+  margin: 0;
+}
+.gobj-mb-body {
+  padding-right: 3.5rem;
+}
+.gobj-mb-box {
+  position: relative;
+  padding: 0.7rem 0.7rem 0.8rem;
+  border-radius: 14px;
+  background: var(--o-navy);
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.06),
+    0 1px 1px rgb(0 0 0 / 0.3),
+    0 14px 30px rgb(0 0 0 / 0.4);
+}
+.gobj-mb-works {
+  position: relative;
+}
+.gobj-mb-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* The crank's pivot sits on the box's right edge, level with the cylinder's axle. */
+.gobj-mb-crank {
+  position: absolute;
+  z-index: 2;
+  width: 132px;
+  height: 132px;
+  top: calc(66.6667% - 66px);
+  left: calc(100% + 0.7rem - 66px);
+  overflow: visible;
+  touch-action: none;
+  cursor: grab;
+}
+.gobj-mb-crank:active {
+  cursor: grabbing;
+}
+.gobj-mb[data-preview] .gobj-mb-crank {
+  cursor: default;
+}
+.gobj-mb-crank-hit {
+  fill: transparent;
+}
+.gobj-mb-crank-track {
+  fill: none;
+  stroke: rgb(245 235 221 / 0.3);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 5;
+}
+.gobj-mb-crank-arm {
+  stroke: var(--o-cream);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.gobj-mb-crank-hub {
+  fill: var(--o-ink);
+  stroke: var(--o-cream);
+  stroke-width: 2;
+}
+.gobj-mb-crank-pin {
+  fill: var(--o-marigold);
+}
+.gobj-mb-crank-knob {
+  fill: var(--o-cranberry);
+  stroke: var(--o-ink);
+  stroke-width: 2;
+}
+.gobj-mb-crank-shine {
+  fill: var(--o-blush);
+}
+.gobj-mb-tray {
+  fill: var(--o-cranberry);
+}
+.gobj-mb-axle {
+  fill: var(--o-kraft-deep);
+}
+.gobj-mb-cyl {
+  fill: var(--o-marigold);
+}
+.gobj-mb-cyl-dark {
+  fill: #c98516;
+}
+.gobj-mb-cyl-light {
+  fill: #f7c86a;
+}
+.gobj-mb-ring line {
+  stroke: var(--o-ink);
+  stroke-width: 1.4;
+}
+.gobj-mb-pin {
+  fill: var(--o-ink);
+}
+.gobj-mb-comb-base {
+  fill: var(--o-cream);
+}
+.gobj-mb-tooth {
+  stroke: var(--o-cream);
+}
+.gobj-mb-tooth-edge {
+  stroke: var(--o-ink);
+  stroke-opacity: 0.55;
+}
+.gobj-mb-screw {
+  fill: var(--o-ink);
+}
+.gobj-mb-plate {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0.6rem auto 0;
+  padding: 0.4rem 0.95rem 0.45rem;
+  border-radius: 3px;
+  background-color: var(--o-cream);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow: 0 1px 0 rgb(0 0 0 / 0.4);
+  color: var(--o-ink);
+  text-align: center;
+}
+.gobj-mb-plate h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.gobj-mb-plate p {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: rgb(27 26 23 / 0.72);
+}
+.gobj-mb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem 0.9rem;
+  margin-top: 1.1rem;
+  padding-right: 3.5rem;
+}
+.gobj-mb-controls .gobj-hint {
+  margin: 0;
+}
+.gobj-hold {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+.gobj-hold[data-held] {
+  background: rgb(245 235 221 / 0.24);
+}
+.gobj-mb[data-preview] .gobj-mb-plate h2 {
+  font-size: 1rem;
+}
+
+/* ---------- Ticket ---------- */
+
+.gobj-ticket-wrap {
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.25)) drop-shadow(0 12px 20px rgb(0 0 0 / 0.32));
+}
+.gobj-ticket {
+  --stub: 4.4rem;
+  --notch: 11px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  min-height: 9rem;
+  border-radius: 6px;
+  background-color: var(--o-cream);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--o-ink);
+  /* Two half-moon notches where the stub tears away. */
+  mask-image:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, transparent 96%, #000 100%),
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, transparent 96%, #000 100%);
+  mask-composite: intersect;
+}
+.gobj-ticket-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 1rem 1rem 1.1rem 1.15rem;
+}
+.gobj-ticket-main h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.gobj-ticket-detail {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  color: rgb(27 26 23 / 0.8);
+}
+.gobj-ticket-stub {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 1rem 0.3rem;
+  border-radius: 0 6px 6px 0;
+  background: var(--o-spruce);
+  color: var(--o-cream);
+}
+.gobj-ticket-stub::before {
+  content: "";
+  position: absolute;
+  left: -2px;
+  top: calc(var(--notch) + 3px);
+  bottom: calc(var(--notch) + 3px);
+  width: 4px;
+  background: radial-gradient(circle, var(--o-felt-deep) 1.4px, transparent 1.8px) 50% 0 / 4px 8px repeat-y;
+}
+.gobj-ticket-stub span {
+  max-height: 100%;
+  font-size: 1.15rem;
+  line-height: 1.1;
+  text-align: center;
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  overflow-wrap: anywhere;
+}
+
+.gobj-scratch {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+}
+.gobj-scratch-area {
+  position: relative;
+  align-self: stretch;
+  border-radius: 6px;
+  background: var(--o-core);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.14);
+}
+.gobj-secret {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 5.25rem;
+  padding: 0.7rem 0.75rem;
+}
+.gobj-secret-code,
+.gobj-secret-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+}
+.gobj-code {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  /* Short codes stay whole and push Copy onto its own line; long ones break anywhere. */
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.gobj-open {
+  min-height: 2.6rem;
+  padding: 0.5rem 1.1rem;
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+.gobj-host {
+  font-size: 0.85rem;
+  color: rgb(27 26 23 / 0.68);
+  overflow-wrap: anywhere;
+}
+.gobj-copy-note {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+.gobj-foil {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  touch-action: none;
+  cursor: pointer;
+  transition: opacity 0.42s var(--o-ease);
+}
+.gobj-foil[data-clearing] {
+  opacity: 0;
+  pointer-events: none;
+}
+.gobj-reveal {
+  min-height: 2.5rem;
+  font-size: 0.85rem;
+}
+.gobj-foil-preview {
+  display: grid;
+  place-items: center;
+  min-height: 3.25rem;
+  margin-top: 0.4rem;
+  border-radius: 6px;
+  background: repeating-linear-gradient(-45deg, #efa72b 0 5px, #d48e17 5px 6px);
+}
+.gobj-foil-preview span {
+  padding: 0.15rem 0.6rem;
+  background: #efa72b;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.gobj-ticket-wrap[data-preview] .gobj-ticket-main h2 {
+  font-size: 1.15rem;
+}
+.gobj-ticket-wrap[data-preview] .gobj-ticket {
+  min-height: 7rem;
+}
+
+/* ---------- Not drawn yet: photographs, a voice note ---------- */
+
+.gobj-placeholder {
+  padding: 1.1rem 1.25rem 1.2rem;
+  border-radius: 4px;
+  background-color: var(--o-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow: var(--o-shadow);
+  color: var(--o-ink);
+}
+.gobj-placeholder-kind,
+.gobj-placeholder-detail {
+  margin: 0;
+  font-size: 0.875rem;
+  color: rgb(27 26 23 / 0.7);
+}
+.gobj-placeholder h2 {
+  margin: 0.15rem 0 0.2rem;
+  font-size: 1.4rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.gobj-placeholder[data-preview] h2 {
+  font-size: 1.15rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gobj-foil,
+  .gobj-paper-btn {
+    transition: none;
+  }
+}
+
+/* ---------- The first reading: lines of ink appearing on blank paper ---------- */
+
+.gobj-letter-face[data-ink="hidden"] :is(.gobj-letter-body, .gobj-letter-signoff) {
+  visibility: hidden;
+}
+.gobj-letter-face[data-ink="writing"] .gobj-ink-word {
+  animation: gobj-ink-in 520ms var(--o-ease) both;
+}
+@keyframes gobj-ink-in {
+  from {
+    opacity: 0;
+    color: var(--o-navy);
+  }
+  55% {
+    opacity: 1;
+    color: var(--o-navy);
+  }
+  to {
+    opacity: 1;
+    color: var(--o-ink);
+  }
+}
+.gobj-letter-face {
+  --underline-ink: var(--o-cranberry);
+}
+
+/* ---------- Foil and gloss catching the lamp ---------- */
+
+/*
+ * A soft band of light across something shiny. `--sheen` (0 to 1, set by the
+ * table while the object is held) moves it; at 0 and 1 it is off the edge.
+ */
+.gobj-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(102deg, transparent 39%, rgb(255 246 222 / 0.85) 50%, transparent 61%) no-repeat;
+  background-size: 260% 100%;
+  background-position: calc(var(--sheen, 1) * 100%) 0;
+  mix-blend-mode: soft-light;
+  transition: opacity 0.3s var(--o-ease);
+}
+.gobj[data-held="true"] .gobj-sheen {
+  opacity: 1;
+}
+
+/* ---------- The table, and the hand that picks things up ---------- */
+
+.gobj-table {
+  position: relative;
+  width: 100%;
+}
+.gobj-table-hint {
+  margin: 0 0 1.2rem;
+}
+.gobj-table-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+/* Wide screen, mouse: wider than the column it sits in, things lying loosely. */
+.gobj-table[data-layout="loose"] {
+  --table-w: min(100vw - 4rem, 70rem);
+  width: var(--table-w);
+  margin-left: calc(50% - var(--table-w) / 2);
+  padding: 0 1.5rem 3.5rem;
+}
+.gobj-table[data-layout="loose"] .gobj-table-items {
+  --item-w: 21.5rem;
+  --gap: 3.5rem;
+  flex-flow: row wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 3.25rem var(--gap);
+  /* Never more across than --gobj-cols, so four things lie two and two, not three and one. */
+  max-width: calc(var(--gobj-cols, 2) * var(--item-w) + (var(--gobj-cols, 2) - 1) * var(--gap));
+  margin-inline: auto;
+}
+.gobj-table[data-layout="loose"] .gobj-slot {
+  flex: none;
+  width: min(var(--item-w), 100%);
+}
+.gobj-slot,
+.gobj-slot-inner {
+  position: relative;
+}
+.gobj-host {
+  transform-origin: 0 0;
+  transition: translate 0.2s var(--o-ease, ease);
+}
+.gobj-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gobj-pick:focus-visible {
+  outline: 3px solid #efa72b;
+  outline-offset: 6px;
+}
+.gobj-table[data-layout="loose"] .gobj-pick {
+  cursor: grab;
+}
+.gobj-table[data-layout="loose"] .gobj-pick:active {
+  cursor: grabbing;
+}
+@media (hover: hover) {
+  .gobj-slot[data-phase="table"] .gobj-slot-inner:has(.gobj-pick:hover) .gobj-host {
+    translate: 0 -4px;
+  }
+}
+/* On the table the music box's controls would do nothing; they keep their room so nothing moves when it is lifted. */
+.gobj[data-held="false"] .gobj-mb-controls {
+  visibility: hidden;
+}
+
+.gobj-held {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  outline: none;
+}
+/* The lamp stays on what is held; the rest of the table falls into shade. */
+.gobj-held-dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(95% 70% at 50% 46%, rgb(0 0 0 / 0.5), rgb(0 0 0 / 0.84));
+  animation: gobj-dim-in 0.32s var(--o-ease, ease) both;
+}
+.gobj-held[data-phase="returning"] .gobj-held-dim {
+  animation: gobj-dim-out 0.3s var(--o-ease, ease) both;
+}
+.gobj-held-scroll {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-x: clip;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: max(0.75rem, env(safe-area-inset-top)) 1rem max(2.5rem, env(safe-area-inset-bottom));
+}
+.gobj-held-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  align-self: stretch;
+  padding-bottom: 0.9rem;
+  pointer-events: none;
+  animation: gobj-dim-in 0.32s 0.1s var(--o-ease, ease) both;
+}
+.gobj-put-back {
+  pointer-events: auto;
+  background: rgb(0 0 0 / 0.45);
+}
+.gobj-held[data-phase="returning"] .gobj-held-bar {
+  visibility: hidden;
+}
+.gobj-held-stage {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+@keyframes gobj-dim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes gobj-dim-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gobj-letter-face[data-ink="writing"] .gobj-ink-word,
+  .gobj-held-dim,
+  .gobj-held-bar {
+    animation: none;
+  }
+  .gobj-host,
+  .gobj-sheen {
+    transition: none;
+  }
+}

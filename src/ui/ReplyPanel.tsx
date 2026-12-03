@@ -1,0 +1,98 @@
+import { type FormEvent, useState } from "react";
+import { LIMITS, REACTIONS, type Reaction } from "../../shared/protocol";
+import { Unpacked } from "../parcel/ParcelStage";
+
+export const REACTION_LABEL: Record<Reaction, string> = {
+  confetti: "Confetti",
+  heart: "Love",
+  clap: "Bravo",
+  wow: "Wow",
+};
+
+interface ReplyPanelProps {
+  /** Who the reply goes to, as written on the tag. */
+  to: string;
+  onReact(kind: Reaction): void;
+  onNote(text: string): void;
+  onGiftBack(): void;
+}
+
+/** After opening: react, write a few words back, or wrap a gift in return. */
+export function ReplyPanel({ to, onReact, onNote, onGiftBack }: ReplyPanelProps) {
+  const [text, setText] = useState("");
+  const [sent, setSent] = useState<string[]>([]);
+  const left = LIMITS.maxNotesPerRoom - sent.length;
+
+  function send(event: FormEvent) {
+    event.preventDefault();
+    const clean = text.trim();
+    if (!clean || left <= 0) return;
+    onNote(clean);
+    setSent((notes) => [...notes, clean]);
+    setText("");
+  }
+
+  return (
+    <Unpacked>
+      <section className="sheet px-5 py-6" aria-labelledby="reply-heading">
+        <h2 id="reply-heading" className="font-display text-xl leading-tight">
+          Send something back to {to}
+        </h2>
+
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Send a reaction">
+          {REACTIONS.map((kind) => (
+            <button
+              key={kind}
+              type="button"
+              className="btn min-h-10 px-4 py-1.5 text-sm ring-1 ring-ink/30"
+              onClick={() => onReact(kind)}
+            >
+              {REACTION_LABEL[kind]}
+            </button>
+          ))}
+        </div>
+
+        {sent.length > 0 && (
+          <ul className="mt-4 space-y-2" aria-label="Notes you sent">
+            {sent.map((note, index) => (
+              <li key={index} className="rounded bg-ink/5 px-3 py-2 font-hand text-2xl leading-tight">
+                {note}
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {left > 0 ? (
+          <form onSubmit={send} className="mt-4">
+            <label htmlFor="reply-note" className="block text-sm font-semibold">
+              A few words
+            </label>
+            <textarea
+              id="reply-note"
+              className="field mt-1.5 min-h-24 resize-none"
+              value={text}
+              maxLength={LIMITS.maxNoteLength}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Thank you. I love it."
+            />
+            <div className="mt-2 flex items-center justify-between gap-3">
+              <span className="text-sm opacity-60">{LIMITS.maxNoteLength - text.length} characters left</span>
+              <button type="submit" className="btn btn-ink" disabled={!text.trim()}>
+                Send note
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="mt-4 text-sm opacity-70">That's every note this gift can carry.</p>
+        )}
+
+        <div className="mt-5 border-t border-dashed border-ink/25 pt-4">
+          <p className="text-[0.95rem] opacity-80">Or answer in kind.</p>
+          <button type="button" className="btn btn-primary mt-2" onClick={onGiftBack}>
+            Wrap a gift back
+          </button>
+        </div>
+      </section>
+    </Unpacked>
+  );
+}

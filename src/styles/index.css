@@ -1,0 +1,338 @@
+@import "tailwindcss";
+@import "@fontsource/caprasimo/400.css";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/caveat";
+
+@theme {
+  --color-felt: #0e3a35;
+  --color-felt-lit: #1a5d54;
+  --color-felt-deep: #082724;
+  --color-cream: #f5ebdd;
+  --color-core: #fbf7f0;
+  --color-cranberry: #c5283d;
+  --color-marigold: #efa72b;
+  --color-navy: #1c2a4a;
+  --color-blush: #f3a9b6;
+  --color-spruce: #1f5a4e;
+  --color-kraft: #b98b5e;
+  --color-kraft-deep: #6f4e2e;
+  --color-ink: #1b1a17;
+
+  --font-display: "Caprasimo", ui-serif, Georgia, serif;
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat Variable", "Segoe Print", cursive;
+
+  --ease-paper: cubic-bezier(0.3, 0, 0.2, 1);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--color-felt-deep);
+    color: var(--color-cream);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-marigold);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+}
+
+/* The table: felt under a single warm lamp. */
+.scene {
+  overflow-x: clip;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  position: relative;
+  min-height: 100svh;
+  isolation: isolate;
+  background: radial-gradient(
+    120% 85% at 50% 36%,
+    var(--color-felt-lit) 0%,
+    var(--color-felt) 44%,
+    var(--color-felt-deep) 100%
+  );
+}
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: var(--grain);
+  mix-blend-mode: soft-light;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* ---------- Parcel ---------- */
+.parcel-stage {
+  --parcel-w: min(80vw, 42svh, 400px);
+}
+.parcel {
+  position: relative;
+  width: var(--parcel-w);
+  aspect-ratio: 5 / 6;
+  transition: width 0.75s var(--ease-paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.parcel[data-compact="true"] {
+  width: calc(var(--parcel-w) * 0.44);
+}
+.parcel-shadow {
+  position: absolute;
+  inset: 8% -5% -10% -5%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.6), transparent);
+  filter: blur(16px);
+  transform: translateY(5%);
+  pointer-events: none;
+}
+.parcel-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.box {
+  border-radius: 3%;
+  overflow: hidden;
+  background: var(--color-kraft-deep);
+  box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.18), inset 0 10px 28px rgb(0 0 0 / 0.5);
+}
+.tissue {
+  position: absolute;
+  top: -2%;
+  bottom: -2%;
+  width: 54%;
+  background:
+    linear-gradient(115deg, rgb(255 255 255 / 0.35) 0 12%, transparent 12% 34%, rgb(0 0 0 / 0.05) 34% 38%, transparent 38% 71%, rgb(255 255 255 / 0.3) 71% 76%, transparent 76%),
+    var(--color-core);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.3);
+}
+.tissue-left {
+  left: -2%;
+}
+.tissue-right {
+  right: -2%;
+}
+.lid {
+  border-radius: 3%;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow:
+    inset 0 0 0 2px rgb(255 255 255 / 0.1),
+    inset 0 0 0 calc(var(--parcel-w) * 0.045) transparent,
+    0 10px 30px rgb(0 0 0 / 0.45);
+}
+.lid::after {
+  content: "";
+  position: absolute;
+  inset: 7%;
+  border: 1.5px solid rgb(0 0 0 / 0.14);
+  border-radius: 2%;
+  box-shadow: 0 1px 0 rgb(255 255 255 / 0.18);
+}
+.paper {
+  border-radius: 3%;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.4));
+}
+.paper[data-hidden="true"],
+.scraps[data-hidden="true"] {
+  visibility: hidden;
+}
+.scraps {
+  pointer-events: none;
+}
+.tear-surface {
+  border-radius: 3%;
+  cursor: grab;
+}
+.tear-surface:active {
+  cursor: grabbing;
+}
+
+/* ---------- Ribbon ---------- */
+.ribbon {
+  pointer-events: none;
+}
+.ribbon-band {
+  position: absolute;
+  --main: var(--ribbon);
+  --dark: color-mix(in oklab, var(--ribbon) 70%, black);
+  --light: color-mix(in oklab, var(--ribbon) 82%, white);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.35);
+}
+.ribbon-v {
+  left: 43.5%;
+  width: 13%;
+  top: -0.5%;
+  bottom: -0.5%;
+  background: linear-gradient(90deg, var(--dark), var(--main) 16%, var(--light) 46%, var(--main) 80%, var(--dark));
+}
+.ribbon-h {
+  top: 32.6%;
+  height: 10.83%;
+  left: -0.5%;
+  right: -0.5%;
+  background: linear-gradient(180deg, var(--dark), var(--main) 16%, var(--light) 46%, var(--main) 80%, var(--dark));
+}
+.bow {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 66%;
+  translate: -50% -50%;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  filter: drop-shadow(0 4px 5px rgb(0 0 0 / 0.4));
+}
+.bow svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* ---------- Tag ---------- */
+.tag {
+  position: absolute;
+  left: 55%;
+  top: 47%;
+  width: 46%;
+  rotate: 9deg;
+  transform-origin: 8% 10%;
+  padding: 9% 6% 7% 16%;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  font-family: var(--font-hand);
+  font-size: calc(var(--parcel-w) * 0.068);
+  line-height: 1.05;
+  clip-path: polygon(13% 0, 100% 0, 100% 100%, 13% 100%, 0 50%);
+  filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.35));
+}
+.tag::before {
+  content: "";
+  position: absolute;
+  left: 7%;
+  top: 50%;
+  width: 6%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--color-felt-deep);
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.25);
+}
+
+/* ---------- Paper goods ---------- */
+.sheet {
+  background-color: var(--color-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 28px rgb(0 0 0 / 0.35);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 650;
+  transition: translate 0.12s var(--ease-paper), box-shadow 0.12s var(--ease-paper);
+}
+.btn:active {
+  translate: 0 1px;
+}
+.btn-primary {
+  background: var(--color-marigold);
+  color: var(--color-ink);
+  box-shadow: 0 2px 0 color-mix(in oklab, var(--color-marigold) 62%, black);
+}
+.btn-quiet {
+  background: rgb(255 255 255 / 0.1);
+  color: var(--color-cream);
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.45);
+}
+.btn-ink {
+  background: var(--color-navy);
+  color: var(--color-cream);
+}
+
+.field {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 1.5px solid rgb(27 26 23 / 0.3);
+  border-radius: 10px;
+  background: white;
+  color: var(--color-ink);
+  font: inherit;
+}
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 40;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parcel {
+    transition: none;
+  }
+}
+
+/* ---------- Parcel in 3D ---------- */
+.parcel3d {
+  position: relative;
+  /* Full width of the screen, so nothing that flies off the parcel is cut short. */
+  width: 100vw;
+  height: min(66svh, 700px);
+  transition: height 0.8s var(--ease-paper);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Fade the stage into the page so its top and bottom edges never show. */
+.parcel3d > canvas:last-of-type {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 14%, black 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black 14%, black 86%, transparent 100%);
+}
+.parcel3d[data-compact="true"] {
+  height: min(34svh, 300px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .parcel3d {
+    transition: none;
+  }
+}

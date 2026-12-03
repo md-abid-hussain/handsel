@@ -1,0 +1,1108 @@
+/* The make flow: a gift tag, a notepad, a box on the table, and the things that go in it. */
+
+/* Headings take focus when a stage opens, for screen readers; they need no ring. */
+.mk-root h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* ---------- Fields ---------- */
+.mk-field {
+  display: block;
+  min-width: 0;
+}
+.mk-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.75);
+}
+.mk-label-dark {
+  color: rgb(245 235 221 / 0.8);
+}
+.mk-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: rgb(27 26 23 / 0.65);
+}
+.mk-input {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.8rem;
+  border: 1.5px solid rgb(27 26 23 / 0.25);
+  border-radius: 8px;
+  background: #fffdf9;
+  color: var(--color-ink);
+  font: inherit;
+}
+.mk-input::placeholder {
+  color: rgb(27 26 23 / 0.4);
+  opacity: 1;
+}
+.mk-input:disabled {
+  opacity: 0.6;
+}
+.mk-input[aria-invalid="true"] {
+  border-color: var(--color-cranberry);
+}
+.mk-field-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.3rem;
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+}
+.mk-error {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-cranberry);
+}
+.mk-count {
+  margin-left: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: rgb(27 26 23 / 0.55);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.mk-field:focus-within .mk-count,
+.mk-count[data-near] {
+  opacity: 1;
+}
+
+/* On kraft, cranberry is too faint to read: errors go dark with a red mark. */
+.mk-on-kraft .mk-error {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  color: var(--color-ink);
+}
+.mk-on-kraft .mk-error::before {
+  content: "";
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: var(--color-cranberry);
+  translate: 0 0.05rem;
+}
+.mk-on-kraft :focus-visible {
+  outline-color: var(--color-navy);
+}
+.mk-on-dark .mk-error {
+  color: var(--color-blush);
+}
+.mk-on-dark .mk-count {
+  color: rgb(245 235 221 / 0.65);
+}
+.mk-on-dark .mk-input::placeholder {
+  color: rgb(245 235 221 / 0.45);
+}
+
+.mk-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.mk-btn-big {
+  min-height: 3.25rem;
+  padding: 0.8rem 1.7rem;
+  font-size: 1.08rem;
+}
+.mk-btn-line {
+  background: transparent;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.4);
+}
+.mk-root .btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* A kraft slip with a short message on it. */
+.mk-slip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.75rem 1.1rem;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  border-radius: 2px;
+  rotate: -0.6deg;
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.35);
+}
+.mk-slip p {
+  margin: 0;
+  font-weight: 550;
+}
+
+/* ---------- Describe: the tag and the notepad ---------- */
+.mk-nametag {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding: 1.1rem 1.25rem 0.8rem 2.9rem;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  clip-path: polygon(1.7rem 0, 100% 0, 100% 100%, 1.7rem 100%, 0 50%);
+  rotate: -1deg;
+}
+.mk-nametag::before {
+  content: "";
+  position: absolute;
+  left: 0.95rem;
+  top: 50%;
+  width: 0.8rem;
+  height: 0.8rem;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: var(--color-felt-deep);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.5), 0 0 0 2px rgb(255 255 255 / 0.22);
+}
+.mk-tagrow {
+  display: grid;
+  grid-template-columns: 3.3rem minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.4rem;
+}
+.mk-tagrow > label {
+  grid-column: 1;
+}
+.mk-tagrow > input,
+.mk-tagrow > .mk-field-foot {
+  grid-column: 2;
+}
+.mk-tag-label {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: rgb(27 26 23 / 0.75);
+}
+.mk-input.mk-tag-input {
+  min-height: 0;
+  padding: 0 0.15rem 0.05rem;
+  border: 0;
+  border-bottom: 2px dotted rgb(27 26 23 / 0.5);
+  border-radius: 0;
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: 1.95rem;
+  line-height: 1.15;
+}
+.mk-input.mk-tag-input::placeholder {
+  color: rgb(27 26 23 / 0.38);
+}
+.mk-input.mk-tag-input[aria-invalid="true"] {
+  border-bottom-color: var(--color-cranberry);
+}
+
+.mk-notepad {
+  --line: 2.125rem;
+  position: relative;
+  overflow: hidden;
+  rotate: 0.5deg;
+}
+.mk-notepad-gum {
+  height: 0.85rem;
+  background: var(--color-navy);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.12);
+}
+.mk-notepad-input,
+.mk-placeholder,
+.mk-vanish {
+  font-family: var(--font-hand);
+  font-size: 1.55rem;
+  line-height: var(--line);
+  padding: 0 0.2rem;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.mk-notepad-input {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--line) * 5);
+  border: 0;
+  border-radius: 2px;
+  background-color: transparent;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--line) - 1px),
+    rgb(28 42 74 / 0.2) calc(var(--line) - 1px),
+    rgb(28 42 74 / 0.2) var(--line)
+  );
+  background-attachment: local;
+  color: var(--color-ink);
+  resize: none;
+  overflow: hidden;
+}
+.mk-notepad-input:focus-visible {
+  outline-offset: 6px;
+}
+.mk-notepad-input[data-vanishing] {
+  color: transparent;
+  caret-color: transparent;
+}
+.mk-notepad .mk-count {
+  opacity: 1;
+}
+.mk-placeholder,
+.mk-vanish {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.mk-placeholder {
+  color: rgb(27 26 23 / 0.48);
+}
+.mk-placeholder p {
+  margin: 0;
+}
+.mk-vanish {
+  color: var(--color-ink);
+}
+
+/* ---------- Making: the progress list ---------- */
+.mk-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-steps li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+  color: rgb(245 235 221 / 0.5);
+  transition: color 0.3s;
+}
+.mk-steps li[data-status="started"],
+.mk-steps li[data-status="done"] {
+  color: var(--color-cream);
+}
+.mk-step-label {
+  font-size: 1.02rem;
+  font-weight: 600;
+}
+.mk-step-detail {
+  grid-column: 2;
+  margin-top: -0.1rem;
+  font-size: 0.875rem;
+  color: rgb(245 235 221 / 0.62);
+}
+.mk-step-dot {
+  justify-self: center;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.4);
+}
+.mk-step-dot[data-status="started"] {
+  background: var(--color-marigold);
+  box-shadow: none;
+  animation: mk-pulse 1.3s ease-in-out infinite;
+}
+.mk-step-dot[data-status="halted"] {
+  width: 0.75rem;
+  height: 0.2rem;
+  border-radius: 2px;
+  background: rgb(245 235 221 / 0.45);
+  box-shadow: none;
+}
+.mk-step-tick {
+  width: 1.5rem;
+  height: 1.5rem;
+  overflow: visible;
+}
+.mk-tick-path {
+  stroke: var(--color-marigold);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: mk-draw 0.45s 0.05s ease-out forwards;
+}
+
+/* ---------- Making: the table and the box ---------- */
+.mk-bench {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+  aspect-ratio: 10 / 7.2;
+  container-type: inline-size;
+}
+.mk-bench-paper {
+  position: absolute;
+  left: 5%;
+  top: 4%;
+  width: 84%;
+  height: 86%;
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow: 0 2px 2px rgb(0 0 0 / 0.3), 0 16px 32px rgb(0 0 0 / 0.38);
+  transform-origin: 40% 60%;
+}
+.mk-bench-ribbon {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 4% 50%);
+  position: absolute;
+  left: -1%;
+  bottom: 13%;
+  width: 62%;
+  height: 4.6cqw;
+  rotate: -21deg;
+  transform-origin: left center;
+  box-shadow: 0 2px 3px rgb(0 0 0 / 0.35), inset 0 -1px 0 rgb(0 0 0 / 0.18);
+}
+.mk-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64%;
+  aspect-ratio: 4 / 3;
+  translate: -46% -48%;
+  border-radius: 4px;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    0 3px 3px rgb(0 0 0 / 0.3),
+    0 20px 38px rgb(0 0 0 / 0.45);
+}
+.mk-box-floor {
+  position: absolute;
+  inset: 7%;
+  border-radius: 2px;
+  background: var(--color-kraft-deep);
+  box-shadow: inset 0 10px 22px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(0 0 0 / 0.2);
+}
+.mk-tissue {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 30%;
+  background: var(--color-core);
+  opacity: 0.94;
+}
+.mk-tissue-l {
+  left: 0;
+  clip-path: polygon(0 0, 100% 5%, 82% 100%, 0 100%);
+}
+.mk-tissue-r {
+  right: 0;
+  clip-path: polygon(0 4%, 100% 0, 100% 100%, 14% 100%);
+}
+.mk-slot {
+  position: absolute;
+}
+
+/* Miniatures in the box: the real objects, laid out at full size and drawn small. */
+.mk-mini {
+  position: relative;
+  width: 100%;
+}
+.mk-mini-inner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* ---------- Making: the work on the table ---------- */
+.mk-letter-sheet {
+  position: relative;
+  min-height: 15rem;
+  padding: 1.4rem 1.5rem 1.4rem;
+}
+.mk-letter-text {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.32;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  color: var(--color-ink);
+}
+.mk-letter-signoff {
+  margin: 0.75rem 0 0;
+  text-align: right;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.mk-wet {
+  animation: mk-dry 0.9s ease-out both;
+}
+/*
+ * The pen: a nib resting where the next letter will go, leaning the way a
+ * pen is held and moving a little as it writes.
+ */
+.mk-pen {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1em;
+  vertical-align: baseline;
+}
+.mk-pen::after {
+  content: "";
+  position: absolute;
+  left: 0.02em;
+  bottom: 0.2em;
+  width: 0.4em;
+  height: 1.3em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 32'%3E%3Crect x='2' width='6' height='19' rx='2.4' fill='%231C2A4A'/%3E%3Crect x='2' y='17.5' width='6' height='2.6' fill='%23EFA72B'/%3E%3Cpath d='M2.4 20.1h5.2L5 32z' fill='%231B1A17'/%3E%3Cpath d='M5 23.5V31' stroke='%23F5EBDD' stroke-width='.7'/%3E%3C/svg%3E")
+    no-repeat 50% 100% / contain;
+  transform-origin: 50% 100%;
+  translate: -50% 0;
+  rotate: 33deg;
+  filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.25));
+  animation: mk-write 0.42s ease-in-out infinite alternate;
+}
+
+.mk-coupons-sheet {
+  overflow: hidden;
+}
+.mk-coupons-head {
+  margin: 0;
+  padding: 0.7rem 1.25rem;
+  background: var(--color-cranberry);
+  color: var(--color-cream);
+  font-size: 1.15rem;
+  line-height: 1.3;
+}
+.mk-coupons-sheet ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-coupons-sheet li {
+  min-height: 3.3rem;
+  padding: 0.7rem 1.25rem;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.25);
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+.mk-coupons-sheet li:first-child {
+  border-top: 0;
+}
+.mk-coupons-sheet[data-busy] ul,
+.mk-coupons-sheet[data-busy] .mk-add-promise {
+  opacity: 0.45;
+}
+
+.mk-strip {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
+}
+.mk-strip-paper {
+  fill: var(--color-core);
+}
+.mk-strip-line {
+  stroke: rgb(28 42 74 / 0.16);
+  stroke-width: 1;
+}
+.mk-strip-hole {
+  fill: var(--color-felt-deep);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mk-punch 0.22s ease-out both;
+}
+
+.mk-note {
+  max-width: 34rem;
+  padding: 1.25rem 1.4rem 1.4rem;
+}
+
+/* ---------- Edit ---------- */
+.mk-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.95rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: var(--color-cream);
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.35);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.mk-action:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.14);
+}
+.mk-action:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.mk-action-plain {
+  padding-inline: 0.55rem;
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+  text-decoration-color: rgb(245 235 221 / 0.45);
+  text-underline-offset: 3px;
+}
+.mk-action-plain:hover:not(:disabled) {
+  background: transparent;
+  text-decoration-color: var(--color-cream);
+}
+.mk-busy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--color-cream);
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.mk-busy-dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-marigold);
+  animation: mk-pulse 1.3s ease-in-out infinite;
+}
+.mk-felt-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0 0;
+  padding: 0.2rem 0 0.2rem 0.8rem;
+  border-left: 3px solid var(--color-blush);
+  color: var(--color-blush);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.mk-felt-error p {
+  margin: 0;
+}
+
+.mk-wrap-panel fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mk-wrap-panel fieldset + fieldset,
+.mk-wrap-panel fieldset.mk-fieldset-apart {
+  margin-top: 1.6rem;
+}
+.mk-legend {
+  padding: 0;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--color-cream);
+}
+.mk-legend-value {
+  margin-left: 0.4rem;
+  font-weight: 450;
+  color: rgb(245 235 221 / 0.65);
+}
+.mk-swatch {
+  position: relative;
+  display: block;
+  width: 3.4rem;
+  height: 4.2rem;
+  border-radius: 3px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.4);
+  transition: translate 0.15s var(--ease-paper);
+}
+.mk-swatch[data-checked] {
+  translate: 0 -3px;
+}
+
+/* The mark on the chosen option. One per picker; it slides to each new choice. */
+.mk-marker {
+  position: absolute;
+  pointer-events: none;
+}
+.mk-marker-paper,
+.mk-marker-table {
+  inset: -6px;
+  border: 3px solid var(--color-cream);
+  border-radius: 7px;
+}
+.mk-marker-ribbon {
+  inset: 0;
+  border: 2.5px solid var(--color-cream);
+  border-radius: 50%;
+}
+.mk-marker-tune {
+  inset: 0;
+  z-index: 0;
+  border-radius: 999px;
+  background: var(--color-cream);
+}
+.mk-swatch:has(:focus-visible),
+.mk-table-swatch:has(:focus-visible),
+.mk-tune-option:has(:focus-visible),
+.mk-ribbon-swatch:has(:focus-visible) {
+  outline: 3px solid var(--color-marigold);
+  outline-offset: 3px;
+}
+.mk-swatch-paper {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+}
+.mk-wrap-panel fieldset:disabled .mk-swatch,
+.mk-wrap-panel fieldset:disabled .mk-ribbon-swatch {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.mk-ribbon-swatch {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.mk-ribbon-chip {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.15), 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+/* A table to choose: a swatch of its surface under the lamp. */
+.mk-table-swatch {
+  position: relative;
+  display: block;
+  width: 4.1rem;
+  height: 3rem;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.mk-table-chip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 4px;
+  background: radial-gradient(130% 110% at 50% 20%, var(--color-felt-lit), var(--color-felt) 55%, var(--color-felt-deep));
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.28), 0 2px 6px rgb(0 0 0 / 0.4);
+}
+/* Each chip shows its own table whatever the page is on, so evergreen is spelled out here. */
+.mk-table-chip[data-backdrop="evergreen"] {
+  --color-felt: #0e3a35;
+  --color-felt-lit: #1a5d54;
+  --color-felt-deep: #082724;
+}
+.mk-table-chip[data-backdrop="midnight"] {
+  background:
+    radial-gradient(1px 1px at 22% 30%, rgb(245 235 221 / 0.8) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 74% 22%, rgb(245 235 221 / 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 70%, rgb(239 167 43 / 0.7) 50%, transparent 51%),
+    radial-gradient(1px 1px at 34% 78%, rgb(245 235 221 / 0.6) 50%, transparent 51%),
+    radial-gradient(130% 110% at 50% 20%, var(--color-felt-lit), var(--color-felt) 55%, var(--color-felt-deep));
+}
+.mk-table-chip[data-backdrop="oak"] {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 0.9rem, rgb(0 0 0 / 0.22) 0.9rem calc(0.9rem + 1px)),
+    radial-gradient(130% 110% at 50% 20%, var(--color-felt-lit), var(--color-felt) 55%, var(--color-felt-deep));
+}
+
+/* Tunes to choose from: a row of paper labels; the chosen one is the cream one. */
+.mk-tune-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.95rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.35);
+  color: var(--color-cream);
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.mk-tune-name {
+  position: relative;
+  z-index: 1;
+  transition: color 0.15s;
+}
+.mk-tune-option[data-checked] .mk-tune-name {
+  color: var(--color-ink);
+}
+.mk-wrap-panel fieldset:disabled .mk-tune-option {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Under the letter: choosing words to underline by hand. */
+.mk-underline {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.22);
+}
+.mk-underline-sample {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.5;
+  color: var(--color-ink);
+}
+.mk-underline-sample[data-gone] {
+  color: rgb(27 26 23 / 0.5);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.mk-underline-words {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mk-underline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+}
+.mk-btn-small {
+  min-height: 2.5rem;
+  padding: 0.4rem 1rem;
+  font-size: 0.92rem;
+}
+.mk-underline-clear {
+  min-height: 2.5rem;
+  color: rgb(27 26 23 / 0.8);
+  font-size: 0.92rem;
+}
+
+.mk-object-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.8rem;
+}
+.mk-empty {
+  padding: 1.4rem 1.5rem;
+  border: 2px dashed rgb(245 235 221 / 0.25);
+  border-radius: 6px;
+}
+.mk-add-ticket {
+  padding-top: 1.5rem;
+  border-top: 1px solid rgb(245 235 221 / 0.12);
+}
+
+.mk-input.mk-letter-input,
+.mk-input.mk-signoff-input,
+.mk-input.mk-promise-input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: 1.55rem;
+  line-height: 1.32;
+  resize: none;
+  overflow: hidden;
+}
+.mk-input.mk-letter-input:focus-visible,
+.mk-input.mk-signoff-input:focus-visible,
+.mk-input.mk-promise-input:focus-visible {
+  outline-offset: 5px;
+}
+.mk-input.mk-letter-input:hover,
+.mk-input.mk-signoff-input:hover,
+.mk-input.mk-promise-input:hover {
+  background: rgb(239 167 43 / 0.07);
+}
+.mk-input.mk-signoff-input {
+  text-align: right;
+}
+.mk-input.mk-letter-input[aria-invalid="true"],
+.mk-input.mk-promise-input[aria-invalid="true"] {
+  background: rgb(197 40 61 / 0.06);
+}
+
+.mk-input.mk-coupons-title {
+  min-height: 0;
+  padding: 0.1rem 0;
+  border: 0;
+  border-bottom: 1.5px dashed rgb(245 235 221 / 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-cream);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+.mk-coupons-head .mk-field-foot {
+  min-height: 0;
+}
+.mk-coupons-sheet li.mk-promise-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-height: 0;
+  padding: 0.55rem 0.6rem 0.2rem 1.25rem;
+}
+.mk-promise-row .mk-field-foot {
+  min-height: 0;
+  margin-top: 0;
+}
+.mk-promise-row .mk-count {
+  display: none;
+}
+.mk-promise-row:focus-within .mk-count,
+.mk-promise-row .mk-count[data-near] {
+  display: inline;
+}
+.mk-icon-btn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: rgb(27 26 23 / 0.6);
+}
+.mk-icon-btn:hover:not(:disabled) {
+  background: rgb(27 26 23 / 0.07);
+  color: var(--color-ink);
+}
+.mk-add-promise {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.85rem 1.25rem;
+  border: 0;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.25);
+  background: transparent;
+  color: rgb(27 26 23 / 0.75);
+  font-size: 0.95rem;
+  font-weight: 650;
+  text-align: left;
+}
+
+.mk-musicbox {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 1.1rem 1.25rem 0.9rem;
+  border-radius: 5px;
+  background: var(--color-spruce);
+  color: var(--color-cream);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 28px rgb(0 0 0 / 0.35);
+}
+.mk-musicbox-art {
+  flex: none;
+  width: 5.2rem;
+}
+.mk-input.mk-musicbox-input {
+  min-height: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  border-bottom: 1.5px dashed rgb(245 235 221 / 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-cream);
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.mk-ticket {
+  display: flex;
+  overflow: hidden;
+  border-radius: 4px;
+  background-color: var(--color-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 28px rgb(0 0 0 / 0.35);
+}
+.mk-ticket-body {
+  flex: 1;
+  min-width: 0;
+  padding: 1.1rem 1rem 1.1rem 1.25rem;
+}
+.mk-ticket-stub {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  border-left: 2px dashed rgb(27 26 23 / 0.35);
+  background: var(--color-marigold);
+}
+.mk-ticket-stub span {
+  writing-mode: vertical-rl;
+  rotate: 180deg;
+  font-size: 1.1rem;
+}
+.mk-input.mk-ticket-title {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  resize: none;
+  overflow: hidden;
+}
+
+.mk-undo {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(5.4rem + env(safe-area-inset-bottom));
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: fit-content;
+  max-width: calc(100vw - 2rem);
+  margin-inline: auto;
+  padding: 0.75rem 1.15rem;
+  border-radius: 3px;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5);
+}
+.mk-undo p {
+  margin: 0;
+  font-weight: 550;
+}
+.mk-actionbar {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(245 235 221 / 0.1);
+  background: color-mix(in oklab, var(--color-felt-deep) 94%, transparent);
+}
+
+/* ---------- The wrapped parcel ---------- */
+.mk-parcel {
+  position: relative;
+  flex: none;
+  width: var(--parcel-w);
+  aspect-ratio: 5 / 6;
+}
+.mk-parcel-shadow {
+  position: absolute;
+  inset: 10% -4% -8% -4%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.55), transparent);
+  filter: blur(14px);
+  pointer-events: none;
+}
+.mk-parcel-paper {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 3%;
+}
+.mk-parcel-bow {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 56%;
+  translate: -50% -58%;
+  filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.4));
+}
+
+/* ---------- Motion ---------- */
+@keyframes mk-pulse {
+  0%,
+  100% {
+    scale: 1;
+  }
+  50% {
+    scale: 1.35;
+  }
+}
+@keyframes mk-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mk-dry {
+  from {
+    opacity: 0;
+    color: var(--color-navy);
+  }
+  35% {
+    opacity: 1;
+    color: var(--color-navy);
+  }
+  to {
+    opacity: 1;
+    color: var(--color-ink);
+  }
+}
+@keyframes mk-write {
+  from {
+    rotate: 30deg;
+    translate: -50% 0;
+  }
+  to {
+    rotate: 37deg;
+    translate: calc(-50% + 0.07em) -0.09em;
+  }
+}
+@keyframes mk-punch {
+  from {
+    scale: 1.9;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-wet,
+  .mk-pen::after,
+  .mk-step-dot,
+  .mk-busy-dot,
+  .mk-strip-hole {
+    animation: none;
+  }
+  .mk-tick-path {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .mk-swatch {
+    transition: none;
+  }
+}

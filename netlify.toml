@@ -1,0 +1,29 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+[dev]
+  command = "npx vite"
+  targetPort = 5273
+  port = 8888
+  autoLaunch = false
+
+# Client-side routes. Scoped on purpose: a catch-all would swallow /api/*,
+# which must reach the Netlify Server process.
+[[redirects]]
+  from = "/make"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/g/*"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/w/*"
+  to = "/index.html"
+  status = 200

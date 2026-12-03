@@ -1,0 +1,289 @@
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import type { Phase, RoomEvent } from "../../shared/protocol";
+import { createTearEngine } from "../tear";
+import type { PaperStyle, TearEngine } from "../tear/contract";
+import { TEAR } from "../tear/tuning";
+import { musicBox, sfx } from "../sound";
+import { Parcel, type ParcelHandle, type Stage } from "../parcel/Parcel";
+import type { TagText } from "../parcel/Ribbon";
+import { sampleItems, sideFace, topFace } from "./faces";
+import { ParcelScene } from "./scene";
+
+export type { ParcelHandle, Stage };
+
+interface Parcel3DProps {
+  paper: PaperStyle;
+  ribbonColor: string;
+  tag: TagText;
+  /** True for the person opening; false shows the parcel without accepting input. */
+  interactive: boolean;
+  onUntie?(): void;
+  onTear?(strokeId: number, pts: number[]): void;
+  onOpen?(): void;
+  onStage?(stage: Stage): void;
+}
+
+/** Fraction of the top paper that must be torn before the rest comes away. */
+const OPEN_AT = 0.42;
+const AUTO_STROKE_BASE = 500_000;
+/** CSS size of the hidden paper canvas; the engine multiplies by device pixel ratio. */
+const PAPER_CSS = { w: 600, h: 720 };
+
+/**
+ * The parcel in 3D. Same contract as the flat `Parcel`, which it falls back
+ * to when WebGL is not available.
+ */
+export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3D(props, ref) {
+  const { paper, ribbonColor, tag, interactive } = props;
+  const reduced = Boolean(useReducedMotion());
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const paperRef = useRef<HTMLCanvasElement>(null);
+  const sceneRef = useRef<ParcelScene | null>(null);
+  const engineRef = useRef<TearEngine | null>(null);
+  const flatRef = useRef<ParcelHandle>(null);
+  const timers = useRef<number[]>([]);
+
+  const [stage, setStageState] = useState<Stage>("ribbon");
+  const stageRef = useRef<Stage>("ribbon");
+  const [flat, setFlat] = useState(false);
+
+  const live = useRef(props);
+  live.current = props;
+
+  const setStage = useCallback((next: Stage) => {
+    if (stageRef.current === next) return;
+    stageRef.current = next;
+    setStageState(next);
+    live.current.onStage?.(next);
+  }, []);
+
+  const later = useCallback((fn: () => void, ms: number) => {
+    timers.current.push(window.setTimeout(fn, ms));
+  }, []);
+
+  const beginOpening = useCallback(
+    (announce: boolean) => {
+      if (stageRef.current !== "paper" && stageRef.current !== "ribbon") return;
+      const scene = sceneRef.current;
+      if (!scene) return;
+      setStage("falling");
+      scene.setMode("none");
+      sfx.rip();
+      if (announce) live.current.onOpen?.();
+      void scene.removePaper().then(() => {
+        if (stageRef.current !== "falling") return;
+        setStage("lifting");
+        sfx.lid();
+        // A music box plays when its lid is lifted.
+        later(() => void musicBox.playThrough(), 350);
+        void scene.openBox().then(() => {
+          if (stageRef.current === "lifting") setStage("contents");
+        });
+      });
+    },
+    [later, setStage],
+  );
+
+  const untie = useCallback(
+    (announce: boolean) => {
+      if (stageRef.current !== "ribbon") return;
+      const scene = sceneRef.current;
+      if (!scene) return;
+      sfx.ribbon();
+      setStage("paper");
+      scene.setMode("none");
+      if (announce) live.current.onUntie?.();
+      void scene.untie().then(() => {
+        if (stageRef.current === "paper") scene.setMode(live.current.interactive ? "paper" : "none");
+      });
+    },
+    [setStage],
+  );
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const paperCanvas = paperRef.current;
+    if (!container || !paperCanvas || flat) return;
+
+    let scene: ParcelScene | null = null;
+    const engine = createTearEngine({
+      canvas: paperCanvas,
+      style: paper,
+      onProgress: (fraction) => {
+        if (stageRef.current === "paper" && live.current.interactive && fraction >= OPEN_AT) beginOpening(true);
+      },
+    });
+    engineRef.current = engine;
+
+    try {
+      const px = 512;
+      const tall = Math.round(px * 0.4);
+      const long = Math.round(px * 1.2);
+      scene = new ParcelScene({
+        container,
+        top: topFace(paper, paperCanvas),
+        sides: {
+          front: sideFace(paper, px, tall, 11, true),
+          back: sideFace(paper, px, tall, 23, true),
+          left: sideFace(paper, long, tall, 37, false),
+          right: sideFace(paper, long, tall, 51, false),
+        },
+        items: sampleItems(),
+        lowPower: window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720,
+        ribbonColor,
+        tag,
+        stripHalfWidth: TEAR.halfWidth,
+        reducedMotion: reduced,
+        callbacks: {
+          onBowPull: () => untie(true),
+          onTearFront(id, pts) {
+            engine.addPoints(id, pts);
+            scene?.markPaperDirty();
+            live.current.onTear?.(id, pts);
+          },
+          onTearEnd: (id) => engine.endStroke(id),
+          onTearSpeed: (speed) => sfx.tear(Math.min(1, 0.25 + speed / 2.2)),
+        },
+      });
+    } catch {
+      // No WebGL (or it failed to start): use the flat parcel instead.
+      engine.destroy();
+      engineRef.current = null;
+      setFlat(true);
+      return;
+    }
+    sceneRef.current = scene;
+    scene.markPaperDirty();
+    scene.setMode(live.current.interactive && stageRef.current === "ribbon" ? "bow" : "none");
+
+    return () => {
+      for (const t of timers.current) window.clearTimeout(t);
+      timers.current = [];
+      scene?.dispose();
+      engine.destroy();
+      sceneRef.current = null;
+      engineRef.current = null;
+    };
+  }, [paper, ribbonColor, tag.to, tag.from, reduced, flat, beginOpening, untie]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      untie() {
+        if (flat) flatRef.current?.untie();
+        else untie(false);
+      },
+      tear(strokeId, pts) {
+        if (flat) return flatRef.current?.tear(strokeId, pts);
+        if (stageRef.current === "ribbon") untie(false);
+        if (stageRef.current !== "paper") return;
+        engineRef.current?.addPoints(strokeId, pts);
+        sceneRef.current?.markPaperDirty();
+      },
+      open() {
+        if (flat) flatRef.current?.open();
+        else beginOpening(false);
+      },
+      sync(events: RoomEvent[], phase: Phase) {
+        if (flat) return flatRef.current?.sync(events, phase);
+        const scene = sceneRef.current;
+        const engine = engineRef.current;
+        if (!scene || !engine) return;
+        if (phase === "wrapped") return;
+        void scene.untie(true);
+        if (phase === "tearing") {
+          setStage("paper");
+          for (const event of events) {
+            if (event.k === "tear") engine.addPoints(event.s, event.pts, true);
+          }
+          scene.markPaperDirty();
+          scene.setMode(live.current.interactive ? "paper" : "none");
+        } else {
+          scene.setMode("none");
+          void scene.removePaper(true);
+          void scene.openBox(true);
+          setStage("contents");
+        }
+      },
+      autoOpen() {
+        if (flat) return flatRef.current?.autoOpen();
+        if (stageRef.current === "ribbon") untie(true);
+        if (stageRef.current !== "paper") return;
+        // A few rips fed straight to the paper, then the rest comes away.
+        const strokes = 3;
+        const steps = 18;
+        const perStep = reduced ? 0 : 18;
+        const wait = reduced ? 0 : 850;
+        for (let s = 0; s < strokes; s++) {
+          const id = AUTO_STROKE_BASE + s;
+          const y0 = 0.22 + (s / (strokes - 1)) * 0.56;
+          for (let i = 0; i < steps; i++) {
+            const t = i / (steps - 1);
+            const x = s % 2 === 0 ? 0.08 + t * 0.84 : 0.92 - t * 0.84;
+            const y = y0 + Math.sin(t * Math.PI * 2 + s) * 0.04;
+            later(
+              () => {
+                if (stageRef.current !== "paper") return;
+                engineRef.current?.addPoints(id, [x, y]);
+                sceneRef.current?.markPaperDirty();
+                live.current.onTear?.(id, [x, y]);
+                if (i % 3 === 0) sfx.tear(0.7);
+              },
+              wait + (s * steps + i) * perStep,
+            );
+          }
+        }
+        later(() => beginOpening(true), wait + strokes * steps * perStep + 120);
+      },
+    }),
+    [beginOpening, flat, later, reduced, setStage, untie],
+  );
+
+  if (flat) {
+    return (
+      <Parcel
+        ref={flatRef}
+        paper={paper}
+        ribbonColor={ribbonColor}
+        tag={tag}
+        interactive={interactive}
+        onUntie={props.onUntie}
+        onTear={props.onTear}
+        onOpen={props.onOpen}
+        onStage={props.onStage}
+      />
+    );
+  }
+
+  return (
+    <div
+      ref={containerRef}
+      className="parcel3d"
+      data-stage={stage}
+      data-compact={stage === "contents"}
+      role="group"
+      aria-label={`A wrapped gift for ${tag.to}, from ${tag.from}`}
+    >
+      <canvas
+        ref={paperRef}
+        aria-hidden="true"
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: PAPER_CSS.w,
+          height: PAPER_CSS.h,
+          visibility: "hidden",
+          pointerEvents: "none",
+        }}
+      />
+      {interactive && stage === "ribbon" && (
+        <button type="button" className="sr-only focus:not-sr-only" onClick={() => untie(true)}>
+          Pull the ribbon
+        </button>
+      )}
+    </div>
+  );
+});

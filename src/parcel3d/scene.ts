@@ -1,0 +1,1338 @@
+/**
+ * The parcel as a real object: a kraft box with a lid, wrapped in printed
+ * paper with gold-foil ink, tied with a satin ribbon, lit by one warm lamp on
+ * a felt table, with out-of-focus lights behind it and dust in the air.
+ *
+ * Plain three.js on purpose (no React renderer): the paper strip that curls
+ * off under the finger is rebuilt every pointer move, and that is simplest
+ * with direct access to the geometry.
+ *
+ * Units: the box is 1 wide (x), 1.2 deep (z), 0.4 tall (y). The table is y = 0.
+ * Paper coordinates (u, v) are the tear engine's: [0, 1], origin at the far-left
+ * corner of the top face, v growing towards the viewer.
+ */
+import * as THREE from "three";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+
+const W = 1;
+const D = 1.2;
+const H = 0.4;
+const RIBBON_W = 0.13;
+/** Where the ribbons cross, measured along z (38% of the way down the top). */
+const BOW_Z = (0.38 - 0.5) * D;
+const KRAFT = 0xb98b5e;
+const CORE = 0xfbf7f0;
+
+/** The tear front sits this far along the dragged path; the rest is the lifted strip. */
+const FRONT_RATIO = 0.5;
+const FEED_STEP = 0.012;
+const MIN_MOVE = 0.006;
+const FLAP_ROWS = 28;
+const SPARKS = 90;
+
+export interface SceneCallbacks {
+  /** The bow was pulled far enough (or tapped) to untie. */
+  onBowPull(): void;
+  /** The tear front advanced: new paper-space points for stroke `id`. */
+  onTearFront(id: number, pts: number[]): void;
+  onTearEnd(id: number): void;
+  /** Finger speed in paper widths per second while tearing. */
+  onTearSpeed(speed: number): void;
+}
+
+/** Printed paper for one face, with an optional foil map (G = roughness, B = metalness). */
+export interface PaperFace {
+  map: HTMLCanvasElement;
+  foil: HTMLCanvasElement | null;
+}
+
+/** One paper thing inside the box: its printed face and its size on the table. */
+export interface BoxItem {
+  face: HTMLCanvasElement;
+  width: number;
+  depth: number;
+}
+
+export interface SceneOptions {
+  container: HTMLElement;
+  /** The tear engine's canvas: printed paper with transparent holes where torn. */
+  top: PaperFace;
+  sides: { front: PaperFace; back: PaperFace; left: PaperFace; right: PaperFace };
+  items: BoxItem[];
+  ribbonColor: string;
+  tag: { to: string; from: string };
+  /** Half-width of a torn strip in paper widths; must match the tear engine. */
+  stripHalfWidth: number;
+  reducedMotion: boolean;
+  /** Phones and other modest GPUs: smaller shadow map, fewer extras. */
+  lowPower: boolean;
+  callbacks: SceneCallbacks;
+}
+
+export type PointerMode = "none" | "bow" | "paper";
+export type View = "hero" | "tear" | "open";
+
+interface Tween {
+  start: number;
+  duration: number;
+  ease: (t: number) => number;
+  step: (k: number) => void;
+  resolve: () => void;
+}
+
+interface Scrap {
+  mesh: THREE.Object3D;
+  materials: THREE.Material[];
+  velocity: THREE.Vector3;
+  spin: THREE.Vector3;
+  age: number;
+}
+
+interface Stroke {
+  id: number;
+  pointerId: number;
+  /** Finger path in paper space, flat [u, v, ...]. */
+  pts: number[];
+  /** Cumulative length at each point, in paper widths. */
+  lens: number[];
+  /** How far along the path the engine has been fed. */
+  fed: number;
+  lastTime: number;
+}
+
+const VIEWS: Record<View, { elevation: number; radius: number; target: [number, number, number] }> = {
+  // A three-quarter beauty angle while it is still wrapped.
+  hero: { elevation: 47, radius: 0.92, target: [0, 0.2, 0.02] },
+  // Higher and closer, so the top is easy to reach with a finger.
+  tear: { elevation: 62, radius: 0.84, target: [0, 0.16, 0.05] },
+  // Looking down into the open box.
+  open: { elevation: 64, radius: 1.1, target: [0, 0.32, -0.06] },
+};
+
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeIn = (t: number) => t * t * t;
+const easeOutBack = (t: number) => {
+  const c = 1.4;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+};
+
+function texture(canvas: HTMLCanvasElement, color = true): THREE.CanvasTexture {
+  const t = new THREE.CanvasTexture(canvas);
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = false;
+  t.minFilter = THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = 4;
+  return t;
+}
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("2D canvas is unavailable");
+  return [canvas, ctx];
+}
+
+/** Fine fibre noise used as a bump map so paper and card catch the light unevenly. */
+function grainTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const image = ctx.createImageData(size, size);
+  for (let i = 0; i < image.data.length; i += 4) {
+    const v = 118 + Math.random() * 20;
+    image.data[i] = image.data[i + 1] = image.data[i + 2] = v;
+    image.data[i + 3] = 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  const t = new THREE.CanvasTexture(canvas);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(3, 3);
+  return t;
+}
+
+/** A soft round gradient: light pools, contact shadows, blurred lights, dust. */
+function radialTexture(stops: Array<[number, string]>): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  for (const [at, color] of stops) gradient.addColorStop(at, color);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  return texture(canvas);
+}
+
+/**
+ * A ribbon: a band following `path`, `width(k)` wide across `across`, gently
+ * cupped so it catches a highlight down its middle like satin under tension.
+ * `notch` cuts a V into the far end.
+ */
+function ribbonGeometry(
+  path: THREE.Vector3[],
+  across: THREE.Vector3,
+  width: (k: number) => number,
+  cup = 0.012,
+  notch = 0,
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  const last = path.length - 1;
+  const tangent = new THREE.Vector3();
+  const outward = new THREE.Vector3();
+  path.forEach((p, i) => {
+    const k = i / last;
+    const half = width(k) / 2;
+    const next = path[Math.min(last, i + 1)] ?? p;
+    const prev = path[Math.max(0, i - 1)] ?? p;
+    tangent.subVectors(next, prev).normalize();
+    outward.crossVectors(across, tangent).normalize();
+    const bulge = cup * (width(k) / RIBBON_W);
+    const pull = i === last ? notch : 0;
+    positions.push(p.x + across.x * half, p.y + across.y * half, p.z + across.z * half);
+    positions.push(
+      p.x + outward.x * bulge - tangent.x * pull,
+      p.y + outward.y * bulge - tangent.y * pull,
+      p.z + outward.z * bulge - tangent.z * pull,
+    );
+    positions.push(p.x - across.x * half, p.y - across.y * half, p.z - across.z * half);
+    uvs.push(k, 0, k, 0.5, k, 1);
+    if (i < last) {
+      const a = i * 3;
+      index.push(a, a + 3, a + 1, a + 1, a + 3, a + 4, a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export class ParcelScene {
+  private readonly options: SceneOptions;
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(30, 1, 0.1, 40);
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly disposables: Array<{ dispose(): void }> = [];
+  private readonly observer: ResizeObserver;
+
+  private readonly paperTexture: THREE.CanvasTexture;
+  private readonly paperTop: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  private readonly sideHinges: THREE.Group[] = [];
+  private readonly lid = new THREE.Group();
+  private readonly ribbon = new THREE.Group();
+  private readonly bow = new THREE.Group();
+  private readonly ribbonParts: Array<{ mesh: THREE.Object3D; axis: "x" | "y" }> = [];
+  private readonly tagMesh: THREE.Mesh;
+  private readonly tissue: THREE.Group[] = [];
+  private readonly items: THREE.Mesh[] = [];
+  private readonly glow = new THREE.PointLight(0xffd7a1, 0, 3.2, 1.5);
+  private readonly glowSprite: THREE.Sprite;
+  private readonly lights: Array<{ sprite: THREE.Sprite; base: number; rate: number; phase: number }> = [];
+  private readonly dust: THREE.Points;
+  private readonly sparks: THREE.Points;
+  private readonly sparkVelocity = new Float32Array(SPARKS * 3);
+  private sparkAge = -1;
+  private readonly flap = new THREE.Group();
+  private readonly flapGeometry = new THREE.BufferGeometry();
+  private readonly flapPositions = new Float32Array(FLAP_ROWS * 2 * 3);
+  private readonly flapUvs = new Float32Array(FLAP_ROWS * 2 * 2);
+  private readonly flapMaterials: THREE.MeshStandardMaterial[] = [];
+
+  private tweens: Tween[] = [];
+  private scraps: Scrap[] = [];
+  private stroke: Stroke | null = null;
+  private nextStrokeId = 1;
+  private pull: { pointerId: number; x: number; y: number; moved: number } | null = null;
+  private mode: PointerMode = "none";
+  private frame = 0;
+  private lastFrame = 0;
+  private clock = 0;
+  private paperDirtyFrames = 0;
+  private swayAmount = 1;
+  private elevation = THREE.MathUtils.degToRad(VIEWS.hero.elevation);
+  private focusRadius = VIEWS.hero.radius;
+  private target = new THREE.Vector3(...VIEWS.hero.target);
+  private disposed = false;
+
+  constructor(options: SceneOptions) {
+    this.options = options;
+    const { container, lowPower } = options;
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.75 : 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.toneMappingExposure = 1.04;
+    const canvas = this.renderer.domElement;
+    canvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none";
+    canvas.setAttribute("aria-hidden", "true");
+    container.appendChild(canvas);
+
+    // Light: one warm lamp above-left, a cool rim from behind to lift the
+    // edges off the dark table, soft sky fill, and room reflections for the
+    // satin and the foil.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.42;
+    pmrem.dispose();
+
+    const lamp = new THREE.DirectionalLight(0xffe6c4, 2.15);
+    lamp.position.set(-1.6, 3.4, 1.5);
+    lamp.castShadow = true;
+    const shadowSize = lowPower ? 1024 : 2048;
+    lamp.shadow.mapSize.set(shadowSize, shadowSize);
+    lamp.shadow.camera.left = -2.4;
+    lamp.shadow.camera.right = 2.4;
+    lamp.shadow.camera.top = 2.4;
+    lamp.shadow.camera.bottom = -2.4;
+    lamp.shadow.camera.near = 0.5;
+    lamp.shadow.camera.far = 8;
+    lamp.shadow.bias = -0.0004;
+    lamp.shadow.normalBias = 0.012;
+    lamp.shadow.radius = 9;
+    lamp.shadow.blurSamples = lowPower ? 8 : 18;
+    const rim = new THREE.DirectionalLight(0xa8c6ff, 0.55);
+    rim.position.set(1.8, 1.6, -2.4);
+    this.scene.add(lamp, rim, new THREE.HemisphereLight(0xcfe3dc, 0x17332d, 0.5));
+
+    const grain = grainTexture();
+    this.disposables.push(grain);
+
+    /* ----- The table and the air above it ----- */
+
+    // The felt itself is CSS behind the canvas; these planes add what light does to it.
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.34 }));
+    table.rotation.x = -Math.PI / 2;
+    table.receiveShadow = true;
+    this.scene.add(table);
+
+    const flat = (map: THREE.Texture, size: [number, number], opacity: number, additive: boolean) => {
+      const material = new THREE.MeshBasicMaterial({
+        map,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size[0], size[1]), material);
+      mesh.rotation.x = -Math.PI / 2;
+      this.disposables.push(map, material);
+      this.scene.add(mesh);
+      return mesh;
+    };
+    // The lamp's pool of warm light on the felt.
+    const pool = flat(
+      radialTexture([
+        [0, "rgba(255,214,150,0.55)"],
+        [0.45, "rgba(255,190,120,0.16)"],
+        [1, "rgba(255,180,110,0)"],
+      ]),
+      [4.4, 4.4],
+      0.5,
+      true,
+    );
+    pool.position.set(-0.25, 0.002, 0.15);
+    // Where the box meets the table, the light cannot reach.
+    const contact = flat(
+      radialTexture([
+        [0, "rgba(0,0,0,0.9)"],
+        [0.55, "rgba(0,0,0,0.55)"],
+        [1, "rgba(0,0,0,0)"],
+      ]),
+      [1.95, 2.2],
+      0.6,
+      false,
+    );
+    contact.position.set(0.04, 0.004, 0.03);
+
+    // A string of lights lying on the table behind, far out of focus.
+    const disc = radialTexture([
+      [0, "rgba(255,255,255,1)"],
+      [0.42, "rgba(255,255,255,0.85)"],
+      [0.6, "rgba(255,255,255,0.28)"],
+      [1, "rgba(255,255,255,0)"],
+    ]);
+    this.disposables.push(disc);
+    const lightColors = [0xffc46b, 0xffe0a8, 0xff8f7a, 0xffd28a, 0xf6b3c1];
+    const lightCount = lowPower ? 9 : 16;
+    for (let i = 0; i < lightCount; i++) {
+      const material = new THREE.SpriteMaterial({
+        map: disc,
+        color: lightColors[i % lightColors.length],
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      });
+      this.disposables.push(material);
+      const sprite = new THREE.Sprite(material);
+      const along = i / (lightCount - 1);
+      const size = 0.24 + Math.random() * 0.3;
+      sprite.scale.set(size, size, 1);
+      sprite.position.set(
+        -1.9 + along * 3.8 + (Math.random() - 0.5) * 0.3,
+        0.08 + Math.random() * 0.1,
+        -1.05 - Math.random() * 0.75 - Math.sin(along * Math.PI) * 0.35,
+      );
+      this.lights.push({ sprite, base: 0.2 + Math.random() * 0.26, rate: 0.5 + Math.random() * 0.9, phase: Math.random() * 6.3 });
+      this.scene.add(sprite);
+    }
+
+    // Dust drifting through the lamp light.
+    const dustCount = lowPower ? 40 : 80;
+    const dustPositions = new Float32Array(dustCount * 3);
+    for (let i = 0; i < dustCount; i++) {
+      dustPositions[i * 3] = (Math.random() - 0.5) * 3.4;
+      dustPositions[i * 3 + 1] = 0.15 + Math.random() * 1.7;
+      dustPositions[i * 3 + 2] = (Math.random() - 0.5) * 3;
+    }
+    const dustGeometry = new THREE.BufferGeometry();
+    dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+    const dustMaterial = new THREE.PointsMaterial({
+      map: disc,
+      color: 0xffe2b8,
+      size: 0.016,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.dust = new THREE.Points(dustGeometry, dustMaterial);
+    this.disposables.push(dustMaterial);
+    this.scene.add(this.dust);
+
+    // Gold sparks for the moment the lid comes off.
+    const sparkGeometry = new THREE.BufferGeometry();
+    sparkGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SPARKS * 3), 3));
+    const sparkMaterial = new THREE.PointsMaterial({
+      map: disc,
+      color: 0xffd27a,
+      size: 0.034,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.sparks = new THREE.Points(sparkGeometry, sparkMaterial);
+    this.sparks.frustumCulled = false;
+    this.sparks.visible = false;
+    this.disposables.push(sparkMaterial);
+    this.scene.add(this.sparks);
+
+    /* ----- The box ----- */
+
+    const kraft = new THREE.MeshStandardMaterial({ color: KRAFT, roughness: 0.93, bumpMap: grain, bumpScale: 0.7 });
+    const kraftInside = new THREE.MeshStandardMaterial({ color: 0x8a6642, roughness: 0.96, bumpMap: grain, bumpScale: 0.7 });
+    this.disposables.push(kraft, kraftInside);
+
+    const wall = 0.018;
+    const bodyH = H - 0.03;
+    const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, material: THREE.Material) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.scene.add(mesh);
+    };
+    const bw = W - 0.012;
+    const bd = D - 0.012;
+    addBox(bw, wall, bd, 0, wall / 2, 0, kraftInside);
+    addBox(bw, bodyH, wall, 0, bodyH / 2, bd / 2 - wall / 2, kraft);
+    addBox(bw, bodyH, wall, 0, bodyH / 2, -bd / 2 + wall / 2, kraft);
+    addBox(wall, bodyH, bd, bw / 2 - wall / 2, bodyH / 2, 0, kraft);
+    addBox(wall, bodyH, bd, -bw / 2 + wall / 2, bodyH / 2, 0, kraft);
+
+    const skirt = 0.085;
+    const lidTop = new THREE.Mesh(new RoundedBoxGeometry(W - 0.004, 0.02, D - 0.004, 2, 0.006), kraft);
+    lidTop.position.y = H - 0.01;
+    lidTop.castShadow = lidTop.receiveShadow = true;
+    this.lid.add(lidTop);
+    const addSkirt = (w: number, d: number, x: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, skirt, d), kraft);
+      mesh.position.set(x, H - 0.02 - skirt / 2, z);
+      mesh.castShadow = true;
+      this.lid.add(mesh);
+    };
+    addSkirt(W - 0.004, 0.012, 0, (D - 0.004) / 2 - 0.006);
+    addSkirt(W - 0.004, 0.012, 0, -(D - 0.004) / 2 + 0.006);
+    addSkirt(0.012, D - 0.004, (W - 0.004) / 2 - 0.006, 0);
+    addSkirt(0.012, D - 0.004, -(W - 0.004) / 2 + 0.006, 0);
+    this.scene.add(this.lid);
+
+    // What is inside: paper things lying in the box, tissue over them, a warm glow.
+    const edge = new THREE.MeshStandardMaterial({ color: 0xe9dfce, roughness: 0.95, transparent: true });
+    this.disposables.push(edge);
+    const places: Array<[number, number, number]> = [
+      [-0.13, -0.17, -0.18],
+      [0.17, 0.22, 0.24],
+      [0.27, -0.2, 0.1],
+      [-0.2, 0.26, -0.3],
+    ];
+    options.items.forEach((item, i) => {
+      const map = texture(item.face);
+      const face = new THREE.MeshStandardMaterial({ map, roughness: 0.9, bumpMap: grain, bumpScale: 0.35, transparent: true });
+      this.disposables.push(map, face);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(item.width, 0.007, item.depth), [edge, edge, face, edge, edge, edge]);
+      const [x, z, yaw] = places[i % places.length] ?? [0, 0, 0];
+      mesh.position.set(x, 0.05 + i * 0.012, z);
+      mesh.rotation.y = yaw;
+      mesh.castShadow = true;
+      mesh.userData.home = mesh.position.clone();
+      mesh.userData.yaw = yaw;
+      this.items.push(mesh);
+      this.scene.add(mesh);
+    });
+    this.glow.position.set(0, 0.22, 0);
+    this.scene.add(this.glow);
+    const glowMap = radialTexture([
+      [0, "rgba(255,226,170,0.9)"],
+      [0.4, "rgba(255,200,130,0.35)"],
+      [1, "rgba(255,190,120,0)"],
+    ]);
+    const glowMaterial = new THREE.SpriteMaterial({
+      map: glowMap,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.disposables.push(glowMap, glowMaterial);
+    this.glowSprite = new THREE.Sprite(glowMaterial);
+    this.glowSprite.scale.set(2.3, 2.3, 1);
+    this.glowSprite.position.set(0, 0.34, 0);
+    this.scene.add(this.glowSprite);
+
+    const tissueMaterial = new THREE.MeshStandardMaterial({
+      color: CORE,
+      roughness: 1,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.95,
+    });
+    this.disposables.push(tissueMaterial);
+    for (const side of [-1, 1] as const) {
+      const sheet = new THREE.PlaneGeometry(W * 0.56, D - 0.06, 18, 22);
+      const pos = sheet.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        // Crinkle: uneven little ridges, like tissue that has been scrunched once.
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        pos.setZ(i, Math.sin(x * 31 + side) * 0.007 + Math.sin(y * 23 + x * 9) * 0.008 + (Math.random() - 0.5) * 0.006);
+      }
+      sheet.computeVertexNormals();
+      sheet.rotateX(-Math.PI / 2);
+      // Hinge along the outer long edge, so the sheet folds out over the box wall.
+      sheet.translate((-side * W * 0.56) / 2, 0, 0);
+      const mesh = new THREE.Mesh(sheet, tissueMaterial);
+      mesh.receiveShadow = true;
+      const hinge = new THREE.Group();
+      hinge.position.set(side * (W / 2 - 0.03), bodyH - 0.05, 0);
+      hinge.add(mesh);
+      hinge.userData.side = side;
+      this.tissue.push(hinge);
+      this.scene.add(hinge);
+    }
+
+    /* ----- Wrapping paper ----- */
+
+    const core = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.95, side: THREE.BackSide });
+    this.disposables.push(core);
+    const paperMaterial = (face: PaperFace, map: THREE.Texture) => {
+      const material = new THREE.MeshStandardMaterial({ map, roughness: 0.72, bumpMap: grain, bumpScale: 0.3 });
+      if (face.foil) {
+        // Foil ink: metallic and smooth where the mask says so, plain paper elsewhere.
+        const orm = texture(face.foil, false);
+        material.roughnessMap = orm;
+        material.metalnessMap = orm;
+        material.roughness = 1;
+        material.metalness = 1;
+        material.envMapIntensity = 2.6;
+        this.disposables.push(orm);
+      }
+      this.disposables.push(material);
+      return material;
+    };
+
+    this.paperTexture = texture(options.top.map);
+    this.disposables.push(this.paperTexture);
+    const topMaterial = paperMaterial(options.top, this.paperTexture);
+    topMaterial.alphaTest = 0.5;
+    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.006, D + 0.006), topMaterial);
+    this.paperTop.rotation.x = -Math.PI / 2;
+    this.paperTop.position.y = H + 0.003;
+    this.paperTop.receiveShadow = true;
+    this.scene.add(this.paperTop);
+
+    const sides: Array<[PaperFace, number, number, number, number]> = [
+      [options.sides.front, W + 0.006, 0, 0, D / 2 + 0.003],
+      [options.sides.back, W + 0.006, Math.PI, 0, -D / 2 - 0.003],
+      [options.sides.right, D + 0.006, Math.PI / 2, W / 2 + 0.003, 0],
+      [options.sides.left, D + 0.006, -Math.PI / 2, -W / 2 - 0.003, 0],
+    ];
+    for (const [face, width, yaw, x, z] of sides) {
+      const map = texture(face.map);
+      this.disposables.push(map);
+      const geometry = new THREE.PlaneGeometry(width, H + 0.003);
+      geometry.translate(0, (H + 0.003) / 2, 0);
+      const outer = new THREE.Mesh(geometry, paperMaterial(face, map));
+      outer.castShadow = outer.receiveShadow = true;
+      const inner = new THREE.Mesh(geometry, core);
+      inner.receiveShadow = true;
+      const hinge = new THREE.Group();
+      hinge.add(outer, inner);
+      const holder = new THREE.Group();
+      holder.position.set(x, 0.006, z);
+      holder.rotation.y = yaw;
+      holder.add(hinge);
+      this.sideHinges.push(hinge);
+      this.scene.add(holder);
+    }
+
+    /* ----- Ribbon, bow and tag ----- */
+
+    const ribbonColor = new THREE.Color(options.ribbonColor);
+    const satin = new THREE.MeshPhysicalMaterial({
+      color: ribbonColor.clone().multiplyScalar(0.86),
+      roughness: 0.42,
+      sheen: 0.22,
+      sheenRoughness: 0.55,
+      sheenColor: ribbonColor.clone().lerp(new THREE.Color(0xffffff), 0.25),
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.5,
+      envMapIntensity: 1.1,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(satin);
+    const lift = 0.007;
+    const strip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
+      const geometry = new THREE.PlaneGeometry(w, h);
+      // Anchor one end at the origin so the strip can be whisked away from it.
+      if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
+      else geometry.translate(0, (sign * h) / 2, 0);
+      const mesh = new THREE.Mesh(geometry, satin);
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.ribbon.add(mesh);
+      this.ribbonParts.push({ mesh, axis: anchor });
+      return mesh;
+    };
+    const topZ = strip(RIBBON_W, D + 0.02, "y", -1);
+    topZ.rotation.x = -Math.PI / 2;
+    topZ.position.set(0, H + lift, -(D + 0.02) / 2);
+    const frontZ = strip(RIBBON_W, H, "y", 1);
+    frontZ.position.set(0, 0, D / 2 + lift);
+    const backZ = strip(RIBBON_W, H, "y", 1);
+    backZ.rotation.y = Math.PI;
+    backZ.position.set(0, 0, -D / 2 - lift);
+    const topX = strip(W + 0.02, RIBBON_W, "x", 1);
+    topX.rotation.x = -Math.PI / 2;
+    topX.position.set(-(W + 0.02) / 2, H + lift + 0.002, BOW_Z);
+    const rightX = strip(RIBBON_W, H, "y", 1);
+    rightX.rotation.y = Math.PI / 2;
+    rightX.position.set(W / 2 + lift, 0, BOW_Z);
+    const leftX = strip(RIBBON_W, H, "y", 1);
+    leftX.rotation.y = -Math.PI / 2;
+    leftX.position.set(-W / 2 - lift, 0, BOW_Z);
+
+    // The bow: two full loops in a shallow V, two smaller ones behind, two
+    // notched tails and a knot.
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const addLoop = (side: number, size: number, yaw: number, pitch: number, lower: number) => {
+      const path: THREE.Vector3[] = [];
+      for (let i = 0; i <= 64; i++) {
+        const a = (i / 64) * Math.PI * 2;
+        path.push(new THREE.Vector3(side * 0.21 * size * (1 - Math.cos(a)), (0.085 + 0.076 * Math.sin(a)) * size - lower, 0));
+      }
+      const loop = new THREE.Mesh(
+        ribbonGeometry(path, zAxis, (k) => RIBBON_W * size * (0.34 + 1.02 * Math.pow(Math.sin(Math.PI * k), 0.75)), 0.016),
+        satin,
+      );
+      loop.rotation.set(pitch, side * yaw, 0);
+      loop.castShadow = loop.receiveShadow = true;
+      this.bow.add(loop);
+    };
+    for (const side of [-1, 1] as const) {
+      addLoop(side, 1, 0.4, 0.36, 0);
+      addLoop(side, 0.7, 1.12, 0.2, 0.012);
+      const tail = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.012, 0.036, 0.02),
+        new THREE.Vector3(side * 0.08, 0.04, 0.1),
+        new THREE.Vector3(side * 0.16, 0.016, 0.22),
+        new THREE.Vector3(side * 0.2, 0.022, 0.31),
+        new THREE.Vector3(side * 0.27, 0.012, 0.4),
+      ]).getPoints(22);
+      const tailMesh = new THREE.Mesh(
+        ribbonGeometry(tail, new THREE.Vector3(1, 0, -side * 0.5).normalize(), (k) => RIBBON_W * (0.6 + 0.34 * k), 0.008, 0.05),
+        satin,
+      );
+      tailMesh.castShadow = tailMesh.receiveShadow = true;
+      this.bow.add(tailMesh);
+    }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), satin);
+    knot.scale.set(0.05, 0.036, 0.056);
+    knot.position.y = 0.05;
+    knot.castShadow = true;
+    this.bow.add(knot);
+    this.bow.position.set(0, H + lift, BOW_Z);
+    this.bow.userData.home = this.bow.position.clone();
+    this.ribbon.add(this.bow);
+    this.scene.add(this.ribbon);
+
+    const [tagCanvas] = makeCanvas(640, 352);
+    const tagTexture = texture(tagCanvas);
+    const tagMaterial = new THREE.MeshStandardMaterial({
+      map: tagTexture,
+      alphaTest: 0.5,
+      roughness: 0.94,
+      bumpMap: grain,
+      bumpScale: 0.5,
+      side: THREE.DoubleSide,
+    });
+    this.disposables.push(tagTexture, tagMaterial);
+    this.tagMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.253), tagMaterial);
+    this.tagMesh.rotation.set(-Math.PI / 2, 0, -0.16);
+    this.tagMesh.position.set(0.2, H + 0.024, BOW_Z + 0.55);
+    this.tagMesh.castShadow = true;
+    this.tagMesh.userData.home = this.tagMesh.position.clone();
+    this.scene.add(this.tagMesh);
+    const paintTag = () => {
+      const ctx = tagCanvas.getContext("2d");
+      if (!ctx) return;
+      const { width: w, height: h } = tagCanvas;
+      ctx.clearRect(0, 0, w, h);
+      ctx.beginPath();
+      ctx.moveTo(w * 0.14, 0);
+      ctx.lineTo(w, 0);
+      ctx.lineTo(w, h);
+      ctx.lineTo(w * 0.14, h);
+      ctx.lineTo(0, h / 2);
+      ctx.closePath();
+      ctx.fillStyle = "#C39766";
+      ctx.fill();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath();
+      ctx.arc(w * 0.1, h / 2, h * 0.055, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.fillStyle = "#1B1A17";
+      ctx.textBaseline = "middle";
+      ctx.font = `600 ${h * 0.3}px "Caveat Variable", "Segoe Print", cursive`;
+      ctx.fillText(`for ${options.tag.to}`, w * 0.2, h * 0.34, w * 0.76);
+      ctx.globalAlpha = 0.75;
+      ctx.font = `500 ${h * 0.23}px "Caveat Variable", "Segoe Print", cursive`;
+      ctx.fillText(`from ${options.tag.from}`, w * 0.2, h * 0.68, w * 0.76);
+      ctx.globalAlpha = 1;
+      tagTexture.needsUpdate = true;
+    };
+    paintTag();
+    void document.fonts?.load('600 40px "Caveat Variable"').then(() => {
+      if (!this.disposed) paintTag();
+    });
+
+    /* ----- The strip of paper that lifts and curls behind the tear ----- */
+
+    this.flapGeometry.setAttribute("position", new THREE.BufferAttribute(this.flapPositions, 3));
+    this.flapGeometry.setAttribute("uv", new THREE.BufferAttribute(this.flapUvs, 2));
+    const flapIndex: number[] = [];
+    for (let i = 0; i < FLAP_ROWS - 1; i++) {
+      const a = i * 2;
+      flapIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    this.flapGeometry.setIndex(flapIndex);
+    // Folded back, the strip shows its white reverse; the print is underneath.
+    const flapWhite = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.95, side: THREE.FrontSide, bumpMap: grain, bumpScale: 0.3 });
+    const flapPrint = new THREE.MeshStandardMaterial({ map: this.paperTexture, roughness: 0.75, side: THREE.BackSide });
+    this.flapMaterials.push(flapWhite, flapPrint);
+    this.disposables.push(this.flapGeometry, flapWhite, flapPrint);
+    for (const material of this.flapMaterials) {
+      const mesh = new THREE.Mesh(this.flapGeometry, material);
+      mesh.castShadow = true;
+      mesh.frustumCulled = false;
+      this.flap.add(mesh);
+    }
+    this.flap.visible = false;
+    this.scene.add(this.flap);
+
+    canvas.addEventListener("pointerdown", this.onPointerDown);
+    canvas.addEventListener("pointermove", this.onPointerMove);
+    canvas.addEventListener("pointerup", this.onPointerUp);
+    canvas.addEventListener("pointercancel", this.onPointerUp);
+
+    this.observer = new ResizeObserver(() => this.fit());
+    this.observer.observe(container);
+    this.fit();
+    this.lastFrame = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /* ---------- Public controls ---------- */
+
+  setMode(mode: PointerMode) {
+    this.mode = mode;
+    this.renderer.domElement.style.cursor = mode === "none" ? "default" : "grab";
+    if (mode !== "paper" && this.stroke) this.endStroke();
+  }
+
+  /** The tear engine drew on the paper canvas; upload it for the next few frames. */
+  markPaperDirty() {
+    this.paperDirtyFrames = 3;
+  }
+
+  /** Moves the camera to one of the staged viewpoints. */
+  setView(view: View, instant = false): Promise<void> {
+    const to = VIEWS[view];
+    const from = { elevation: this.elevation, radius: this.focusRadius, target: this.target.clone() };
+    const goal = new THREE.Vector3(...to.target);
+    const d = instant || this.options.reducedMotion ? 0 : 1;
+    return this.tween(1.0 * d, easeInOut, (k) => {
+      this.elevation = from.elevation + (THREE.MathUtils.degToRad(to.elevation) - from.elevation) * k;
+      this.focusRadius = from.radius + (to.radius - from.radius) * k;
+      this.target.lerpVectors(from.target, goal, k);
+    });
+  }
+
+  /** The ribbon goes slack and is whisked off; the tag drops beside the box. */
+  async untie(instant = false): Promise<void> {
+    const d = instant || this.options.reducedMotion ? 0 : 1;
+    const bowFrom = this.bow.scale.clone();
+    const first = this.tween(0.26 * d, easeIn, (k) => {
+      this.bow.scale.set(bowFrom.x * (1 - 0.86 * k), bowFrom.y * (1 - 0.92 * k), bowFrom.z * (1 - 0.6 * k));
+      this.bow.position.y = (this.bow.userData.home as THREE.Vector3).y + 0.05 * Math.sin(k * Math.PI);
+    });
+    const second = this.tween(
+      0.42 * d,
+      easeIn,
+      (k) => {
+        for (const part of this.ribbonParts) {
+          if (part.axis === "x") part.mesh.scale.x = 1 - k;
+          else part.mesh.scale.y = 1 - k;
+        }
+      },
+      0.14 * d,
+    );
+    const home = this.tagMesh.userData.home as THREE.Vector3;
+    const tag = this.tween(
+      0.6 * d,
+      easeOut,
+      (k) => {
+        // It slides off the side and comes to rest on the felt beside the box.
+        this.tagMesh.position.set(home.x + 0.62 * k, home.y - (H + 0.014) * easeIn(k), home.z - 0.2 * k);
+        this.tagMesh.rotation.z = -0.16 + 0.42 * k;
+      },
+      0.1 * d,
+    );
+    void this.setView("tear", instant);
+    await Promise.all([first, second, tag]);
+    this.ribbon.visible = false;
+  }
+
+  /** What is left of the paper comes away: the top lifts off, the sides fall open. */
+  async removePaper(instant = false): Promise<void> {
+    const d = instant || this.options.reducedMotion ? 0 : 1;
+    if (this.stroke) this.endStroke();
+    const top = this.paperTop;
+    top.material.transparent = true;
+    const lift = this.tween(0.55 * d, easeIn, (k) => {
+      top.position.y = H + 0.003 + 0.55 * k;
+      top.position.z = -0.9 * k;
+      top.rotation.x = -Math.PI / 2 + 0.7 * k;
+      top.material.opacity = 1 - k;
+    });
+    const fall = this.sideHinges.map((hinge, i) =>
+      this.tween(0.62 * d, easeOutBack, (k) => (hinge.rotation.x = (Math.PI / 2) * k), (0.08 + i * 0.07) * d),
+    );
+    await Promise.all([lift, ...fall]);
+    top.visible = false;
+  }
+
+  /**
+   * The lid lifts away, the tissue folds back, light spills out, and what is
+   * inside rises, turns to face the viewer and is handed forward.
+   */
+  async openBox(instant = false): Promise<void> {
+    const d = instant || this.options.reducedMotion ? 0 : 1;
+    await this.tween(0.34 * d, easeOut, (k) => {
+      this.lid.position.y = 0.34 * k;
+      this.lid.rotation.x = -0.12 * k;
+    });
+    if (d) this.burst();
+    const lidAway = this.tween(0.6 * d, easeInOut, (k) => {
+      this.lid.position.set(0, 0.34 - (0.34 + H - 0.03) * easeIn(k) + 0.25 * Math.sin(k * Math.PI), -(D + 0.16) * k);
+      this.lid.rotation.x = -0.12 * (1 - k);
+    });
+    const tissue = this.tissue.map((hinge, i) =>
+      this.tween(
+        0.6 * d,
+        easeOut,
+        (k) => (hinge.rotation.z = (hinge.userData.side as number) * -2.7 * k),
+        (0.22 + i * 0.09) * d,
+      ),
+    );
+    const glow = this.tween(
+      0.9 * d,
+      easeOut,
+      (k) => {
+        this.glow.intensity = 1.9 * k;
+        this.glowSprite.material.opacity = 0.5 * k;
+      },
+      0.15 * d,
+    );
+    const look = this.setView("open", instant);
+    const count = this.items.length;
+    const rise = this.items.map((item, i) => {
+      const home = item.userData.home as THREE.Vector3;
+      const yaw = item.userData.yaw as number;
+      const spread = count > 1 ? i / (count - 1) - 0.5 : 0;
+      return this.tween(
+        0.95 * d,
+        easeOutBack,
+        (k) => {
+          // Up out of the box, fanned across, tilted to face the camera.
+          item.position.set(
+            home.x + (spread * 0.9 - home.x) * k,
+            home.y + (0.66 - Math.abs(spread) * 0.12) * k,
+            home.z + (0.12 - home.z) * k,
+          );
+          item.rotation.set(1.02 * k, yaw * (1 - k) - spread * 0.5 * k, -spread * 0.16 * k);
+          item.scale.setScalar(1 + 0.25 * k);
+        },
+        (0.5 + i * 0.13) * d,
+      );
+    });
+    await Promise.all([lidAway, glow, look, ...tissue, ...rise]);
+
+    // Handed forward: each one comes towards the viewer and gives way to the
+    // real thing on the page.
+    await this.tween(0.25 * d, (t) => t, () => {});
+    await Promise.all(
+      this.items.map((item, i) => {
+        const from = item.position.clone();
+        const materials = item.material as THREE.Material[];
+        return this.tween(
+          0.5 * d,
+          easeIn,
+          (k) => {
+            item.position.set(from.x * (1 + 0.5 * k), from.y + 0.25 * k, from.z + 1.5 * k);
+            item.scale.setScalar(1.25 + 0.9 * k);
+            for (const material of materials) material.opacity = 1 - k;
+            item.castShadow = k < 0.2;
+          },
+          i * 0.07 * d,
+        );
+      }),
+    );
+    for (const item of this.items) item.visible = false;
+  }
+
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.frame);
+    this.observer.disconnect();
+    const canvas = this.renderer.domElement;
+    canvas.removeEventListener("pointerdown", this.onPointerDown);
+    canvas.removeEventListener("pointermove", this.onPointerMove);
+    canvas.removeEventListener("pointerup", this.onPointerUp);
+    canvas.removeEventListener("pointercancel", this.onPointerUp);
+    for (const tween of this.tweens) tween.resolve();
+    this.tweens = [];
+    this.scene.traverse((object) => {
+      if (object instanceof THREE.Mesh || object instanceof THREE.Points) object.geometry.dispose();
+    });
+    for (const d of this.disposables) d.dispose();
+    this.scene.environment?.dispose();
+    this.renderer.dispose();
+    canvas.remove();
+  }
+
+  /* ---------- Frame loop ---------- */
+
+  private tween(duration: number, ease: (t: number) => number, step: (k: number) => void, delay = 0): Promise<void> {
+    if (duration <= 0) {
+      step(1);
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.tweens.push({ start: this.clock + delay, duration, ease, step, resolve });
+    });
+  }
+
+  /** A puff of gold sparks from the mouth of the box. */
+  private burst() {
+    const positions = this.sparks.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < SPARKS; i++) {
+      positions.setXYZ(i, (Math.random() - 0.5) * W * 0.8, H - 0.05, (Math.random() - 0.5) * D * 0.8);
+      const angle = Math.random() * Math.PI * 2;
+      const out = Math.random() * 0.5;
+      this.sparkVelocity[i * 3] = Math.cos(angle) * out;
+      this.sparkVelocity[i * 3 + 1] = 0.7 + Math.random() * 1.3;
+      this.sparkVelocity[i * 3 + 2] = Math.sin(angle) * out;
+    }
+    positions.needsUpdate = true;
+    this.sparkAge = 0;
+    this.sparks.visible = true;
+  }
+
+  private readonly tick = (now: number) => {
+    if (this.disposed) return;
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    this.clock += dt;
+
+    if (this.tweens.length) {
+      const live: Tween[] = [];
+      for (const tween of this.tweens) {
+        const t = (this.clock - tween.start) / tween.duration;
+        if (t < 0) live.push(tween);
+        else if (t >= 1) {
+          tween.step(1);
+          tween.resolve();
+        } else {
+          tween.step(tween.ease(t));
+          live.push(tween);
+        }
+      }
+      // Follow-on tweens are queued from promise callbacks, after this loop.
+      this.tweens = live;
+    }
+
+    if (this.scraps.length) {
+      this.scraps = this.scraps.filter((scrap) => {
+        scrap.age += dt;
+        scrap.velocity.y -= 4.2 * dt;
+        scrap.mesh.position.addScaledVector(scrap.velocity, dt);
+        scrap.mesh.rotation.x += scrap.spin.x * dt;
+        scrap.mesh.rotation.y += scrap.spin.y * dt;
+        scrap.mesh.rotation.z += scrap.spin.z * dt;
+        const opacity = Math.max(0, 1 - Math.max(0, scrap.age - 0.5) / 0.5);
+        for (const material of scrap.materials) material.opacity = opacity;
+        if (scrap.age < 1) return true;
+        this.scene.remove(scrap.mesh);
+        scrap.mesh.traverse((object) => {
+          if (object instanceof THREE.Mesh) object.geometry.dispose();
+        });
+        for (const material of scrap.materials) material.dispose();
+        return false;
+      });
+    }
+
+    if (this.sparkAge >= 0) {
+      this.sparkAge += dt;
+      const positions = this.sparks.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < SPARKS; i++) {
+        const vy = (this.sparkVelocity[i * 3 + 1] ?? 0) - 0.9 * dt;
+        this.sparkVelocity[i * 3 + 1] = vy;
+        positions.setXYZ(
+          i,
+          positions.getX(i) + (this.sparkVelocity[i * 3] ?? 0) * dt,
+          positions.getY(i) + vy * dt,
+          positions.getZ(i) + (this.sparkVelocity[i * 3 + 2] ?? 0) * dt,
+        );
+      }
+      positions.needsUpdate = true;
+      const material = this.sparks.material as THREE.PointsMaterial;
+      material.opacity = Math.min(1, this.sparkAge * 6) * Math.max(0, 1 - this.sparkAge / 1.5);
+      if (this.sparkAge > 1.5) {
+        this.sparkAge = -1;
+        this.sparks.visible = false;
+      }
+    }
+
+    if (this.paperDirtyFrames > 0) {
+      this.paperTexture.needsUpdate = true;
+      this.paperDirtyFrames--;
+    }
+
+    // The air and the lights behind are never quite still.
+    const moving = !this.options.reducedMotion;
+    for (const light of this.lights) {
+      const twinkle = moving ? 0.82 + 0.18 * Math.sin(this.clock * light.rate + light.phase) : 1;
+      light.sprite.material.opacity = light.base * twinkle;
+    }
+    if (moving) {
+      this.dust.rotation.y += dt * 0.025;
+      this.dust.position.y = Math.sin(this.clock * 0.23) * 0.03;
+    }
+
+    // A slow drift of the viewpoint makes the depth readable and the foil
+    // glint. It is held still while a finger is down, so the paper never
+    // moves under the touch.
+    const still = !moving || this.stroke !== null || this.pull !== null;
+    this.swayAmount += ((still ? 0 : 1) - this.swayAmount) * Math.min(1, dt * 6);
+    this.placeCamera(Math.sin(this.clock * 0.42) * 0.085 * this.swayAmount);
+
+    this.renderer.render(this.scene, this.camera);
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  private fit() {
+    const { clientWidth: w, clientHeight: h } = this.options.container;
+    if (w === 0 || h === 0) return;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.placeCamera(0);
+  }
+
+  private placeCamera(yaw: number) {
+    const vfov = THREE.MathUtils.degToRad(this.camera.fov);
+    const hfov = 2 * Math.atan(Math.tan(vfov / 2) * this.camera.aspect);
+    const distance = this.focusRadius / Math.sin(Math.min(vfov, hfov) / 2);
+    const flat = Math.cos(this.elevation) * distance;
+    this.camera.position.set(
+      this.target.x + Math.sin(yaw) * flat,
+      this.target.y + Math.sin(this.elevation) * distance,
+      this.target.z + Math.cos(yaw) * flat,
+    );
+    this.camera.lookAt(this.target);
+  }
+
+  /* ---------- Pointer: pulling the bow, tearing the paper ---------- */
+
+  private ray(event: PointerEvent) {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    this.raycaster.setFromCamera(ndc, this.camera);
+    return this.raycaster;
+  }
+
+  /** Where the pointer meets the top of the parcel, in paper space; null if it misses. */
+  private paperPoint(event: PointerEvent): [number, number] | null {
+    const hit = this.ray(event).intersectObject(this.paperTop, false)[0];
+    if (!hit?.uv) return null;
+    return [hit.uv.x, 1 - hit.uv.y];
+  }
+
+  /** Keeps the drag alive outside the canvas. Capture can be refused; the drag still works without it. */
+  private capture(pointerId: number) {
+    try {
+      this.renderer.domElement.setPointerCapture(pointerId);
+    } catch {
+      // Not an active pointer (or already released).
+    }
+  }
+
+  private readonly onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 && event.pointerType === "mouse") return;
+    const canvas = this.renderer.domElement;
+    if (this.mode === "bow" && !this.pull) {
+      // Generous target: the bow, or anywhere on top of the parcel.
+      const onBow = this.ray(event).intersectObject(this.bow, true).length > 0;
+      if (!onBow && !this.paperPoint(event)) return;
+      this.pull = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: 0 };
+      this.capture(event.pointerId);
+      canvas.style.cursor = "grabbing";
+    } else if (this.mode === "paper" && !this.stroke) {
+      const point = this.paperPoint(event);
+      if (!point) return;
+      this.capture(event.pointerId);
+      canvas.style.cursor = "grabbing";
+      const id = this.nextStrokeId++;
+      this.stroke = { id, pointerId: event.pointerId, pts: [point[0], point[1]], lens: [0], fed: 0, lastTime: performance.now() };
+      this.options.callbacks.onTearFront(id, [point[0], point[1]]);
+    }
+  };
+
+  private readonly onPointerMove = (event: PointerEvent) => {
+    if (this.pull && event.pointerId === this.pull.pointerId) {
+      const dx = event.clientX - this.pull.x;
+      const dy = event.clientY - this.pull.y;
+      this.pull.moved = Math.hypot(dx, dy);
+      // The bow gives a little, like a knot being worked loose.
+      const home = this.bow.userData.home as THREE.Vector3;
+      const give = Math.min(1, this.pull.moved / 90);
+      this.bow.position.set(home.x + (dx / 90) * 0.07 * give, home.y + 0.03 * give, home.z + (dy / 90) * 0.07 * give);
+      this.bow.scale.set(1 - 0.3 * give, 1 - 0.18 * give, 1);
+      return;
+    }
+    const stroke = this.stroke;
+    if (!stroke || event.pointerId !== stroke.pointerId) return;
+    const events = event.getCoalescedEvents?.() ?? [];
+    let advanced = false;
+    for (const e of events.length ? events : [event]) {
+      const point = this.paperPoint(e);
+      if (!point) {
+        // Dragged off the edge of the parcel: the strip rips free.
+        this.endStroke();
+        return;
+      }
+      const n = stroke.pts.length;
+      const du = point[0] - (stroke.pts[n - 2] ?? 0);
+      const dv = (point[1] - (stroke.pts[n - 1] ?? 0)) * (D / W);
+      const step = Math.hypot(du, dv);
+      if (step < MIN_MOVE) continue;
+      stroke.pts.push(point[0], point[1]);
+      stroke.lens.push((stroke.lens[stroke.lens.length - 1] ?? 0) + step);
+      advanced = true;
+    }
+    if (!advanced) return;
+
+    const total = stroke.lens[stroke.lens.length - 1] ?? 0;
+    const front = total * FRONT_RATIO;
+    const fresh: number[] = [];
+    while (stroke.fed + FEED_STEP <= front) {
+      stroke.fed += FEED_STEP;
+      const p = this.pointAt(stroke, stroke.fed);
+      fresh.push(p[0], p[1]);
+    }
+    if (fresh.length) this.options.callbacks.onTearFront(stroke.id, fresh);
+
+    const now = performance.now();
+    const seconds = Math.max(0.001, (now - stroke.lastTime) / 1000);
+    const lastStep = (stroke.lens[stroke.lens.length - 1] ?? 0) - (stroke.lens[stroke.lens.length - 2] ?? 0);
+    stroke.lastTime = now;
+    this.options.callbacks.onTearSpeed(lastStep / seconds);
+
+    this.shapeFlap(stroke, front, total);
+  };
+
+  private readonly onPointerUp = (event: PointerEvent) => {
+    const canvas = this.renderer.domElement;
+    if (this.pull && event.pointerId === this.pull.pointerId) {
+      const moved = this.pull.moved;
+      this.pull = null;
+      canvas.style.cursor = "grab";
+      // A tap counts as a pull; a long drag does too. A small, undecided drag springs back.
+      if (moved < 8 || moved > 34) {
+        this.options.callbacks.onBowPull();
+      } else {
+        const from = this.bow.position.clone();
+        const scale = this.bow.scale.clone();
+        const home = this.bow.userData.home as THREE.Vector3;
+        void this.tween(0.3, easeOutBack, (k) => {
+          this.bow.position.lerpVectors(from, home, k);
+          this.bow.scale.set(scale.x + (1 - scale.x) * k, scale.y + (1 - scale.y) * k, 1);
+        });
+      }
+      return;
+    }
+    if (this.stroke && event.pointerId === this.stroke.pointerId) {
+      canvas.style.cursor = "grab";
+      this.endStroke();
+    }
+  };
+
+  private pointAt(stroke: Stroke, arc: number): [number, number] {
+    const { pts, lens } = stroke;
+    let i = 1;
+    while (i < lens.length - 1 && (lens[i] ?? 0) < arc) i++;
+    const a = lens[i - 1] ?? 0;
+    const b = lens[i] ?? a;
+    const k = b > a ? Math.min(1, Math.max(0, (arc - a) / (b - a))) : 0;
+    const x0 = pts[(i - 1) * 2] ?? 0;
+    const y0 = pts[(i - 1) * 2 + 1] ?? 0;
+    const x1 = pts[i * 2] ?? x0;
+    const y1 = pts[i * 2 + 1] ?? y0;
+    return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k];
+  }
+
+  /**
+   * The lifted strip. Pulling a strip of paper folds it back on itself: the
+   * tear front lags behind the hand, and the paper between front and hand
+   * arcs up showing its white reverse. The strip is laid along the second
+   * half of the dragged path and given that arc.
+   */
+  private shapeFlap(stroke: Stroke, front: number, total: number) {
+    const length = total - front;
+    if (length < 0.03) {
+      this.flap.visible = false;
+      return;
+    }
+    const half = this.options.stripHalfWidth * W;
+    const height = Math.min(0.15, Math.max(0.03, length * 0.45));
+    const positions = this.flapPositions;
+    const uvs = this.flapUvs;
+    for (let row = 0; row < FLAP_ROWS; row++) {
+      const s = row / (FLAP_ROWS - 1);
+      const arc = front + length * s;
+      const here = this.pointAt(stroke, arc);
+      const ahead = this.pointAt(stroke, front + length * Math.min(1, s + 0.04));
+      const behind = this.pointAt(stroke, front + length * Math.max(0, s - 0.04));
+      let tx = (ahead[0] - behind[0]) * W;
+      let tz = (ahead[1] - behind[1]) * D;
+      const norm = Math.hypot(tx, tz) || 1;
+      tx /= norm;
+      tz /= norm;
+      const x = (here[0] - 0.5) * W;
+      const z = (here[1] - 0.5) * D;
+      const y = H + 0.006 + height * Math.sin(Math.PI * Math.pow(s, 0.55)) * (1 - 0.3 * s) + 0.03 * s;
+      // Ragged where it tore: the width wanders with position along the path,
+      // so the edge stays put as the strip grows instead of shimmering.
+      const cell = Math.floor(arc / 0.016);
+      const ragged = 1 + 0.16 * Math.sin(cell * 12.9898 + stroke.id * 4.1) * Math.cos(cell * 4.37);
+      const w = half * ragged * (0.82 + 0.3 * Math.sin(Math.PI * Math.min(1, s * 1.15))) * (1 - 0.22 * s * s);
+      const o = row * 6;
+      positions[o] = x - tz * w;
+      positions[o + 1] = y;
+      positions[o + 2] = z + tx * w;
+      positions[o + 3] = x + tz * w;
+      positions[o + 4] = y;
+      positions[o + 5] = z - tx * w;
+      // Print taken from the paper the strip came off.
+      const source = this.pointAt(stroke, front * (1 - s));
+      const q = row * 4;
+      uvs[q] = source[0] - (tz * w) / W;
+      uvs[q + 1] = 1 - (source[1] + (tx * w) / D);
+      uvs[q + 2] = source[0] + (tz * w) / W;
+      uvs[q + 3] = 1 - (source[1] - (tx * w) / D);
+    }
+    (this.flapGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (this.flapGeometry.attributes.uv as THREE.BufferAttribute).needsUpdate = true;
+    this.flapGeometry.computeVertexNormals();
+    this.flap.visible = true;
+  }
+
+  /** The finger lets go: the lifted strip rips off and tumbles away. */
+  private endStroke() {
+    const stroke = this.stroke;
+    if (!stroke) return;
+    this.stroke = null;
+    this.options.callbacks.onTearEnd(stroke.id);
+    if (!this.flap.visible) return;
+    this.flap.visible = false;
+    if (this.options.reducedMotion) return;
+
+    const geometry = this.flapGeometry.clone();
+    geometry.computeBoundingBox();
+    const centre = new THREE.Vector3();
+    geometry.boundingBox?.getCenter(centre);
+    geometry.translate(-centre.x, -centre.y, -centre.z);
+    const group = new THREE.Group();
+    const materials = this.flapMaterials.map((source) => {
+      const material = source.clone();
+      material.transparent = true;
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.castShadow = true;
+      group.add(mesh);
+      return material;
+    });
+    group.position.copy(centre);
+    this.scene.add(group);
+
+    const n = stroke.pts.length;
+    const dir = new THREE.Vector3(
+      ((stroke.pts[n - 2] ?? 0) - (stroke.pts[Math.max(0, n - 6)] ?? 0)) * W,
+      0,
+      ((stroke.pts[n - 1] ?? 0) - (stroke.pts[Math.max(1, n - 5)] ?? 0)) * D,
+    );
+    if (dir.lengthSq() < 1e-6) dir.set(0.3, 0, 0.3);
+    dir.normalize();
+    this.scraps.push({
+      mesh: group,
+      materials,
+      velocity: new THREE.Vector3(dir.x * 1.1, 1.5, dir.z * 1.1),
+      spin: new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 9),
+      age: 0,
+    });
+  }
+}
