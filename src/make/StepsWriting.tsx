@@ -6,7 +6,7 @@ import { InkUnderline, findPhrase } from "../ui/effects";
 import { DraftAsk } from "./DraftAsk";
 import type { StepProps } from "./Frame";
 import { NameTag } from "./NameTag";
-import { MiniParcel } from "./paper";
+import { LiveParcel } from "./LiveParcel";
 import { SidePreview } from "./preview";
 import { PROMISES_TITLE, TICKET_MAX, buildGift, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
 import { Inked } from "./ink";
@@ -58,9 +58,9 @@ export function WhoStep({ draft, dispatch, errorFor, touch }: Common) {
           </a>
         </p>
       </div>
-      {/* Where there is room: the parcel, with the tag being written tied to it. */}
-      <div className="mk-who-parcel" aria-hidden="true">
-        <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="clamp(11rem, 22vw, 17rem)" />
+      {/* The parcel, with the tag being written tied to it. After the fields on a phone. */}
+      <div className="mk-who-parcel mk-live-parcel">
+        <LiveParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} fallbackWidth="clamp(11rem, 22vw, 17rem)" />
       </div>
     </div>
   );

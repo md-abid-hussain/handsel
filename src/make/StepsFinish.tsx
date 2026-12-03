@@ -6,13 +6,13 @@ import { BACKDROP_IDS, GIFT_LIMITS, PAPER_IDS, RIBBONS, RIBBON_IDS, type Gift, t
 import { MELODIES } from "../audio";
 import { GiftObjectView } from "../gift/objects";
 import { PackingTable } from "../parcel3d/PackingTable";
-import { ParcelPreview } from "../parcel3d/ParcelPreview";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
 import { STEP_NAME, capitalised, describeContents, openLimitLine } from "./copy";
 import { directional } from "./direction";
 import { BAR_END, type StepProps } from "./Frame";
 import { OPEN_LIMITS, buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
+import { LiveParcel } from "./LiveParcel";
 import { MiniParcel, PaperCanvas, RIBBON_NAME, paperName } from "./paper";
 import { useTunePlayer } from "./tune";
 import { PlayIcon, StopIcon } from "./ui";
@@ -68,13 +68,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
 
   return (
     <div className="mk-wrap-panel">
-      <div className="mk-wrap-parcel">
-        <ParcelPreview
-          wrapping={wrapping}
-          to={draft.to}
-          from={draft.from}
-          fallback={<MiniParcel wrapping={wrapping} to={draft.to} from={draft.from} width="min(52vw, 13.5rem)" />}
-        />
+      <div className="mk-wrap-parcel mk-live-parcel">
+        <LiveParcel wrapping={wrapping} to={draft.to} from={draft.from} fallbackWidth="min(52vw, 13.5rem)" />
       </div>
 
       <section className="mk-wrap-group mk-wrap-look" aria-labelledby="wrap-look-heading">
@@ -456,8 +451,13 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
       </div>
 
       <div className="min-w-0">
-        <div className="flex justify-center">
-          <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="min(50vw, 12rem)" />
+        {/* The packing has its own table: one 3D parcel on screen at a time. */}
+        <div className="mk-look-parcel mk-live-parcel">
+          {packing ? (
+            <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="min(50vw, 12rem)" />
+          ) : (
+            <LiveParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} fallbackWidth="min(50vw, 12rem)" />
+          )}
         </div>
         {(opens || draft.openLimit !== null) && (
           <div className="mt-6 grid gap-1.5 text-center text-[0.95rem] text-cream/80">
