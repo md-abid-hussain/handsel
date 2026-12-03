@@ -325,7 +325,7 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 
 ## 13. Running it
 
-- `netlify dev` from the project root (the preview is configured in `.claude/launch.json`). Open **http://localhost:5273**: Vite serves the app there and forwards `/api` to the server on 8888. Port 5173 belongs to another project on this machine.
+- `netlify dev` from the project root (the preview is configured in `.claude/launch.json`). Open **http://localhost:5273**: Vite serves the app there and forwards `/api` to the server on 8898. Port 5173 belongs to another project on this machine.
 - `.env` (not in git) holds `TEAR_HERE_ANTHROPIC_KEY`.
 - `npx vitest run` for all tests; `npx tsc --noEmit` for types.
 - Server-loaded files run under Node's type stripping locally: relative imports need `.ts`, and only erasable TypeScript syntax.

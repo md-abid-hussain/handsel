@@ -8,11 +8,11 @@ export default defineConfig({
   server: {
     port: 5273,
     strictPort: true,
-    // Local only. `netlify dev` (port 8888) runs the server process, but there
+    // Local only. `netlify dev` (port 8898) runs the server process, but there
     // it answers every path, so the app is opened on Vite's port and /api is
     // forwarded. In production Netlify routes /api/* to the server itself.
     proxy: {
-      "/api": { target: "http://localhost:8888", ws: true },
+      "/api": { target: "http://localhost:8898", ws: true },
     },
   },
   build: { target: "es2022", sourcemap: false },
