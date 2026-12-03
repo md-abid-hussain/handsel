@@ -185,7 +185,7 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
             disabled={!canAddPhoto(draft, uploads.pending.length)}
             onClick={() => roll.current?.click()}
           >
-            <PlusIcon /> {count === 0 ? "Choose photos" : "Add more"}
+            {room > 0 && <PlusIcon />} {count === 0 ? "Choose photos" : room > 0 ? "Add more" : "The box is full"}
           </button>
           {touch && (
             <button type="button" className="btn btn-quiet" disabled={!canAddPhoto(draft, uploads.pending.length)} onClick={() => camera.current?.click()}>

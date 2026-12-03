@@ -19,9 +19,9 @@ describe("stepErrors", () => {
     }
   });
 
-  it("wants two promises or none, and a heading when there are some", () => {
+  it("wants two promises or none; the heading may be left blank", () => {
     expect(stepErrors(named({ promises: ["Just one", ""] }), "promises")).toHaveProperty("promises");
-    expect(stepErrors(named({ promises: ["One", "Two"] }), "promises")).toEqual({ promisesTitle: "Give the promises a heading" });
+    expect(stepErrors(named({ promises: ["One", "Two"] }), "promises")).toEqual({});
     expect(stepErrors(named({ promises: ["One", "", "Two"], promisesTitle: "Mine" }), "promises")).toEqual({});
   });
 

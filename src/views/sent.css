@@ -110,10 +110,12 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "words remove"
-    "status status";
+    "words"
+    "status"
+    "actions"
+    "ask";
   align-items: start;
   column-gap: 0.75rem;
   padding: 0.7rem 0.9rem 0.7rem 3.1rem;
@@ -166,8 +168,17 @@
 @container (min-width: 34rem) {
   .sent-tag {
     grid-template-columns: minmax(0, 1fr) 13.5rem auto;
-    grid-template-areas: "words status remove";
+    grid-template-areas:
+      "words status actions"
+      "ask ask ask";
     align-items: center;
+  }
+  .sent-tag .sent-actions {
+    flex-direction: column;
+    align-items: flex-end;
+    margin: -0.35rem -0.2rem -0.35rem 0;
+    padding: 0;
+    border-top: 0;
   }
   .sent-tag .sent-tag-status {
     margin: 0;
@@ -175,9 +186,6 @@
     border-top: 0;
     border-left: 1.5px dashed rgb(27 26 23 / 0.25);
     align-self: stretch;
-  }
-  .sent-tag .sent-remove {
-    margin: 0 -0.2rem 0 0;
   }
 }
 .sent-tag-name {
@@ -281,33 +289,67 @@
   font-weight: 550;
 }
 
-.sent-remove {
-  grid-area: remove;
+.sent-actions {
+  grid-area: actions;
   position: relative;
   z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: 0.15rem;
+}
+.sent-action {
   min-height: 2.75rem;
-  margin: -0.45rem -0.2rem 0 0;
-  padding: 0 0.6rem;
+  padding: 0 0.2rem;
   border: 0;
-  border-radius: 999px;
   background: transparent;
-  color: rgb(27 26 23 / 0.78);
+  color: rgb(27 26 23 / 0.8);
   font-size: 0.88rem;
   font-weight: 650;
   text-decoration: underline;
   text-decoration-color: rgb(27 26 23 / 0.35);
   text-underline-offset: 3px;
+  white-space: nowrap;
 }
-.sent-remove:hover {
+.sent-action:hover:not(:disabled) {
   color: var(--color-ink);
   text-decoration-color: var(--color-ink);
 }
-.sent-remove:focus-visible {
+.sent-action:disabled {
+  opacity: 0.5;
+}
+.sent-tag :focus-visible {
   outline-color: var(--color-navy);
 }
-.sent-tag[data-status="cleared"] .sent-remove {
-  background: rgb(27 26 23 / 0.08);
-  text-decoration: none;
+
+/* Asking before a gift is deleted for good. */
+.sent-ask {
+  grid-area: ask;
+  position: relative;
+  z-index: 1;
+  margin-top: 0.6rem;
+  padding-top: 0.7rem;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.25);
+}
+.sent-ask > p:first-child {
+  margin: 0 0 0.6rem;
+  max-width: 52ch;
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.btn.sent-delete {
+  background: var(--color-cranberry);
+  color: var(--color-core);
+}
+.btn.sent-delete:disabled {
+  opacity: 0.7;
+}
+.sent-problem {
+  margin: 0.5rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+  color: var(--color-cranberry);
 }
 
 /* Nothing yet: an empty tag drawn in chalk. */
