@@ -95,6 +95,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       setStage("falling");
       scene.setMode("none");
       sfx.rip();
+      musicBox.prepare();
       if (announce) live.current.onOpen?.();
       void scene.removePaper().then(() => {
         if (stageRef.current !== "falling") return;
@@ -119,6 +120,8 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       const scene = sceneRef.current;
       if (!scene) return;
       sfx.ribbon();
+      // Opening has begun: fetch the tune's recording, ready for when the lid lifts.
+      musicBox.prepare();
       setStage("paper");
       scene.setMode("none");
       if (announce) live.current.onUntie?.();

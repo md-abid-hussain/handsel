@@ -3,6 +3,7 @@
  *
  *   music voices -> EQ -> music level ----------\
  *                         \-> reverb send        \
+ *   recorded tunes -----> tune level -------------\
  *   effects ------------> effects level ---------> master (mute) -> limiter -> out
  *                         \-> reverb send        /
  *                    reverb <- high-pass <------/ (returns into master)
@@ -12,10 +13,20 @@
  */
 import { buildImpulse } from "./reverb";
 
-/** Level of the music box bus. */
-export const MUSIC_LEVEL = 1;
-/** Level of the effects bus; keeps paper sounds well under the tune. */
+/**
+ * Level of the music box bus. The tunes sit under the paper: the music box
+ * plays a written tune, and stands in for a recording that has not arrived,
+ * at about the loudness of the recordings (measured; see CREDITS.md).
+ */
+export const MUSIC_LEVEL = 0.36;
+/** Level of the effects bus. */
 export const SFX_LEVEL = 0.62;
+/**
+ * Level of the recorded tunes. The files are levelled to -20 LUFS, so they
+ * come out at about -31 LUFS: quiet by design, under the tearing (about -23
+ * dBFS RMS at full speed) and the lid (-27), never a startle on a phone.
+ */
+export const TUNE_LEVEL = 0.32;
 /** How much of the music box goes to the room. */
 export const MUSIC_REVERB = 0.22;
 const SFX_REVERB = 0.06;
@@ -31,6 +42,8 @@ export interface Engine {
   readonly music: AudioNode;
   /** Input for paper and foley effects. */
   readonly sfx: AudioNode;
+  /** Input for recorded tunes: straight to the master, they carry their own room. */
+  readonly tunes: AudioNode;
   /** Two seconds of white noise, shared by every noisy sound. */
   readonly noise: AudioBuffer;
 }
@@ -103,24 +116,28 @@ function build(ctx: AudioContext): Desk {
   reverb.connect(master);
 
   // Music box: lose the rumble a phone cannot play, a little wooden warmth,
-  // a little presence where small speakers are loud, and soften the very top.
+  // and a soft, rounded top, so it sits beside the recorded tunes rather
+  // than ringing out over them.
   const music = level(ctx, MUSIC_LEVEL);
   const chain = [
     filter(ctx, "highpass", 170, 0.7),
-    filter(ctx, "peaking", 900, 1.1, 1.5),
-    filter(ctx, "peaking", 2600, 0.9, 2),
-    filter(ctx, "highshelf", 6500, 0.7, -5),
+    filter(ctx, "peaking", 900, 1.1, 2),
+    filter(ctx, "highshelf", 4200, 0.7, -7),
+    filter(ctx, "lowpass", 9000, 0.6),
   ];
   let tail: AudioNode = music;
   for (const f of chain) tail = tail.connect(f);
   tail.connect(master);
   tail.connect(level(ctx, MUSIC_REVERB)).connect(reverbIn);
 
+  const tunes = level(ctx, TUNE_LEVEL);
+  tunes.connect(master);
+
   const sfx = level(ctx, SFX_LEVEL);
   sfx.connect(master);
   sfx.connect(level(ctx, SFX_REVERB)).connect(reverbIn);
 
-  return { ctx, music, sfx, master, noise: makeNoise(ctx) };
+  return { ctx, music, sfx, tunes, master, noise: makeNoise(ctx) };
 }
 
 /** Old iOS only unlocks output once a buffer has played inside the gesture. */

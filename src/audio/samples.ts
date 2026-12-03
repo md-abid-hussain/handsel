@@ -113,7 +113,7 @@ export function analyseSample(data: Float32Array, rate: number, grainSpan = 0): 
 export type SampleLoader = (url: string) => Promise<ArrayBuffer>;
 
 /** Thrown where there is nothing to fetch from (Node, tests): fall back without a warning. */
-class SamplesUnavailable extends Error {}
+export class SamplesUnavailable extends Error {}
 
 export const fetchSample: SampleLoader = async (url) => {
   if (typeof fetch !== "function" || typeof location === "undefined") throw new SamplesUnavailable(url);
@@ -127,7 +127,7 @@ function defaultBaseUrl(): string {
 }
 
 /** decodeAudioData, in both its promise form and the callback form older Safari needs. */
-function decode(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+export function decode(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
   return new Promise<AudioBuffer>((resolve, reject) => {
     try {
       const result = ctx.decodeAudioData(data, resolve, (err) => reject(err ?? new Error("decode failed")));

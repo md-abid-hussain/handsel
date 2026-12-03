@@ -2,7 +2,7 @@
  * Synthesised paper and foley, all from filtered noise and a couple of sine
  * sweeps. These play until the recorded effects (sfx.ts) have loaded, and
  * for good if they cannot load. Levels here are relative to the effects bus
- * (engine.SFX_LEVEL), which sits well under the music box.
+ * (engine.SFX_LEVEL), which sits above the tunes.
  */
 import type { PaperSfx } from "./contract";
 import { type Engine, audibleEngine, reportOnce } from "./engine";
