@@ -8,6 +8,9 @@ export default defineConfig({
   server: {
     port: 5273,
     strictPort: true,
+    // Other sessions work in copies of the project under .claude/worktrees.
+    // Without this, every save or build there reloads the pages served here.
+    watch: { ignored: ["**/.claude/**"] },
     // Local only. `netlify dev` (port 8898) runs the server process, but there
     // it answers every path, so the app is opened on Vite's port and /api is
     // forwarded. In production Netlify routes /api/* to the server itself.
