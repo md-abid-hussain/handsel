@@ -8,7 +8,7 @@
 [dev]
   command = "npx vite"
   targetPort = 5273
-  port = 8888
+  port = 8898
   autoLaunch = false
 
 # Client-side routes. Scoped on purpose: a catch-all would swallow /api/*,
