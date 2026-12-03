@@ -41,12 +41,17 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
   const title = object.title.trim();
   const front = order[0] ?? 0;
 
+  // Set at once (state only on the next render), so two calls in one event turn one print.
+  const busy = useRef(false);
+
   function go(way: "next" | "previous", side?: Way) {
-    if (count < 2 || moving) return;
+    // A print still settling into its new place does not hold up the next turn; one still being lifted does.
+    if (count < 2 || busy.current) return;
     if (reduce) {
       setOrder(way === "next" ? nextOrder : previousOrder);
       return;
     }
+    busy.current = true;
     if (way === "next") {
       // The top print comes off, to the side it was pushed, and is tucked under the rest.
       setMoving({ index: front, way: side ?? "left", to: "back", stage: "out" });
@@ -60,7 +65,11 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
   function arrived(index: number) {
     setMoving((was) => {
       if (!was || was.index !== index) return was;
-      return was.stage === "out" ? { ...was, stage: "home" } : null;
+      if (was.stage === "out") {
+        busy.current = false;
+        return { ...was, stage: "home" };
+      }
+      return null;
     });
   }
 
@@ -110,7 +119,7 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
               caption={photo.caption}
               eager={!preview}
               reduce={reduce}
-              canFlick={live && depth === 0 && count > 1 && !moving}
+              canFlick={live && depth === 0 && count > 1 && !(moving && moving.stage === "out")}
               onArrived={() => arrived(i)}
               onFlick={(side) => go("next", side)}
               onTap={() => go("next", "left")}
@@ -168,6 +177,7 @@ function Print({ index, depth, count, moving, src, caption, eager, reduce, canFl
       `0 ${1 + l * 3}px ${1 + l * 3}px rgb(0 0 0 / ${0.25 - l * 0.07}), 0 ${8 + l * 18}px ${18 + l * 22}px rgb(0 0 0 / ${0.3 + l * 0.08})`,
   );
   const [ratio, setRatio] = useState<number | null>(null);
+  const dragging = useRef(false);
   const arrivedRef = useRef(onArrived);
   arrivedRef.current = onArrived;
 
@@ -214,6 +224,10 @@ function Print({ index, depth, count, moving, src, caption, eager, reduce, canFl
   if (moving && stage === "out") z = moving.to === "back" ? count + 1 : 0;
 
   function onDragEnd(_: unknown, info: PanInfo) {
+    // The pointer coming up at the end of a drag is not also a tap.
+    window.setTimeout(() => {
+      dragging.current = false;
+    }, 0);
     const far = Math.abs(info.offset.x) >= FLICK || Math.abs(info.velocity.x) >= FLICK_SPEED;
     if (far) onFlick(info.offset.x > 0 ? "right" : "left");
     else {
@@ -241,9 +255,12 @@ function Print({ index, depth, count, moving, src, caption, eager, reduce, canFl
       drag={canFlick && !reduce ? "x" : false}
       dragElastic={0.5}
       dragMomentum={false}
-      onDragStart={() => void animate(lift, 0.6, { duration: 0.15 })}
+      onDragStart={() => {
+        dragging.current = true;
+        void animate(lift, 0.6, { duration: 0.15 });
+      }}
       onDragEnd={onDragEnd}
-      onTap={canFlick ? onTap : undefined}
+      onClick={canFlick ? () => !dragging.current && onTap() : undefined}
       aria-hidden={!top || undefined}
     >
       <PrintPhoto src={src} alt={photoAlt(caption)} eager={eager || depth < 2} reduce={reduce} onShape={setRatio} />
@@ -337,7 +354,9 @@ function PrintPhoto({
     const steps = pixelSteps(w, h);
     let i = 0;
     let timer = 0;
+    let live = true;
     const draw = () => {
+      if (!live) return;
       const step = steps[i];
       if (!step || !sctx) {
         setDeveloping(false);
@@ -353,7 +372,18 @@ function PrintPhoto({
       timer = window.setTimeout(draw, step.ms);
     };
     draw();
-    return () => window.clearTimeout(timer);
+    // Still flying out of the box: stay in coarse blocks until it lands, then come up.
+    const flights = canvas.closest(".gobj-slot")?.getAnimations() ?? [];
+    if (flights.length > 0) {
+      window.clearTimeout(timer);
+      void Promise.allSettled(flights.map((f) => f.finished)).then(() => {
+        if (live) timer = window.setTimeout(draw, 40);
+      });
+    }
+    return () => {
+      live = false;
+      window.clearTimeout(timer);
+    };
   }, [developing]);
 
   return (

@@ -14,6 +14,7 @@ import { findPhrase } from "../../ui/effects/underline";
 import { LINE_FADE_MS, lineIndexes, lineStep, readKey, splitWords } from "./logic/letter";
 import { browserMarks } from "./logic/marks";
 import { signoffLines } from "./logic/paper";
+import { MEASURE_EVENT } from "./dom";
 import type { ObjectProps } from "./types";
 
 /** Each panel swings open like creased paper: quick, then a little give at the end. */
@@ -159,7 +160,13 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    return () => ro.disconnect();
+    // The table asks again, at once, when it has just given the letter its width.
+    const box = boxRef.current;
+    box?.addEventListener(MEASURE_EVENT, measure);
+    return () => {
+      ro.disconnect();
+      box?.removeEventListener(MEASURE_EVENT, measure);
+    };
   }, [full, top, bottom]);
 
   const innerY = useTransform(() => (-full.get() / 3) * (1 - clamp01(top.get())));
@@ -234,7 +241,7 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
 
   return (
     <div className="gobj-letter-wrap">
-      <motion.div ref={boxRef} className="gobj-letter-box" data-state={state} style={{ height: open ? "auto" : boxHeight }}>
+      <motion.div ref={boxRef} className="gobj-letter-box" data-measure="" data-state={state} style={{ height: open ? "auto" : boxHeight }}>
         <motion.div ref={innerRef} className="gobj-letter-inner" style={{ y: open ? 0 : innerY }}>
           <article
             ref={letterRef}

@@ -114,7 +114,7 @@ export const HELD_MAX_BY_TYPE: Readonly<Record<string, number>> = {
 export const HELD_GUTTER = 16;
 
 /** Room kept above and below a held object for the way back, CSS px. */
-export const HELD_HEADROOM = 104;
+export const HELD_HEADROOM = 124;
 
 /**
  * How much larger an object is drawn while it is held: as large as the

@@ -38,6 +38,7 @@ import {
 } from "motion/react";
 import type { Gift, GiftObject, GiftState } from "../../../shared/gift";
 import { useFinePointer, useMediaQuery } from "../../ui/effects/pointer";
+import { askToMeasure } from "./dom";
 import { GiftObjectView, tiltFor } from "./GiftObjectView";
 import {
   HELD_MAX_BY_TYPE,
@@ -168,6 +169,7 @@ export function GiftTable({ gift, giftId, state, onEvent }: GiftTableProps) {
       const width = items.clientWidth;
       const plan = tablePlan(width, count);
       items.style.setProperty("--gobj-col-w", `${plan.columnWidth}px`);
+      askToMeasure(items);
       const all = slots();
       const packed = packColumns(
         all.map((slot) => slot.offsetHeight),
@@ -215,7 +217,11 @@ export function GiftTable({ gift, giftId, state, onEvent }: GiftTableProps) {
       data-layout={loose ? "loose" : spread ? "spread" : "stack"}
     >
       <p className="gobj-hint gobj-table-hint">
-        {loose ? "Pick anything up to use it, or push things about the table." : "Tap anything to pick it up."}
+        {loose
+          ? "Pick anything up to use it, or push things about the table."
+          : fine
+            ? "Pick anything up to use it."
+            : "Tap anything to pick it up."}
       </p>
       <div ref={itemsRef} className="gobj-table-items">
         {gift.objects.map((object, i) => (

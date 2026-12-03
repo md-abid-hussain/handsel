@@ -1098,9 +1098,16 @@
   --cap: 4.4rem;
   container-type: size;
   display: grid;
-  place-items: center;
+  /* Prints lie from the top, where the tape with the title holds them. */
+  place-items: start center;
   aspect-ratio: 1 / 1.04;
   margin: 0.6rem 0 0.4rem;
+}
+/* A phone has height to spare and no width: a taller stack lets an upright photo be larger. */
+@media (max-width: 719px) {
+  .gobj-photos-stack {
+    aspect-ratio: 1 / 1.24;
+  }
 }
 .gobj-print {
   --ar: 1;
