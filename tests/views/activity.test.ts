@@ -6,7 +6,11 @@ import {
   describeEntry,
   initialActivity,
   isOpened,
+  isReply,
+  replySteps,
   repliesToPlay,
+  stepOf,
+  stepsToPlay,
   type Activity,
   type LiveEvent,
 } from "../../src/views/activity";
@@ -58,7 +62,7 @@ describe("sender activity", () => {
 
   it("a reconnect's full log replaces what came live, under the same keys", () => {
     let a = applySync(null, LOG.slice(0, 5), "open");
-    a = live(a, { k: "react", kind: "heart", by: "p1" }, { k: "note", text: "Thank you!" });
+    a = live(a, { k: "react", kind: "heart", by: "p1" }, { k: "note", text: "Thank you!", by: "p1" });
     const again = applySync(null, LOG, "open");
     const replies = (x: Activity) => x.entries.filter((e) => e.kind === "reacted" || e.kind === "note");
     expect(replies(again)).toEqual(replies(a));
@@ -153,5 +157,46 @@ describe("repliesToPlay", () => {
   it("has nothing to play once everything has been seen", () => {
     const all = new Set(a.entries.map((e) => e.key));
     expect(repliesToPlay(a.entries, all, 5)).toEqual({ play: [], skip: [] });
+  });
+});
+
+describe("one person's reply plays as one thing", () => {
+  const a = applySync(
+    null,
+    [
+      { k: "phase", at: 1, phase: "open" },
+      { k: "react", at: 2, by: "p1", kind: "confetti" },
+      { k: "note", at: 3, by: "p1", text: "Thank you" },
+      { k: "note", at: 4, by: "p2", text: "Lovely" },
+      { k: "note", at: 5, by: "p1", text: "Again" },
+    ],
+    "open",
+  );
+
+  it("groups a person's reaction and notes into one step with one burst, theirs", () => {
+    const steps = replySteps(a.entries.filter(isReply));
+    expect(steps.map((s) => ({ keys: s.entries.map((e) => e.key), reaction: s.reaction }))).toEqual([
+      { keys: ["note:1"], reaction: null },
+      { keys: ["react:p1:0", "note:0", "note:2"], reaction: "confetti" },
+    ]);
+  });
+
+  it("on opening the page plays the newest few people, passing over the rest", () => {
+    const { steps, skip } = stepsToPlay(a.entries, new Set(), 1);
+    expect(steps).toHaveLength(1);
+    expect(steps[0]!.reaction).toBe("confetti");
+    expect(skip.map((e) => e.key)).toEqual(["note:1"]);
+  });
+
+  it("live, a note plays on its own without a burst; a reaction with its own", () => {
+    const note = a.entries.find((e) => e.key === "note:0");
+    const reaction = a.entries.find((e) => e.key === "react:p1:0");
+    expect(note && isReply(note) && stepOf(note).reaction).toBeNull();
+    expect(reaction && isReply(reaction) && stepOf(reaction).reaction).toBe("confetti");
+  });
+
+  it("knows who wrote a live note", () => {
+    const b = live(a, { k: "note", text: "Late", by: "p2" });
+    expect(b.entries.at(-1)).toEqual({ key: "note:3", kind: "note", text: "Late", by: "p2" });
   });
 });

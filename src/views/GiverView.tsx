@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Gift, GiftState, Wrapping } from "../../shared/gift";
+import { GIFT_LIMITS, type Gift, type GiftState, type Wrapping } from "../../shared/gift";
 import { canDelete, deleteGift, type DeleteOutcome } from "../gift/api";
 import type { Phase } from "../../shared/protocol";
 import { navigate, paths } from "../lib/router";
@@ -10,7 +10,19 @@ import { useBackdrop } from "../ui/effects";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { SharePanel } from "../ui/SharePanel";
 import { Shell, TAP_AREA } from "../ui/Shell";
-import { applyLive, applySync, describeEntry, initialActivity, isOpened, repliesToPlay, type Entry, type Reply } from "./activity";
+import {
+  applyLive,
+  applySync,
+  describeEntry,
+  initialActivity,
+  isOpened,
+  repliesToPlay,
+  stepOf,
+  stepsToPlay,
+  type Entry,
+  type Reply,
+  type ReplyStep,
+} from "./activity";
 import { GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
 import { formatOpenAt, opensWhen, useDeleted, useGift } from "./useGift";
 
@@ -72,7 +84,7 @@ function Deleted() {
         </div>
       }
     >
-      The gift, its photos and voice note, and everything that came back are gone. Its link no longer opens anything.
+      Everything in it is gone, and its link opens nothing now.
     </GiftNotice>
   );
 }
@@ -101,7 +113,7 @@ function headline(to: string, phase: Phase, opened: boolean): string {
 }
 
 /**
- * Every time the page opens, the replies play again one at a time, newest few only:
+ * Every time the page opens, the replies play again one person at a time, newest few people only:
  * more than this and the page would be busy for too long before it settles.
  */
 const MOST_ON_ARRIVAL = 5;
@@ -132,11 +144,12 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
   // reconnect does not play them again but the next visit does.
   const seen = useRef<Set<string>>(new Set());
   const queued = useRef(new Set<string>());
-  const queue = useRef<Array<{ reply: Reply; live: boolean }>>([]);
+  const queue = useRef<Array<{ step: ReplyStep; live: boolean }>>([]);
   const playTimer = useRef(0);
   const lightTimer = useRef(0);
   const caughtUp = useRef(false);
-  const [playing, setPlaying] = useState<string | null>(null);
+  // The lines lit now: one person's reply, which may be a reaction and notes together.
+  const [playing, setPlaying] = useState<readonly string[]>([]);
 
   useEffect(
     () => () => {
@@ -157,34 +170,47 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
       playTimer.current = 0;
       return;
     }
-    const { reply, live } = item;
-    queued.current.delete(reply.key);
-    markSeen([reply]);
-    setPlaying(reply.key);
+    const { step, live } = item;
+    const keys = step.entries.map((e) => e.key);
+    for (const key of keys) queued.current.delete(key);
+    markSeen(step.entries);
+    setPlaying(keys);
     window.clearTimeout(lightTimer.current);
-    lightTimer.current = window.setTimeout(() => setPlaying((now) => (now === reply.key ? null : now)), HIGHLIGHT_MS);
-    const at = burstPoint(reply.key);
-    fx.current?.burst(reply.kind === "reacted" ? reply.reaction : "heart", at?.[0], at?.[1]);
-    // Sound only for what arrives while the page is open: the page cannot
-    // play any before the first touch, and a queue of pops would be noise.
-    if (live && reply.kind === "reacted") sfx.pop();
+    lightTimer.current = window.setTimeout(() => setPlaying((now) => (now === keys ? [] : now)), HIGHLIGHT_MS);
+    // One burst for one person's reply: their reaction's, from its line. A
+    // note pops nothing of its own; it is lit alongside.
+    if (step.reaction) {
+      const line = step.entries.find((e) => e.kind === "reacted") ?? step.entries[0];
+      const at = line ? burstPoint(line.key) : undefined;
+      fx.current?.burst(step.reaction, at?.[0], at?.[1]);
+      // Sound only for what arrives while the page is open: the page cannot
+      // play any before the first touch, and a queue of pops would be noise.
+      if (live) sfx.pop();
+    }
     playTimer.current = window.setTimeout(playNext, GAP_MS);
   }, [markSeen]);
 
   // A full log (opening the page, or a reconnect) may bring several replies
-  // not yet played here: the newest few are played, the rest only marked. After
-  // that, each live one joins the queue and plays when its turn comes, at
-  // once if nothing else is playing.
+  // not yet played here: each person's play as one step (their reaction pops,
+  // their notes light with it), the newest few people only. After that, each
+  // live one joins the queue and plays when its turn comes, at once if
+  // nothing else is playing: a reaction pops, a note only lights.
   useEffect(() => {
     const known = new Set([...seen.current, ...queued.current]);
     const arriving = caughtUp.current;
-    const { play, skip } = repliesToPlay(activity.entries, known, arriving ? MOST_ON_ARRIVAL : Number.POSITIVE_INFINITY);
     caughtUp.current = false;
-    if (skip.length) markSeen(skip);
-    if (!play.length) return;
-    for (const reply of play) {
-      queued.current.add(reply.key);
-      queue.current.push({ reply, live: !arriving });
+    let steps: ReplyStep[];
+    if (arriving) {
+      const planned = stepsToPlay(activity.entries, known, MOST_ON_ARRIVAL);
+      if (planned.skip.length) markSeen(planned.skip);
+      steps = planned.steps;
+    } else {
+      steps = repliesToPlay(activity.entries, known, Number.POSITIVE_INFINITY).play.map(stepOf);
+    }
+    if (!steps.length) return;
+    for (const step of steps) {
+      for (const reply of step.entries) queued.current.add(reply.key);
+      queue.current.push({ step, live: !arriving });
     }
     if (!playTimer.current) playTimer.current = window.setTimeout(playNext, arriving ? FIRST_DELAY_MS : 0);
   }, [activity, markSeen, playNext]);
@@ -206,7 +232,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
         fx.current?.burst("clap");
       },
       onReact: (by, kind) => setActivity((a) => applyLive(a, { k: "react", kind, by })),
-      onNote: (_, text) => setActivity((a) => applyLive(a, { k: "note", text })),
+      onNote: (by, text) => setActivity((a) => applyLive(a, { k: "note", text, by })),
     });
   }, [room]);
 
@@ -253,7 +279,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
           <SharePanel
             url={link}
             title="The link to send"
-            body={`Whoever has this link can open the gift, and can see this page too. Send it to ${to} however you like.`}
+            body="Anyone with this link can open the gift and see this page."
             copyLabel="Copy gift link"
             to={to}
             from={from}
@@ -270,7 +296,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
           ) : (
             <ol className="-mx-2 mt-2 space-y-1" aria-label="What they did, in order">
               {happenings.map((entry) => (
-                <Happening key={entry.key} entry={entry} gift={gift} playing={entry.key === playing} />
+                <Happening key={entry.key} entry={entry} gift={gift} playing={playing.includes(entry.key)} />
               ))}
             </ol>
           )}
@@ -289,7 +315,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
               <SharePanel
                 url={link}
                 title="The link to the gift"
-                body={`It still opens the gift, with everything ${to} has done with it. Whoever has the link can see this page too.`}
+                body="Anyone with this link can open the gift and see this page."
                 copyLabel="Copy gift link"
                 to={to}
                 from={from}
@@ -347,16 +373,18 @@ function DeleteGift({ id, to, onDeleted }: { id: string; to: string; onDeleted()
 
   if (!asking) {
     return (
-      <div className="mt-6 border-t border-cream/15 pt-4">
+      <p className="mt-6 border-t border-cream/15 pt-4 text-sm text-cream/65">
+        Kept for {GIFT_LIMITS.keepDays} days, or{" "}
         <button
           ref={opener}
           type="button"
-          className={`${TAP_AREA} text-sm text-cream/65 underline decoration-cream/35 underline-offset-4 hover:text-cream`}
+          className={`${TAP_AREA} underline decoration-cream/35 underline-offset-4 hover:text-cream`}
           onClick={() => setAsking(true)}
         >
-          Delete this gift
+          delete everything now
         </button>
-      </div>
+        .
+      </p>
     );
   }
 
@@ -366,8 +394,7 @@ function DeleteGift({ id, to, onDeleted }: { id: string; to: string; onDeleted()
         Delete this gift for good?
       </h2>
       <p id="delete-body" className="mt-1.5 text-[0.95rem] opacity-80">
-        The gift, its photos and voice note, and everything that came back will be deleted, for you and for {to}. This can't
-        be undone.
+        Its photos, voice note and every reply go too, for you and for {to}.
       </p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" className="btn bg-cranberry text-cream focus-visible:outline-navy" disabled={busy} onClick={confirm}>
