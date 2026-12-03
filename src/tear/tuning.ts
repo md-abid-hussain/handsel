@@ -98,8 +98,12 @@ export const LINES = {
 
 export const SURFACE = {
   maxDpr: 2,
-  /** Longest side of any backing store, in device pixels. */
-  maxSide: 1400,
+  /**
+   * Longest side of any backing store, in device pixels. The 3D parcel
+   * uploads the whole paper to the GPU each time it tears, so this is also
+   * its upload size: 1100 is still more than the top ever shows on screen.
+   */
+  maxSide: 1100,
 } as const;
 
 export const SCRAPS = {

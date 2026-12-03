@@ -63,12 +63,21 @@ export function wholeTop(style: PaperStyle): PaperFace {
   if (!made) throw new Error("2D canvas is unavailable");
   const [canvas, ctx] = made;
   drawPaper(ctx, 600, 720, style);
-  return topFace(style, canvas);
+  return { map: canvas, foil: foilMask(style, 512, 614), whole: canvas };
 }
 
-/** The engine's canvas is the top's colour map; this pairs it with its foil mask. */
+/**
+ * The engine's canvas is the top's colour map; this pairs it with its foil
+ * mask and an untorn print of the same paper, for the strips that lift off.
+ */
 export function topFace(style: PaperStyle, paperCanvas: HTMLCanvasElement): PaperFace {
-  return { map: paperCanvas, foil: foilMask(style, 512, 614) };
+  const made = canvasOf(450, 540);
+  let whole: HTMLCanvasElement | undefined;
+  if (made) {
+    drawPaper(made[1], 450, 540, style);
+    whole = made[0];
+  }
+  return { map: paperCanvas, foil: foilMask(style, 512, 614), whole };
 }
 
 /**
@@ -82,33 +91,66 @@ export function sideFace(style: PaperStyle, w: number, h: number, seedOffset: nu
   const [canvas, ctx] = made;
   drawPaper(ctx, w, h, side);
 
-  // Creases: a dark line with a light one beside it reads as a fold catching the lamp.
-  const crease = (x0: number, y0: number, x1: number, y1: number) => {
-    ctx.lineWidth = Math.max(1, h * 0.012);
-    ctx.strokeStyle = "rgba(40,28,18,0.2)";
-    ctx.beginPath();
-    ctx.moveTo(x0, y0);
-    ctx.lineTo(x1, y1);
+  // A folded edge of paper lying over more paper: a soft shade cast on the
+  // paper beneath (on the side away from the lamp, which is above), a fine
+  // dark line where the edge is, and a lit hairline on the edge itself.
+  const edge = (pts: Array<[number, number]>) => {
+    const path = () => {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    };
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = "rgba(30,18,8,0.5)";
+    ctx.shadowBlur = h * 0.035;
+    ctx.shadowOffsetY = h * 0.012;
+    ctx.strokeStyle = "rgba(30,18,8,0.22)";
+    ctx.lineWidth = Math.max(1, h * 0.008);
+    path();
     ctx.stroke();
-    ctx.strokeStyle = "rgba(255,255,255,0.28)";
-    ctx.beginPath();
-    ctx.moveTo(x0, y0 + ctx.lineWidth);
-    ctx.lineTo(x1, y1 + ctx.lineWidth);
+    ctx.restore();
+    ctx.lineWidth = Math.max(1, h * 0.006);
+    ctx.strokeStyle = "rgba(255,250,240,0.42)";
+    ctx.save();
+    ctx.translate(0, -ctx.lineWidth);
+    path();
     ctx.stroke();
+    ctx.restore();
   };
   if (ends) {
-    crease(0, 0, w * 0.5, h * 0.62);
-    crease(w, 0, w * 0.5, h * 0.62);
-    crease(w * 0.5, h * 0.62, w * 0.5, h);
-    // The faint shade of the flap lying over the paper beneath.
-    const shade = ctx.createLinearGradient(0, 0, 0, h);
-    shade.addColorStop(0, "rgba(0,0,0,0)");
-    shade.addColorStop(1, "rgba(0,0,0,0.07)");
-    ctx.fillStyle = shade;
-    ctx.fillRect(0, 0, w, h);
+    // The end of a wrapped box: the top flap folded down over the sides'
+    // tucks, its point resting part-way down, the bottom flap folded up under it.
+    edge([
+      [0, h * 0.02],
+      [w * 0.5, h * 0.64],
+      [w, h * 0.02],
+    ]);
+    // The tucks' own edges, fainter, running into the corners.
+    ctx.globalAlpha = 0.5;
+    edge([
+      [w * 0.5, h * 0.64],
+      [w * 0.5, h],
+    ]);
+    ctx.globalAlpha = 1;
   } else {
-    crease(0, h * 0.5, w, h * 0.5);
+    // The long seam where the paper overlaps itself.
+    edge([
+      [0, h * 0.52],
+      [w, h * 0.52],
+    ]);
   }
+
+  // Light on a standing side: brightest just under the rounded top edge,
+  // darkening towards the felt where little light reaches.
+  const light = ctx.createLinearGradient(0, 0, 0, h);
+  light.addColorStop(0, "rgba(255,248,232,0.16)");
+  light.addColorStop(0.08, "rgba(255,248,232,0.05)");
+  light.addColorStop(0.45, "rgba(0,0,0,0)");
+  light.addColorStop(0.86, "rgba(20,12,6,0.14)");
+  light.addColorStop(1, "rgba(20,12,6,0.34)");
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, w, h);
   return { map: canvas, foil: foilMask(side, w, h) };
 }
 
