@@ -1412,3 +1412,37 @@
   opacity: 0.55;
   background-image: linear-gradient(135deg, transparent 46%, rgb(27 26 23 / 0.75) 46% 54%, transparent 54%) !important;
 }
+
+/* The packing moment: the sender's gift packed on the table while it saves. */
+.mk-packing,
+.mk-packing.scene {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  min-height: 100svh;
+}
+.mk-packing .packing-table {
+  position: absolute;
+  inset: 0;
+}
+.mk-packing-words {
+  position: absolute;
+  inset: auto 0 max(2rem, env(safe-area-inset-bottom)) 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+}
+.mk-packing-words p {
+  font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.3rem);
+  color: var(--color-core);
+}
+
+/* The live 3D parcel on the wrapping step. Nothing to touch, so touches scroll the page. */
+.parcel-preview {
+  position: relative;
+  width: min(80vw, 16rem);
+  aspect-ratio: 1 / 1;
+  pointer-events: none;
+}

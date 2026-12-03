@@ -9,7 +9,7 @@ import { LabelCursor } from "../ui/effects";
 import { Parcel, type ParcelHandle, type Stage } from "../parcel/Parcel";
 import type { TagText } from "../parcel/Ribbon";
 import type { Gift } from "../../shared/gift";
-import { sampleItems, sideFace, topFace } from "./faces";
+import { sampleItems, topFace, wrappedSides } from "./faces";
 import { giftItems } from "./giftFaces";
 import { WRAPPED } from "./pose";
 import { ParcelScene } from "./scene";
@@ -145,18 +145,10 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
     engineRef.current = engine;
 
     try {
-      const px = 512;
-      const tall = Math.round(px * 0.4);
-      const long = Math.round(px * 1.2);
       scene = new ParcelScene({
         container,
         top: topFace(paper, paperCanvas),
-        sides: {
-          front: sideFace(paper, px, tall, 11, true),
-          back: sideFace(paper, px, tall, 23, true),
-          left: sideFace(paper, long, tall, 37, false),
-          right: sideFace(paper, long, tall, 51, false),
-        },
+        sides: wrappedSides(paper),
         items: gift ? giftItems(gift) : sampleItems(),
         lowPower: window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720,
         ribbonColor,

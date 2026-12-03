@@ -44,6 +44,28 @@ export function foilMask(style: PaperStyle, w: number, h: number): HTMLCanvasEle
   return canvas;
 }
 
+/** The four wrapped sides of the parcel, drawn for `style`. */
+export function wrappedSides(style: PaperStyle): { front: PaperFace; back: PaperFace; left: PaperFace; right: PaperFace } {
+  const px = 512;
+  const tall = Math.round(px * 0.4);
+  const long = Math.round(px * 1.2);
+  return {
+    front: sideFace(style, px, tall, 11, true),
+    back: sideFace(style, px, tall, 23, true),
+    left: sideFace(style, long, tall, 37, false),
+    right: sideFace(style, long, tall, 51, false),
+  };
+}
+
+/** Untorn paper for the top, for a parcel nobody tears (the packing table). */
+export function wholeTop(style: PaperStyle): PaperFace {
+  const made = canvasOf(600, 720);
+  if (!made) throw new Error("2D canvas is unavailable");
+  const [canvas, ctx] = made;
+  drawPaper(ctx, 600, 720, style);
+  return topFace(style, canvas);
+}
+
 /** The engine's canvas is the top's colour map; this pairs it with its foil mask. */
 export function topFace(style: PaperStyle, paperCanvas: HTMLCanvasElement): PaperFace {
   return { map: paperCanvas, foil: foilMask(style, 512, 614) };

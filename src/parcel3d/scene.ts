@@ -1060,13 +1060,13 @@ export class ParcelScene {
    * Everything goes back in, the lid goes on, the paper wraps round and the
    * ribbon ties: the opening run backwards. Resolves when it is tied.
    */
-  async pack(instant = false): Promise<void> {
-    const d = this.speed(instant);
+  async pack(instant = false, speed = 1): Promise<void> {
+    const d = this.speed(instant) / Math.max(0.1, speed);
     const count = this.items.length;
     if (this.stroke) this.endStroke();
     await this.animatePose("handoff", 0, handoffSeconds(count) * d * this.pose.handoff);
     await this.animatePose("items", 0, itemsSeconds(count) * d * this.pose.items);
-    void this.setView("hero", instant);
+    void this.moveCamera(VIEWS.hero, instant ? 0 : 1 / Math.max(0.1, speed));
     await this.animatePose("lid", 0, LID_SECONDS * d * this.pose.lid);
     await this.animatePose("paper", 0, PAPER_SECONDS * d * this.pose.paper);
     await this.animatePose("ribbon", 0, UNTIE_SECONDS * 1.4 * d * this.pose.ribbon);
@@ -1090,6 +1090,9 @@ export class ParcelScene {
     });
     for (const d of this.disposables) d.dispose();
     this.scene.environment?.dispose();
+    // Let the browser have the GL context back now, not when it gets round to it:
+    // pages that rebuild the scene (a new paper chosen) would otherwise pile them up.
+    this.renderer.forceContextLoss();
     this.renderer.dispose();
     canvas.remove();
   }

@@ -1,10 +1,12 @@
 /** The last two steps: wrapping the box, then looking it over and sending it. */
 import { useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { motion } from "motion/react";
-import { BACKDROP_IDS, GIFT_LIMITS, PAPER_IDS, RIBBONS, RIBBON_IDS, type GiftObject, type MelodyId } from "../../shared/gift";
+import { motion, useReducedMotion } from "motion/react";
+import { BACKDROP_IDS, GIFT_LIMITS, PAPER_IDS, RIBBONS, RIBBON_IDS, type Gift, type GiftObject, type MelodyId } from "../../shared/gift";
 import { MELODIES } from "../audio";
 import { GiftObjectView } from "../gift/objects";
+import { PackingTable } from "../parcel3d/PackingTable";
+import { ParcelPreview } from "../parcel3d/ParcelPreview";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
 import { STEP_NAME, describeContents } from "./copy";
@@ -64,7 +66,12 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
   return (
     <div className="mk-wrap-panel grid items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-14">
       <div className="flex justify-center py-2 lg:sticky lg:top-6">
-        <MiniParcel wrapping={wrapping} to={draft.to} from={draft.from} width="min(52vw, 13.5rem)" />
+        <ParcelPreview
+          wrapping={wrapping}
+          to={draft.to}
+          from={draft.from}
+          fallback={<MiniParcel wrapping={wrapping} to={draft.to} from={draft.from} width="min(52vw, 13.5rem)" />}
+        />
       </div>
 
       <div className="min-w-0">
@@ -269,8 +276,15 @@ interface SendStepProps {
   onSent(id: string): void;
 }
 
+/** Longest the packing may hold back the sender's page after pressing the button. */
+const PACK_LIMIT_MS = 4200;
+
 export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
   const [saving, setSaving] = useState(false);
+  // The gift being packed on the table while it saves; null when not packing.
+  const [packing, setPacking] = useState<Gift | null>(null);
+  const packed = useRef<(() => void) | null>(null);
+  const reduce = useReducedMotion() ?? false;
   const [problem, setProblem] = useState<string | null>(null);
   const controller = useRef<AbortController | null>(null);
   const built = useMemo(() => buildGift(draft), [draft]);
@@ -300,12 +314,27 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
     controller.current = mine;
     setSaving(true);
     setProblem(null);
+    // The save starts at once; the packing covers the wait. The page moves on
+    // when both are done, never more than PACK_LIMIT_MS after the press
+    // unless the save itself takes longer. Skipped with reduced motion.
+    let wrapped: Promise<void> = Promise.resolve();
+    if (!reduce) {
+      wrapped = new Promise<void>((resolve) => {
+        packed.current = resolve;
+        window.setTimeout(resolve, PACK_LIMIT_MS);
+      });
+      setPacking(ready.gift);
+    }
     const result = await saveGift(ready.gift, ready.answers, mine.signal);
     if (mine.signal.aborted) return;
     if (result.ok) {
+      await wrapped;
+      if (mine.signal.aborted) return;
       onSent(result.id);
       return;
     }
+    packed.current?.();
+    setPacking(null);
     setSaving(false);
     setProblem(SAVE_PROBLEM[result.reason]);
   }
@@ -384,6 +413,12 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
           </p>
         )}
 
+        {packing &&
+          createPortal(
+            <Packing gift={packing} to={to} onSkip={() => packed.current?.()} />,
+            document.body,
+          )}
+
         {bar &&
           createPortal(
             <button
@@ -397,6 +432,32 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
             </button>,
             bar,
           )}
+      </div>
+    </div>
+  );
+}
+
+/** The packing moment over the whole screen, with a way past it. */
+function Packing({ gift, to, onSkip }: { gift: Gift; to: string; onSkip(): void }) {
+  const skip = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    skip.current?.focus({ preventScroll: true });
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onSkip();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onSkip]);
+  return (
+    <div className="mk-packing scene" role="dialog" aria-modal="true" aria-labelledby="packing-title">
+      <PackingTable gift={gift} onDone={onSkip} />
+      <div className="mk-packing-words">
+        <p id="packing-title" className="font-display" role="status">
+          Wrapping it for {to}
+        </p>
+        <button ref={skip} type="button" className="btn btn-quiet" onClick={onSkip}>
+          Skip
+        </button>
       </div>
     </div>
   );
