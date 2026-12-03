@@ -77,7 +77,7 @@ On Netlify, `netlify.toml` builds with `npm run build` on Node 24 and publishes 
 | `src/parcel3d/`, `src/tear/`, `src/parcel/` | The 3D parcel, the paper and the tear, and a flat fallback without WebGL |
 | `src/landing/` | The landing page's story |
 | `src/live/` | The browser side of the live room |
-| `src/audio/`, `public/audio/` | The music box (synthesised) and the recorded paper sounds |
+| `src/audio/`, `public/audio/` | The music box (synthesised), the recorded tunes it plays when the lid lifts, and the recorded paper sounds |
 | `src/ui/` | Shared pieces: header, logo, reply panel, share buttons, effects |
 | `shared/` | The contract between pages and server: gift shape, limits, socket messages |
 | `netlify/server/` | The server: rooms, gifts, drafting, media, sender codes |

@@ -1,8 +1,14 @@
-/** The music box: tearing paper turns its crank. */
+/**
+ * The music box: tearing paper turns its crank, and when its lid lifts it
+ * plays its tune through. A ready-made tune plays from its recording
+ * (recordings.ts) once that has arrived; the box plays the notes itself for a
+ * written tune, while the recording is still on its way, and if it never comes.
+ */
 import type { Melody, MusicBox } from "./contract";
-import { type Engine, audibleEngine, isMuted, reportOnce, runningEngine } from "./engine";
+import { type Engine, audibleEngine, currentEngine, isMuted, onEngine, reportOnce, runningEngine } from "./engine";
 import { arrangementFor } from "./melodies";
 import { between, clamp } from "./nodes";
+import { type Recording, type TuneRecordings, createTuneRecordings, recordingFor } from "./recordings";
 import {
   BEAT_DISTANCE,
   CRANK_MAX_LAG,
@@ -29,6 +35,16 @@ const STOP_FADE = 0.08;
 const REPLUCK_FADE = 0.02;
 /** Fade for the oldest voice when MAX_VOICES are already ringing. */
 const STEAL_FADE = 0.03;
+/** Fade when a recording is stopped or the crank takes over from it. */
+const RECORDING_FADE = 0.2;
+/** Recordings start this far ahead of the audio clock, so the first note is never clipped. */
+const RECORDING_LEAD = 0.02;
+/**
+ * playThrough() asked for a recording nobody had fetched yet (the wrapping
+ * step's Play button): wait this long for it before playing the notes instead.
+ * A recording asked for earlier that still has not arrived is not waited for.
+ */
+export const FRESH_WAIT_MS = 1500;
 
 interface Playback {
   readonly engine: Engine;
@@ -45,12 +61,35 @@ function panFor(midi: number): number {
   return clamp((midi - 77) / 14, -1, 1) * 0.45 + between(-0.04, 0.04);
 }
 
-export function createMusicBox(): MusicBox {
+/** A recorded tune that is playing. */
+interface RecordedPlay {
+  readonly engine: Engine;
+  readonly source: AudioBufferSourceNode;
+  readonly gain: GainNode;
+  /** Audio clock time the music begins at, and how long it lasts. */
+  readonly t0: number;
+  readonly duration: number;
+  readonly finish: (completed: boolean) => void;
+}
+
+export interface MusicBoxOptions {
+  /** Where recorded tunes come from. Tests pass their own. */
+  recordings?: TuneRecordings;
+}
+
+export function createMusicBox(options: MusicBoxOptions = {}): MusicBox {
+  const recordings = options.recordings ?? createTuneRecordings();
   let melody: Melody | null = null;
   let score: Score = EMPTY_SCORE;
   let cursor = 0;
   let lastCrankNote = -Infinity;
   let play: Playback | null = null;
+  let recorded: RecordedPlay | null = null;
+  /** Goes up whenever a play-through waiting for its recording should give up. */
+  let waiting = 0;
+  /** A recording asked for before there was an engine to decode it with. */
+  let wanted: string | null = null;
+  let listening = false;
   const voices = new Set<Voice>();
   let voicesCtx: AudioContext | null = null;
 
@@ -101,8 +140,20 @@ export function createMusicBox(): MusicBox {
     return interpolate(p.times, p.beats, t);
   }
 
+  function recordedFraction(r: RecordedPlay): number {
+    return clamp((r.engine.ctx.currentTime - r.t0) / r.duration, 0, 1);
+  }
+
   /** Ends a play-through early, leaving the crank where the tune had got to. */
   function interrupt(): void {
+    waiting += 1;
+    const r = recorded;
+    if (r) {
+      const beat = recordedFraction(r) * score.totalBeats;
+      cursor = beat >= score.totalBeats ? 0 : beat;
+      fadeOut(r, RECORDING_FADE);
+      r.finish(false);
+    }
     const p = play;
     if (!p) return;
     const beat = playbackBeat(p);
@@ -110,21 +161,57 @@ export function createMusicBox(): MusicBox {
     p.finish(false);
   }
 
+  function fadeOut(r: RecordedPlay, fade: number): void {
+    try {
+      const ctx = r.engine.ctx;
+      if (ctx.state === "closed") return;
+      const now = ctx.currentTime;
+      const g = r.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(0, now + fade);
+      r.source.stop(now + fade + 0.01);
+    } catch (err) {
+      reportOnce(err);
+    }
+  }
+
+  /** Fetches the current melody's recording, now or as soon as there is an engine. */
+  function prepare(): void {
+    const id = recordingFor(melody);
+    if (!id) return;
+    const e = currentEngine();
+    if (e) {
+      void recordings.load(id, e.ctx);
+      return;
+    }
+    wanted = id;
+    if (listening) return;
+    listening = true;
+    onEngine((engine) => {
+      const next = wanted;
+      wanted = null;
+      if (next) void recordings.load(next, engine.ctx);
+    });
+  }
+
   function setMelody(next: Melody): void {
     if (next === melody) return;
     stop();
     melody = next;
+    wanted = null;
     score = buildScore(next, arrangementFor(next));
     cursor = 0;
   }
 
   function crank(distance: number): void {
     if (!(distance > 0) || !Number.isFinite(distance)) return;
-    if (play) {
+    if (play || recorded) {
       // The hand takes over: keep what is ringing, drop what was queued.
       interrupt();
       silence(null);
     }
+    waiting += 1;
     const step = crankScore(score, cursor, distance / BEAT_DISTANCE, MAX_ONSETS_PER_CRANK);
     cursor = step.cursor;
     const e = audibleEngine();
@@ -140,6 +227,76 @@ export function createMusicBox(): MusicBox {
 
   function playThrough(): Promise<void> {
     stop();
+    const id = recordingFor(melody);
+    const e = runningEngine();
+    if (!id || !e) return playNotes();
+    const ready = recordings.get(id);
+    if (ready) return playRecording(e, ready);
+    if (recordings.state(id) !== "idle") return playNotes(); // on its way since earlier, or failed
+    // Nobody asked for it before now: give it a moment to arrive.
+    const job = recordings.load(id, e.ctx);
+    if (recordings.state(id) !== "loading") return playNotes();
+    const mine = ++waiting;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, FRESH_WAIT_MS);
+    });
+    return Promise.race([job, late]).then(() => {
+      clearTimeout(timer);
+      if (mine !== waiting) return undefined; // stopped, cranked or replaced meanwhile
+      const now = runningEngine();
+      const arrived = recordings.get(id);
+      if (now && arrived && recordingFor(melody) === id) return playRecording(now, arrived);
+      return playNotes();
+    });
+  }
+
+  function playRecording(e: Engine, r: Recording): Promise<void> {
+    const ctx = e.ctx;
+    const gain = ctx.createGain();
+    gain.gain.value = 1;
+    gain.connect(e.tunes);
+    const source = ctx.createBufferSource();
+    source.buffer = r.buffer;
+    source.connect(gain);
+    const t0 = ctx.currentTime + RECORDING_LEAD;
+    const duration = Math.max(0.1, r.buffer.duration - r.start);
+    source.start(t0, r.start);
+    cursor = 0;
+
+    return new Promise<void>((resolve) => {
+      let done = false;
+      // If the clock stalls (context suspended for good), give up rather than hang.
+      const deadline = setTimeout(() => {
+        if (recorded === p) fadeOut(p, STOP_FADE);
+        p.finish(false);
+      }, (duration + 4) * 1000);
+      const p: RecordedPlay = {
+        engine: e,
+        source,
+        gain,
+        t0,
+        duration,
+        finish: (completed) => {
+          if (done) return;
+          done = true;
+          clearTimeout(deadline);
+          if (recorded === p) recorded = null;
+          if (completed) cursor = 0;
+          resolve();
+        },
+      };
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        p.finish(true);
+      };
+      recorded = p;
+    });
+  }
+
+  /** The music box plays the notes itself. */
+  function playNotes(): Promise<void> {
     const e = runningEngine();
     const { onsets, totalBeats, bpm } = score;
     if (!e || onsets.length === 0) return Promise.resolve();
@@ -208,6 +365,11 @@ export function createMusicBox(): MusicBox {
   }
 
   function rewind(): void {
+    waiting += 1;
+    if (recorded) {
+      fadeOut(recorded, RECORDING_FADE);
+      recorded.finish(false);
+    }
     if (play) {
       play.finish(false);
       silence(null);
@@ -228,6 +390,7 @@ export function createMusicBox(): MusicBox {
 
   return {
     setMelody: guard(setMelody),
+    prepare: guard(prepare),
     crank: guard(crank),
     playThrough: () => {
       try {
@@ -240,6 +403,7 @@ export function createMusicBox(): MusicBox {
     get position() {
       const total = score.totalBeats;
       if (!(total > 0)) return 0;
+      if (recorded) return recordedFraction(recorded);
       const beat = play ? playbackBeat(play) : cursor;
       return clamp(beat / total, 0, 1);
     },
