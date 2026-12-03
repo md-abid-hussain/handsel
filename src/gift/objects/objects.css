@@ -220,28 +220,6 @@
   bottom: 33.3333%;
   background: linear-gradient(transparent, rgb(27 26 23 / 0.9));
 }
-/* Where the folds were: a pressed line catching the lamp on one side. */
-.gobj-letter-creases {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      180deg,
-      transparent calc(33.3333% - 7px),
-      rgb(27 26 23 / 0.06) calc(33.3333% - 1px),
-      rgb(255 255 255 / 0.55) 33.3333%,
-      transparent calc(33.3333% + 5px)
-    ),
-    linear-gradient(
-      180deg,
-      transparent calc(66.6667% - 5px),
-      rgb(255 255 255 / 0.5) calc(66.6667% - 1px),
-      rgb(27 26 23 / 0.07) 66.6667%,
-      transparent calc(66.6667% + 7px)
-    );
-}
 .gobj-letter-button {
   position: absolute;
   inset: 0;

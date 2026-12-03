@@ -269,9 +269,7 @@ function FoldedLetter({ object, gift, held, onEvent }: ObjectProps<LetterObject>
               underline={open}
               onWritten={written}
             />
-            {open ? (
-              <span className="gobj-letter-creases" aria-hidden />
-            ) : (
+            {!open && (
               <>
                 <motion.span className="gobj-letter-cast gobj-letter-cast-top" style={{ opacity: topCast }} />
                 <motion.span className="gobj-letter-cast gobj-letter-cast-bottom" style={{ opacity: bottomCast }} />
