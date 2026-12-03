@@ -2,8 +2,8 @@
 
 Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. A new lead session takes over from here. Nothing in the old conversation is needed if you read these three files, in this order:
 
-1. **This file**: where things stand right now and what to do first.
-2. **`PLAN.md`**: the product, every flow with its inputs and outputs, the server API, the code map, decisions, and the ordered list of what is next (section 12).
+1. **This file** (`docs/HANDOFF.md`; it and `PLAN.md` lived at the project root until Dec 3): where things stand right now and what to do first.
+2. **`docs/PLAN.md`**: the product, every flow with its inputs and outputs, the server API, the code map, decisions, and the ordered list of what is next (section 12).
 3. **`docs/requirements-audit.md`**: the hackathon rules checked against the project, with sources.
 
 ---
@@ -162,7 +162,6 @@ From the verification pass and the audit. Suggested owner in brackets.
 ## 8. Waiting on the owner
 
 - Which extra gift types he wants, if any.
-- Whether his ElevenLabs plan allows the 11 generated sounds in a public project.
 - His teammate's email for the submission form, and the teammate's consent.
 - His own run through the app in his browser, including recording a voice note (never tested with a real microphone).
 - Go-ahead for the first preview deploy and the production deploy.

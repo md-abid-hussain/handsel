@@ -29,15 +29,15 @@
     {
       "id": "m2",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: the sender's page says only \"hasn't opened it yet\" or \"opened it\"; the \"is opening it now\" headline was removed",
-      "line": 356
+      "line": 357
     },
     {
       "id": "m3",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: no live opening signal or tear progress on the sender's page; pending or opened, and replies, is enough.",
       "line": 346
@@ -45,7 +45,7 @@
     {
       "id": "m4",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "the sender's page says only \"hasn't opened it yet\" or \"opened it\"; \"is opening it now\" is gone.",
       "line": 17
@@ -53,11 +53,19 @@
     {
       "id": "m5",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page.",
       "line": 147
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Shows whether the gift has been opened, and what came back",
+      "line": 24
     }
   ],
-  "next": 6
+  "next": 7
 }

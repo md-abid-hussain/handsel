@@ -1,5 +1,7 @@
 # Handsel: sound credits
 
+All of the project's credits are summarised in `CREDITS.md` at the root of the repository.
+
 Every file in this folder was generated for Handsel on 3 December 2026 with
 **ElevenLabs Sound Effects v3** (`eleven_text_to_sound_v3`), from the project
 owner's own ElevenLabs account. No third-party recordings, music or melodies

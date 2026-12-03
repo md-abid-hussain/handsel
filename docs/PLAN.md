@@ -1,6 +1,6 @@
 # Handsel — plan and source of truth
 
-**Arriving fresh? Read `HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
+**Arriving fresh? Read `docs/HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
 
 This file is written so that anyone (or any session) arriving with no memory of the conversation can carry on. If something here conflicts with a brief, this file wins; tell the lead.
 
@@ -29,7 +29,7 @@ Rules: `netlify.com/unwrapped/rules` (unchanged since Dec 1; re-checked Dec 3).
 | New, created on or after Dec 1 | Met: repo history starts Dec 3. |
 | Deployed on Netlify, public, free, no login or install for judges | By design; not yet deployed. |
 | Must not collect personal data without telling users how it is used | **To finish:** the make flow and the reply box must say what happens to text, photos and voice. |
-| No one else's trademarks, characters, music or content | Met in our own assets. **Owner to confirm** the ElevenLabs plan allows these sounds in a public project. |
+| No one else's trademarks, characters, music or content | Met in our own assets. The sounds were generated on the owner's paid ElevenLabs subscription, which covers this use (owner, Dec 3: "i am on subscription so music generated are my licensed"). |
 | Substantially our own work; licences of anything used are followed | Met: three.js MIT, fonts OFL, Magic UI MIT (credited), Aceternity not copied. |
 | Team of at most two, each eligible and agreeing | **Owner:** add the teammate's email on the form. |
 | Credit-based plan | Met (switched Dec 3). |
@@ -353,11 +353,11 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 - Dec 3: one reaction per person; replies replay each time the sender opens their page.
 - Dec 3: privacy and storage wording is short, one sentence where possible.
 - Dec 3: the app is called Handsel, tagline "a little something".
+- Dec 3: the sounds are covered by the owner's paid ElevenLabs subscription; the code is under the MIT licence; credits are in `CREDITS.md`.
 - Dec 3: the sender's page says only "hasn't opened it yet" or "opened it"; the "is opening it now" headline was removed (owner: "yes apply those").
 
 ## 15. Open questions for the owner
 
-- Does the ElevenLabs plan allow these sounds in a public project?
 - Public or private repo at submission (a code link is optional).
 - Final site name (`tear-here` looked free on netlify.app on Dec 3).
 - Whether to pay for a larger Netlify plan (not needed so far).

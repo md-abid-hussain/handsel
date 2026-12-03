@@ -19,10 +19,10 @@
       "kind": "code",
       "path": "index.html",
       "rev": 1,
-      "note": "tab title",
       "anchor": "<title>Handsel: a little something</title>",
       "line": 21,
-      "block": "227f9fe9531e"
+      "block": "227f9fe9531e",
+      "note": "tab title"
     },
     {
       "id": "m2",
@@ -38,19 +38,19 @@
       "kind": "code",
       "path": "src/ui/Logo.tsx",
       "rev": 1,
-      "note": "landing header tagline",
       "anchor": "{tagline && <span className=\"hs-tag\">a little something</span>}",
-      "line": 136,
-      "block": "1c80a30f9652"
+      "line": 141,
+      "block": "1c80a30f9652",
+      "note": "landing header tagline"
     },
     {
       "id": "m4",
       "kind": "text",
       "path": "src/views/Landing.tsx",
       "rev": 1,
-      "note": "landing footer",
       "anchor": "Handsel: a little something. Built for Netlify Unwrapped 2026. Runs on Netlify Server.",
-      "line": 252
+      "line": 252,
+      "note": "landing footer"
     },
     {
       "id": "m5",
@@ -58,7 +58,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "document.title = \"Handsel: a little something\";",
-      "line": 132,
+      "line": 133,
       "block": "568590128d2b"
     },
     {
@@ -66,25 +66,25 @@
       "kind": "code",
       "path": "src/ui/shareMessage.ts",
       "rev": 1,
-      "note": "share text",
       "anchor": "\"I've wrapped a little something for you. Open it when you have a quiet moment.\"",
       "line": 39,
-      "block": "1b1ce08a6201"
+      "block": "1b1ce08a6201",
+      "note": "share text"
     },
     {
       "id": "m7",
       "kind": "code",
       "path": "src/ui/shareMessage.ts",
       "rev": 1,
-      "note": "email subject",
       "anchor": "subject: again ? \"The link to your gift\" : \"I wrapped a little something for you\",",
       "line": 46,
-      "block": "eea6e4fa996e"
+      "block": "eea6e4fa996e",
+      "note": "email subject"
     },
     {
       "id": "m8",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "The app is now called **Handsel**, tagline \"a little something\" (owner, Dec 3).",
       "line": 14
@@ -92,11 +92,19 @@
     {
       "id": "m9",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: the app is called Handsel, tagline \"a little something\".",
-      "line": 358
+      "line": 355
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "*a little something*",
+      "line": 3
     }
   ],
-  "next": 10
+  "next": 11
 }

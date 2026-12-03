@@ -21,21 +21,46 @@
       "kind": "code",
       "path": "index.html",
       "rev": 1,
-      "note": "meta description",
       "anchor": "content=\"Handsel: pack a small box for one person and send one link. They untie the ribbon and tear the paper open.\"",
       "line": 9,
-      "block": "5973f7c4567d"
+      "block": "5973f7c4567d",
+      "note": "meta description"
     },
     {
       "id": "m2",
       "kind": "code",
       "path": "index.html",
       "rev": 1,
-      "note": "og:description",
       "anchor": "content=\"Pack a small box for one person and send one link. They untie the ribbon and tear the paper open.\"",
       "line": 17,
-      "block": "ed1f1fe5e0c0"
+      "block": "ed1f1fe5e0c0",
+      "note": "og:description"
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Handsel lets one person pack a small box for another and send it as one link.",
+      "line": 5
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "The other person opens the link, unties the ribbon and tears the paper open",
+      "line": 5
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "package.json",
+      "rev": 1,
+      "anchor": "\"description\": \"Pack a small box for one person and send one link; they untie the ribbon and tear the paper open. Built on Netlify Server.\",",
+      "line": 4,
+      "block": "64fa193b3d2b"
     }
   ],
-  "next": 3
+  "next": 6
 }
