@@ -8,6 +8,14 @@ Built for Netlify Unwrapped 2026 (theme: gifting), on Netlify Server.
 
 Live at https://handsel-gift.netlify.app.
 
+![The landing page: a wrapped parcel beside the words "Send a present they get to tear open"](screenshots/landing.jpg)
+
+| The gift arrives wrapped | What the recipient does shows up for the sender |
+|---|---|
+| ![Left, a wrapped parcel waiting to be opened. Right, the sender's page saying it has not been opened yet](screenshots/gift-and-senders-page.jpg) | ![Left, a ticket showing its code after the right answer. Right, the sender's page saying the ticket was revealed](screenshots/ticket-revealed-live.jpg) |
+
+In the two pictures above, the left half is the recipient's page and the right half is the sender's page for the same gift, both on the live site.
+
 ## How it works
 
 **The sender** (`/make`) goes through a few short steps:
@@ -84,8 +92,6 @@ The live site is the Netlify project `handsel-gift`. On Netlify, `netlify.toml` 
 | `shared/` | The contract between pages and server: gift shape, limits, socket messages |
 | `netlify/server/` | The server: rooms, gifts, drafting, media, sender codes |
 | `tests/` | One folder per part |
-| `docs/` | Working notes: `PLAN.md` and `HANDOFF.md`, plus dated checks |
-| `.claims/` | What the product says about itself, tracked with claimkeeper |
 
 ## Privacy
 
