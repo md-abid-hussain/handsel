@@ -284,7 +284,7 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 **G. From the requirements audit** (`docs/requirements-audit.md`, Dec 3)
 - Drafting stays on the owner's Anthropic key. One featured primitive is enough and Netlify Server qualifies; Agent Runners are coding agents, not an inference service; AI Gateway is week 2's primitive, earns nothing in week 1, and would spend credits (about 0.19 per drafted gift) with no built-in cap.
 - A production deploy must exist before the deadline or the entry cannot qualify. Do the first one early (Dec 5 or 6) with `TEAR_HERE_ANTHROPIC_KEY` set in Netlify first, then check storage, media, sockets, drafting and Safari audio on the real site.
-- Make the primitive impossible to miss: a live signal on the sender's page while the gift is being opened ("opening now", how far the paper is torn), and a 60 to 90 second two-window video for the submission.
+- Show the primitive in the submission with a 60 to 90 second two-window video. The audit also suggested a live "opening now" signal with tear progress on the sender's page; the owner declined it (Dec 3): the sender's page shows only pending or opened, plus what comes back.
 - Drafting quality: the letter came back longer than its limit and was cut, and it invented a detail that was not in the description. Fix the prompt and test with several descriptions.
 - Expected cost of a plausible month on the free plan: about 165 to 185 of 300 credits (deploys, bandwidth, requests).
 
@@ -312,6 +312,7 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 - Dec 3: drafts on Haiku at low effort; AI optional.
 - Dec 3: make flow becomes separate steps.
 - Dec 3: end to end first, polish after.
+- Dec 3: no live opening signal or tear progress on the sender's page; pending or opened, and replies, is enough.
 - Dec 3: landing page built as one 3D parcel carried through a scroll story; merged by pull request.
 - Dec 3: work from worktree sessions lands through pull requests; everyone starts from the latest `main`.
 
