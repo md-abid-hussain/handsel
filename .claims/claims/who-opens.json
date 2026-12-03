@@ -147,21 +147,40 @@
       "kind": "code",
       "path": "src/views/GiverView.tsx",
       "rev": 1,
-      "note": "sender page share text, limited",
       "anchor": "? `${openLimitLine(openLimit)} Anyone with this link can see this page.`",
       "line": 251,
-      "block": "79a7046d2610"
+      "block": "79a7046d2610",
+      "note": "sender page share text, limited"
     },
     {
       "id": "m17",
       "kind": "code",
       "path": "src/views/GiverView.tsx",
       "rev": 1,
-      "note": "sender page share text",
       "anchor": ": \"Anyone with this link can open the gift and see this page.\";",
       "line": 252,
-      "block": "9e0bbf643269"
+      "block": "9e0bbf643269",
+      "note": "sender page share text"
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "wrapping step: limited",
+      "anchor": "Only the first few people who open it",
+      "line": 289
+    },
+    {
+      "id": "m19",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "open limit note",
+      "anchor": ": \"Each browser counts as one person, so a second device takes a second place.\"}",
+      "line": 315,
+      "block": "41767f3aa6c3"
     }
   ],
-  "next": 18
+  "next": 20
 }
