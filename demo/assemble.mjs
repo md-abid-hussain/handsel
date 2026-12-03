@@ -384,7 +384,8 @@ if (args[0] === "--frames") {
   if (!args.includes("--keep-video")) await renderVideo(video);
   const files = buildAudio(path.join(OUT, "audio.m4a"));
   const final = path.join(OUT, "handsel-demo.mp4");
-  ff(["-i", video, "-i", path.join(OUT, "audio.m4a"), "-c", "copy", "-movflags", "+faststart", "-shortest", final]);
+  // Under 60 MB for upload: 6 Mb/s video (the render itself is kept at higher quality).
+  ff(["-i", video, "-i", path.join(OUT, "audio.m4a"), "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "slow", "-b:v", "6000k", "-maxrate", "9000k", "-bufsize", "12000k", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags", "+faststart", "-shortest", final]);
   const levels = report(files);
   fs.writeFileSync(path.join(OUT, "levels.json"), JSON.stringify(levels, null, 2));
   console.log(levels);
@@ -392,6 +393,5 @@ if (args[0] === "--frames") {
   const loopSrc = path.join(OUT, "loop-src.mp4");
   await renderVideo(loopSrc, { from: LOOP[0], to: LOOP[1], captions: false });
   ff(["-i", loopSrc, "-vf", "fps=20,scale=960:-1:flags=lanczos", "-c:v", "libwebp_anim", "-loop", "0", "-quality", "78", "-compression_level", "6", "-an", path.join(OUT, "handsel-unwrap-loop.webp")]);
-  ff(["-i", loopSrc, "-vf", "fps=15,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=160[p];[b][p]paletteuse=dither=sierra2_4a", "-loop", "0", path.join(OUT, "handsel-unwrap-loop.gif")]);
   console.log("done:", final);
 }
