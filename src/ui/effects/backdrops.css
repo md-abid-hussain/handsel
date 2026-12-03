@@ -57,7 +57,8 @@
 .scene[data-backdrop="cranberry"] {
   background:
     var(--room),
-    repeating-linear-gradient(97deg, rgb(255 255 255 / 0.018) 0 2px, transparent 2px 5px),
+    repeating-linear-gradient(97deg, rgb(255 255 255 / 0.011) 0 1.5px, transparent 1.5px 5px),
+    repeating-linear-gradient(83deg, rgb(0 0 0 / 0.02) 0 1px, transparent 1px 7px),
     var(--felt);
 }
 

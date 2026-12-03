@@ -59,6 +59,8 @@ const SPARKS = 90;
 const TOP_ROWS = 10;
 /** Small bits of paper in the air at once while tearing. */
 const BITS = 28;
+/** Corners round each bit. */
+const FLAKE = 6;
 
 export interface SceneCallbacks {
   /** The bow was pulled far enough (or tapped) to untie. */
@@ -462,8 +464,10 @@ export class ParcelScene {
   private readonly tagString: THREE.Mesh;
   private readonly backdropWatch: MutationObserver;
   private stringKey = "";
-  /** Small torn bits, one instanced draw: position, velocity, spin, age (-1 = free). */
-  private readonly bits: THREE.InstancedMesh;
+  /** Small torn bits, one mesh; their state is position, velocity, spin, age (-1 = free). */
+  private readonly bits: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** The outline every bit is cut to, flat in x–z, unit size. */
+  private readonly flakeShape: number[] = [0, 0, 0];
   private readonly bitState = new Float32Array(BITS * 10);
   private bitsLive = 0;
   private nextBit = 0;
@@ -1051,14 +1055,14 @@ export class ParcelScene {
     }
     // The knot: a short turn of ribbon pulled tight round the middle of the
     // loops, fuller in the middle and pinched at its edges.
-    const knotProfile: THREE.Vector2[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
-      knotProfile.push(new THREE.Vector2(0.026 + 0.017 * Math.pow(Math.sin(Math.PI * t), 0.6), (t - 0.5) * RIBBON_W * 0.78));
+    const knotPath: THREE.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      knotPath.push(new THREE.Vector3(0, Math.sin(a) * 0.034, Math.cos(a) * 0.043));
     }
-    const knot = new THREE.Mesh(new THREE.LatheGeometry(knotProfile, 22), satin);
-    knot.rotation.set(0.32, 0, Math.PI / 2);
-    knot.scale.set(1, 1, 0.8);
+    // Cupped outwards, so the middle of the turn stands proud of its edges.
+    const knot = new THREE.Mesh(ribbonGeometry(knotPath, new THREE.Vector3(1, 0, 0), () => RIBBON_W * 0.8, -0.012), satin);
+    knot.rotation.x = 0.32;
     knot.position.y = 0.046;
     knot.castShadow = true;
     this.bow.add(knot);
@@ -1131,7 +1135,7 @@ export class ParcelScene {
     });
 
     // A length of twine from the tag's hole to the knot: the tag is tied on.
-    const twine = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.95 });
+    const twine = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.95, side: THREE.DoubleSide });
     this.disposables.push(twine);
     this.tagString = new THREE.Mesh(new THREE.BufferGeometry(), twine);
     this.tagString.castShadow = true;
@@ -1165,35 +1169,32 @@ export class ParcelScene {
     this.flap.visible = false;
     this.scene.add(this.flap);
 
-    // Bits of paper the tear throws up: little irregular flakes, print one
-    // side, white the other (approximated by colour per flake), one draw call.
-    const flake = new THREE.BufferGeometry();
-    const corners = 6;
-    const flakePositions: number[] = [0, 0, 0];
-    for (let i = 0; i < corners; i++) {
-      const a = (i / corners) * Math.PI * 2;
+    // Bits of paper the tear throws up: little irregular flakes, each one
+    // colour of the paper (or its white core), all in one mesh whose corners
+    // are moved on the CPU: one draw call, nothing to set up per bit.
+    for (let i = 0; i < FLAKE; i++) {
+      const a = (i / FLAKE) * Math.PI * 2;
       const r = 0.6 + Math.random() * 0.4;
-      flakePositions.push(Math.cos(a) * r, 0, Math.sin(a) * r * 0.7);
+      this.flakeShape.push(Math.cos(a) * r, 0, Math.sin(a) * r * 0.7);
     }
     const flakeIndex: number[] = [];
-    for (let i = 1; i <= corners; i++) flakeIndex.push(0, (i % corners) + 1, i);
-    flake.setAttribute("position", new THREE.Float32BufferAttribute(flakePositions, 3));
-    flake.setIndex(flakeIndex);
-    flake.computeVertexNormals();
-    const flakeMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: THREE.DoubleSide });
+    for (let b = 0; b < BITS; b++) {
+      const o = b * (FLAKE + 1);
+      for (let i = 1; i <= FLAKE; i++) flakeIndex.push(o, o + (i % FLAKE) + 1, o + i);
+    }
+    const flakes = new THREE.BufferGeometry();
+    flakes.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BITS * (FLAKE + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    flakes.setAttribute("color", new THREE.BufferAttribute(new Float32Array(BITS * (FLAKE + 1) * 3), 3));
+    flakes.setIndex(flakeIndex);
+    const flakeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
     this.disposables.push(flakeMaterial);
-    this.bits = new THREE.InstancedMesh(flake, flakeMaterial, BITS);
-    this.bits.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.bits = new THREE.Mesh(flakes, flakeMaterial);
     this.bits.frustumCulled = false;
     this.bits.castShadow = true;
     this.bits.visible = false;
     this.bitState.fill(0);
-    for (let i = 0; i < BITS; i++) {
-      this.bitState[i * 10 + 9] = -1;
-      this.bits.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
-    }
+    for (let i = 0; i < BITS; i++) this.bitState[i * 10 + 9] = -1;
     this.bitColors = sampleColors(options.top.whole ?? options.top.map);
-    for (let i = 0; i < BITS; i++) this.bits.setColorAt(i, this.bitColors[0] ?? new THREE.Color(CORE));
     this.scene.add(this.bits);
 
     canvas.addEventListener("pointerdown", this.onPointerDown);
@@ -1501,9 +1502,12 @@ export class ParcelScene {
     mid.x -= 0.04;
     const near = hole.clone().lerp(knot, 0.82);
     near.y = H + 0.018;
-    const curve = new THREE.CatmullRomCurve3([hole, mid, near, knot]);
+    const path = new THREE.CatmullRomCurve3([hole, mid, near, knot]).getPoints(24);
+    // Across the twine: level, square to its run from hole to knot.
+    const run = knot.clone().sub(hole).setY(0).normalize();
+    const across = new THREE.Vector3(-run.z, 0, run.x);
     const old = this.tagString.geometry;
-    this.tagString.geometry = new THREE.TubeGeometry(curve, 24, 0.0032, 5, false);
+    this.tagString.geometry = ribbonGeometry(path, across, () => 0.0065, 0.0025);
     old.dispose();
   }
 
@@ -1617,9 +1621,21 @@ export class ParcelScene {
     if (s[o + 9]! < 0) this.bitsLive++;
     s[o + 9] = 0;
     const colors = this.bitColors;
-    this.bits.setColorAt(i, colors[Math.floor(Math.random() * colors.length)] ?? new THREE.Color(CORE));
-    if (this.bits.instanceColor) this.bits.instanceColor.needsUpdate = true;
+    const color = colors[Math.floor(Math.random() * colors.length)] ?? new THREE.Color(CORE);
+    const attribute = this.bits.geometry.attributes.color as THREE.BufferAttribute;
+    for (let v = 0; v <= FLAKE; v++) attribute.setXYZ(i * (FLAKE + 1) + v, color.r, color.g, color.b);
+    attribute.needsUpdate = true;
     this.bits.visible = true;
+  }
+
+  /** Writes one bit's corners into the shared mesh, placed by `m` (a zero scale hides it). */
+  private placeBit(i: number, m: THREE.Matrix4) {
+    const position = this.bits.geometry.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let c = 0; c <= FLAKE; c++) {
+      v.set(this.flakeShape[c * 3]!, this.flakeShape[c * 3 + 1]!, this.flakeShape[c * 3 + 2]!).applyMatrix4(m);
+      position.setXYZ(i * (FLAKE + 1) + c, v.x, v.y, v.z);
+    }
   }
 
   /** Bits flutter down (air slows them), settle on the box or the felt, and shrink away. */
@@ -1640,7 +1656,7 @@ export class ParcelScene {
       if (age >= LIFE) {
         s[o + 9] = -1;
         this.bitsLive--;
-        this.bits.setMatrixAt(i, m.makeScale(0, 0, 0));
+        this.placeBit(i, m.makeScale(0, 0, 0));
         continue;
       }
       s[o + 9] = age;
@@ -1668,9 +1684,11 @@ export class ParcelScene {
       const shrink = Math.min(1, (LIFE - age) / 0.35);
       p.set(s[o]!, s[o + 1]!, s[o + 2]!);
       k.setScalar(size * shrink);
-      this.bits.setMatrixAt(i, m.compose(p, q, k));
+      this.placeBit(i, m.compose(p, q, k));
     }
-    this.bits.instanceMatrix.needsUpdate = true;
+    const geometry = this.bits.geometry;
+    (geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    geometry.computeVertexNormals();
     if (!this.bitsLive) this.bits.visible = false;
   }
 
