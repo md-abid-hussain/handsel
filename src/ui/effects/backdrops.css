@@ -109,9 +109,12 @@
 
 /*
  * Snow, where a parcel sits on the table. Near flakes are larger, softer and
- * fall faster; far flakes are small and slow, so the two layers part as
- * they fall. Each layer falls by exactly its tile height and loops without a
- * seam, swaying a little on its own slower beat.
+ * fall faster; far flakes are small soft specks and slow, so the two layers
+ * part as they fall. Each layer is one tile of flakes scattered at random
+ * (no rows or grid), sized in pixels so the number of flakes grows with the
+ * window's area: about 39 near and 67 far per million pixels. Each layer
+ * falls by exactly its tile height and loops without a seam, swaying a
+ * little on its own slower beat.
  */
 .scene:has(.parcel3d, .parcel, .packing-table)::before,
 .scene:has(.parcel3d, .parcel, .packing-table)::after {
@@ -123,30 +126,17 @@
   will-change: transform;
 }
 .scene:has(.parcel3d, .parcel, .packing-table)::before {
-  inset: -30rem -1rem 0 -1rem;
+  inset: -600px -1rem 0 -1rem;
   opacity: 0.5;
-  background:
-    radial-gradient(circle at 22% 8%, rgb(255 255 255 / 0.9) 0, rgb(255 255 255 / 0.41) 3px, transparent 7px) 0 0 / 17rem 30rem,
-    radial-gradient(circle at 68% 37%, rgb(255 255 255 / 0.75) 0, rgb(255 255 255 / 0.34) 3.5px, transparent 9px) 0 0 / 23rem 30rem,
-    radial-gradient(circle at 41% 71%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 2.2px, transparent 5.5px) 0 0 / 29rem 30rem,
-    radial-gradient(circle at 86% 88%, rgb(255 255 255 / 0.55) 0, rgb(255 255 255 / 0.25) 4px, transparent 10px) 0 0 / 31rem 30rem,
-    radial-gradient(circle at 9% 55%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 2px, transparent 5px) 0 0 / 13rem 30rem,
-    radial-gradient(circle at 55% 20%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 2.6px, transparent 6.5px) 0 0 / 19rem 30rem,
-    radial-gradient(circle at 30% 46%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 1.8px, transparent 4.5px) 0 0 / 11rem 30rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='760' height='600'%3E%3Cdefs%3E%3CradialGradient id='f'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.9'/%3E%3Cstop offset='0.4' stop-color='%23fff' stop-opacity='0.4'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23f)'%3E%3Ccircle cx='402.3' cy='363.1' r='7.1' opacity='0.84'/%3E%3Ccircle cx='408.2' cy='56.2' r='8.8' opacity='0.81'/%3E%3Ccircle cx='128.3' cy='112.8' r='7.9' opacity='0.71'/%3E%3Ccircle cx='288.3' cy='348.3' r='6.5' opacity='0.65'/%3E%3Ccircle cx='436.9' cy='252.4' r='7.5' opacity='0.94'/%3E%3Ccircle cx='579.2' cy='194' r='8.5' opacity='0.85'/%3E%3Ccircle cx='48.7' cy='441.3' r='5.8' opacity='0.99'/%3E%3Ccircle cx='294.6' cy='24.4' r='8.6' opacity='0.63'/%3E%3Ccircle cx='282.2' cy='228.1' r='5.1' opacity='0.97'/%3E%3Ccircle cx='470.7' cy='524.3' r='7.3' opacity='0.98'/%3E%3Ccircle cx='574.3' cy='390' r='6.4' opacity='0.63'/%3E%3Ccircle cx='175.9' cy='427.1' r='7.6' opacity='0.73'/%3E%3Ccircle cx='616.6' cy='555.5' r='5.4' opacity='0.9'/%3E%3Ccircle cx='329.8' cy='506.4' r='4.5' opacity='0.83'/%3E%3Ccircle cx='51.3' cy='278' r='4.8' opacity='0.71'/%3E%3Ccircle cx='706.9' cy='329.5' r='4.9' opacity='0.83'/%3E%3Ccircle cx='704.3' cy='52' r='5.7' opacity='0.93'/%3E%3Ccircle cx='711.3' cy='184.2' r='7' opacity='0.79'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 760px 600px;
   animation:
     snow-near 24s linear infinite,
     snow-sway-near 7s ease-in-out infinite alternate;
 }
 .scene:has(.parcel3d, .parcel, .packing-table)::after {
-  inset: -18rem -1rem 0 -1rem;
+  inset: -400px -1rem 0 -1rem;
   opacity: 0.45;
-  background:
-    radial-gradient(circle at 15% 20%, rgb(255 255 255 / 0.9) 0, rgb(255 255 255 / 0.41) 0.6px, transparent 1.6px) 0 0 / 7rem 18rem,
-    radial-gradient(circle at 60% 45%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 0.8px, transparent 2px) 0 0 / 9rem 18rem,
-    radial-gradient(circle at 35% 80%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 0.5px, transparent 1.4px) 0 0 / 11rem 18rem,
-    radial-gradient(circle at 80% 12%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 0.7px, transparent 1.8px) 0 0 / 13rem 18rem,
-    radial-gradient(circle at 48% 62%, rgb(255 255 255 / 0.7) 0, rgb(255 255 255 / 0.32) 0.6px, transparent 1.5px) 0 0 / 17rem 18rem,
-    radial-gradient(circle at 92% 95%, rgb(255 255 255 / 0.75) 0, rgb(255 255 255 / 0.34) 0.9px, transparent 2.2px) 0 0 / 19rem 18rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='400'%3E%3Cdefs%3E%3CradialGradient id='f'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.8'/%3E%3Cstop offset='0.35' stop-color='%23fff' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23f)'%3E%3Ccircle cx='400' cy='89.8' r='2.3' opacity='0.85'/%3E%3Ccircle cx='307.4' cy='286.8' r='1.8' opacity='0.78'/%3E%3Ccircle cx='121.2' cy='310' r='2.5' opacity='0.9'/%3E%3Ccircle cx='10.4' cy='186.4' r='2.3' opacity='0.72'/%3E%3Ccircle cx='133.5' cy='10.8' r='2.4' opacity='0.92'/%3E%3Ccircle cx='512.6' cy='99.8' r='2.1' opacity='0.63'/%3E%3Ccircle cx='166.1' cy='163.7' r='2.5' opacity='0.99'/%3E%3Ccircle cx='201.4' cy='88.6' r='1.9' opacity='0.95'/%3E%3Ccircle cx='299.9' cy='127.3' r='2.3' opacity='0.91'/%3E%3Ccircle cx='7.4' cy='370' r='2.2' opacity='0.74'/%3E%3Ccircle cx='380.8' cy='379.1' r='1.7' opacity='0.71'/%3E%3Ccircle cx='494.4' cy='279.7' r='2.2' opacity='0.82'/%3E%3Ccircle cx='77.2' cy='134.4' r='1.7' opacity='0.73'/%3E%3Ccircle cx='402.6' cy='234' r='1.7' opacity='0.71'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 520px 400px;
   animation:
     snow-far 34s linear infinite,
     snow-sway-far 11s ease-in-out infinite alternate;
@@ -156,7 +146,7 @@
     transform: translateY(0);
   }
   to {
-    transform: translateY(30rem);
+    transform: translateY(600px);
   }
 }
 @keyframes snow-far {
@@ -164,7 +154,44 @@
     transform: translateY(0);
   }
   to {
-    transform: translateY(18rem);
+    transform: translateY(400px);
+  }
+}
+/*
+ * On a phone the same tiles are drawn at three quarters size: a few more,
+ * slightly smaller flakes over its small table, so it does not look bare,
+ * falling at the same speed.
+ */
+@media (max-width: 640px) {
+  .scene:has(.parcel3d, .parcel, .packing-table)::before {
+    inset: -450px -1rem 0 -1rem;
+    background-size: 570px 450px;
+    animation:
+      snow-near-small 18s linear infinite,
+      snow-sway-near 7s ease-in-out infinite alternate;
+  }
+  .scene:has(.parcel3d, .parcel, .packing-table)::after {
+    inset: -300px -1rem 0 -1rem;
+    background-size: 390px 300px;
+    animation:
+      snow-far-small 25.5s linear infinite,
+      snow-sway-far 11s ease-in-out infinite alternate;
+  }
+}
+@keyframes snow-near-small {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(450px);
+  }
+}
+@keyframes snow-far-small {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(300px);
   }
 }
 @keyframes snow-sway-near {

@@ -115,17 +115,22 @@ interface LogoProps {
   /** Height of the mark in px; the lettering is sized from it. */
   size?: number;
   tone?: LogoTone;
-  /** Show "a little something" under the name. */
-  tagline?: boolean;
+  /**
+   * Show "a little something": under the name (true or "under"), the two lines
+   * as tall as the mark; or "beside" it on the same line, for a bar whose
+   * height must not grow.
+   */
+  tagline?: boolean | "under" | "beside";
   lively?: boolean;
   className?: string;
 }
 
 /** The mark and the name, with the tagline if asked. Read as one word: "Handsel". */
 export function Logo({ size = 32, tone = "felt", tagline = false, lively = false, className }: LogoProps) {
+  const layout = tagline === "beside" ? " hs-tag-beside" : tagline ? " hs-has-tag" : "";
   return (
     <span
-      className={`hs-logo hs-tone-${tone}${tagline ? " hs-has-tag" : ""}${className ? ` ${className}` : ""}`}
+      className={`hs-logo hs-tone-${tone}${layout}${className ? ` ${className}` : ""}`}
       style={{ "--hs-size": `${size}px` } as CSSProperties}
       role="img"
       aria-label={tagline ? "Handsel: a little something" : "Handsel"}

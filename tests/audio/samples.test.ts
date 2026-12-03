@@ -8,7 +8,7 @@ import {
   grainsPerSecond,
   tearLevel,
 } from "../../src/audio/granular";
-import { CORE_SAMPLES, SAMPLE_NAMES, TEAR_GRAIN_SPAN, analyseSample } from "../../src/audio/samples";
+import { TEAR_GRAIN_SPAN, analyseSample } from "../../src/audio/samples";
 
 const RATE = 44100;
 
@@ -86,10 +86,5 @@ describe("granular tear settings", () => {
     for (const i of [0, 0.5, 1]) expect(grainsPerSecond(i) * grainLength(i)).toBeGreaterThan(1.3);
     expect(grainsPerSecond(-5)).toBe(grainsPerSecond(0));
     expect(grainsPerSecond(5)).toBe(grainsPerSecond(1));
-  });
-
-  it("loads everything but the room bed up front", () => {
-    expect(CORE_SAMPLES).not.toContain("room");
-    expect(CORE_SAMPLES.length).toBe(SAMPLE_NAMES.length - 1);
   });
 });

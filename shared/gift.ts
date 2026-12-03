@@ -60,8 +60,6 @@ export const GIFT_LIMITS = {
   objectsMax: 6,
   tuneNotesMin: 12,
   tuneNotesMax: 40,
-  /** Times a giver may ask for a fresh version of a part, per gift. */
-  rerolls: 5,
   /** Days a stored gift is kept (past its opening time, for a time-locked gift), with its media and room log. */
   keepDays: 30,
   /** Most browsers a gift can be limited to (Gift.openLimit). */

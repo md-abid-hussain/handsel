@@ -181,12 +181,3 @@ export function PlusIcon() {
     </svg>
   );
 }
-
-/** A hand-drawn tick that draws itself. */
-export function Tick({ className = "" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-      <path className="mk-tick-path" d="M4 13.5 C6.5 15 8 17 9.5 19.5 C12 13 15.5 8 20.5 4.5" fill="none" />
-    </svg>
-  );
-}

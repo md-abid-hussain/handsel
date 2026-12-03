@@ -35,7 +35,9 @@ export function Shell({ aside, children }: ShellProps) {
             }}
             className={`${TAP_AREA} block no-underline`}
           >
-            <Logo size={30} tone="felt" lively />
+            {/* The tagline beside the name from tablet width; on a phone the bar is full with its two controls. */}
+            <Logo size={30} tone="felt" tagline="beside" lively className="max-md:hidden" />
+            <Logo size={30} tone="felt" lively className="md:hidden" />
           </a>
           <div className="flex items-center gap-4">
             {aside}

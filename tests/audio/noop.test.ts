@@ -43,8 +43,6 @@ describe("without Web Audio", () => {
       sfx.pop();
       sfx.tissue();
       sfx.shimmer();
-      sfx.ambience(true);
-      sfx.ambience(false);
     }).not.toThrow();
     // Nothing was asked for, so there is nothing to wait on.
     await expect(sfx.whenLoaded()).resolves.toBeUndefined();

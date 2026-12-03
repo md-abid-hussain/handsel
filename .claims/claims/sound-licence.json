@@ -1,0 +1,54 @@
+{
+  "id": "sound-licence",
+  "desc": "The recorded sounds were generated with ElevenLabs on the owner's paid subscription, which licenses them for this public project (owner, 2026-12-03); the music box is synthesised and its tunes are original.",
+  "keywords": [
+    "elevenlabs",
+    "sounds",
+    "subscription",
+    "licensed"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The recorded sounds were generated with ElevenLabs on the owner's paid subscription, which licenses them for this public project (owner, 2026-12-03); the music box is synthesised and its tunes are original.",
+      "at": "2026-12-03T13:35:24.441Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "CREDITS.md",
+      "rev": 1,
+      "anchor": "generated with ElevenLabs Sound Effects on the owner's paid ElevenLabs subscription. That subscription covers their use in this public project (owner, 2026-12-03).",
+      "line": 38
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "docs/PLAN.md",
+      "rev": 1,
+      "anchor": "The sounds were generated on the owner's paid ElevenLabs subscription, which covers this use",
+      "line": 32
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "docs/PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: the sounds are covered by the owner's paid ElevenLabs subscription",
+      "line": 356
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "public/audio/CREDITS.md",
+      "rev": 1,
+      "anchor": "Every file in this folder was generated for Handsel on 3 December 2026 with",
+      "line": 5
+    }
+  ],
+  "next": 5,
+  "noCode": "a date in prose, not a setting"
+}

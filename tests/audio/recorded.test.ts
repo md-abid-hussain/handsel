@@ -1,11 +1,10 @@
 /**
  * The recorded effects against the strict fake AudioContext, with a fake
  * decoder: lazy loading after unlock, granular tearing that follows the
- * hand, one-shots, fallbacks to the synthesised effects, and the room bed.
+ * hand, one-shots, fallbacks to the synthesised effects.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPaperSfx, setMuted, unlockAudio } from "../../src/audio";
-import { BED_FADE_OUT } from "../../src/audio/bed";
 import { SHOTS } from "../../src/audio/foley";
 import { TEAR_HOLD, TEAR_HORIZON, tearLevel } from "../../src/audio/granular";
 import { CORE_SAMPLES } from "../../src/audio/samples";
@@ -161,15 +160,13 @@ describe("before unlock", () => {
     sfx.pop();
     sfx.tissue();
     sfx.shimmer();
-    sfx.ambience(true);
-    sfx.ambience(false);
     expect(FakeAudioContext.instances).toHaveLength(0);
     expect(loader).not.toHaveBeenCalled();
   });
 });
 
 describe("loading", () => {
-  it("starts after unlock, fetches the core set once and leaves the room bed alone", async () => {
+  it("starts after unlock, fetches every recording once", async () => {
     await unlockAudio();
     expect(ctx().state).toBe("running");
     await sfx.whenLoaded();
@@ -375,46 +372,5 @@ describe("fallback to the synthesised effects", () => {
     expect(since(FakeBiquad, from).length).toBeGreaterThan(0);
     expect(warn).not.toHaveBeenCalled();
     expectReleased(from);
-  });
-});
-
-describe("room bed", () => {
-  it("loads on first use, crossfades overlapping passes, and fades out when turned off", async () => {
-    vi.useFakeTimers();
-    try {
-      const from = ctx().nodes.length;
-      sfx.ambience(true);
-      await sfx.whenLoaded();
-      expect(loader).toHaveBeenLastCalledWith("/audio/room.mp3");
-      for (let i = 0; i < 5; i++) await Promise.resolve();
-      await vi.advanceTimersByTimeAsync(0);
-      expect(played(from, "room").length).toBeGreaterThan(0);
-
-      for (let i = 0; i < 40; i++) {
-        ctx().advance(0.4);
-        await vi.advanceTimersByTimeAsync(400);
-      }
-      const passes = played(from, "room");
-      expect(passes.length).toBeGreaterThanOrEqual(3);
-      passes.slice(1).forEach((p, i) => {
-        const prev = passes[i]!;
-        // Each pass starts before the last one ends: a crossfade, never a gap.
-        expect(p.startTime!).toBeLessThan(prev.stopTime);
-        expect(p.startTime!).toBeGreaterThan(prev.startTime!);
-      });
-      for (const p of passes) expect(envOf(p).gain.events.filter((e) => e.type === "curve")).toHaveLength(2);
-
-      sfx.ambience(true); // already playing: nothing doubles up
-      const count = played(from, "room").length;
-      sfx.ambience(false);
-      await vi.advanceTimersByTimeAsync(5000);
-      expect(played(from, "room").length).toBe(count);
-      ctx().advance(BED_FADE_OUT + 0.1);
-      expect(ctx().live.size).toBe(0);
-      expectReleased(from);
-      expect(loader.mock.calls.filter(([url]) => url.endsWith("room.mp3"))).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
