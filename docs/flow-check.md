@@ -1,4 +1,4 @@
-# Flow check — Tear Here, end to end (Dec 3 2026)
+# Flow check — Handsel (then Tear Here), end to end (Dec 3 2026)
 
 Checker session `flow-check`, against `http://localhost:5273` (main folder). Started on `74c57f0`; from 15:39 the server ran `7d81817`, from ~15:51 `43d3b4e`. No source changed. The dev server was down twice during the run (≈15:50–15:51 and from ≈15:56), restarted by other sessions.
 

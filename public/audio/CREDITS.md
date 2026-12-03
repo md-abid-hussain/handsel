@@ -1,6 +1,6 @@
 # Sound credits
 
-Every file in this folder was generated for Tear Here on 3 December 2026 with
+Every file in this folder was generated for Handsel (then called Tear Here) on 3 December 2026 with
 **ElevenLabs Sound Effects v3** (`eleven_text_to_sound_v3`), from the project
 owner's own ElevenLabs account. No third-party recordings, music or melodies
 are used. The music box is not a recording: it is synthesised in the browser

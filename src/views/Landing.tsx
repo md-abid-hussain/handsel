@@ -10,6 +10,9 @@ import "../landing/landing.css";
 import { navigate, paths } from "../lib/router";
 import { Parcel3D, type ParcelControl, type ParcelHandle, type Stage } from "../parcel3d/Parcel3D";
 import { musicBox, toggleMuted, useMuted } from "../sound";
+import { Logo } from "../ui/Logo";
+import { TAP_AREA } from "../ui/Shell";
+import { GIFT_LIMITS } from "../../shared/gift";
 
 const HINT: Record<Stage, string> = {
   ribbon: "Or open this one: pull the ribbon.",
@@ -112,14 +115,16 @@ export function Landing() {
       <header className="land-bar">
         <a
           href="/"
-          className="font-display text-xl leading-none text-cream no-underline"
+          className={`${TAP_AREA} block no-underline`}
           aria-current="page"
           onClick={(event) => {
             event.preventDefault();
             window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
           }}
         >
-          Tear Here
+          {/* With the tagline where there is room for it; on a phone the bar also holds two buttons. */}
+          <Logo size={36} tone="felt" tagline lively className="max-sm:hidden" />
+          <Logo size={30} tone="felt" lively className="sm:hidden" />
         </a>
         <div className="land-bar-end">
           {/* Once the hero's own button has gone by, a small one waits up here. */}
@@ -227,7 +232,7 @@ export function Landing() {
                 scratch the foil or answer your question. It never sits in the page waiting to be found.
               </li>
               <li>
-                <strong>Gone after 60 days.</strong> The gift, its photos and the voice note are deleted.
+                <strong>Gone after {GIFT_LIMITS.keepDays} days.</strong> The gift, its photos and the voice note are deleted.
               </li>
               <li>
                 <strong>One honest limit.</strong> Anyone who has the link can open the gift, so send it only to them.
@@ -244,7 +249,7 @@ export function Landing() {
             <p>Say who it's for, fill the box, wrap it. It takes a few minutes.</p>
             <MakeButton buttonRef={setCloseMake} />
           </div>
-          <footer className="land-foot">Built for Netlify Unwrapped 2026. Runs on Netlify Server.</footer>
+          <footer className="land-foot">Handsel: a little something. Built for Netlify Unwrapped 2026. Runs on Netlify Server.</footer>
         </section>
       </main>
     </div>

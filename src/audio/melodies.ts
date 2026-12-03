@@ -1,5 +1,5 @@
 /**
- * The four music-box tunes. All of them were written for Tear Here; none
+ * The four music-box tunes. All of them were written for Handsel; none
  * quotes or adapts an existing song.
  *
  * Notes are [midi, beats]; a beat is a quarter note in every tune. Each tune

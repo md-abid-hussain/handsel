@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { navigate, paths, useRoute } from "../lib/router";
 import { toggleMuted, useMuted } from "../sound";
+import { Logo } from "./Logo";
 
 /**
  * Grows a small control's tap area to at least 44 px each way (14 px above
@@ -15,7 +16,7 @@ interface ShellProps {
   children: ReactNode;
 }
 
-/** The table every screen sits on, with the wordmark and the sound switch. */
+/** The table every screen sits on, with the Handsel logo and the sound switch. */
 export function Shell({ aside, children }: ShellProps) {
   const muted = useMuted();
   const route = useRoute();
@@ -32,9 +33,9 @@ export function Shell({ aside, children }: ShellProps) {
               event.preventDefault();
               navigate("/");
             }}
-            className={`${TAP_AREA} font-display text-xl leading-none text-cream no-underline`}
+            className={`${TAP_AREA} block no-underline`}
           >
-            Tear Here
+            <Logo size={30} tone="felt" lively />
           </a>
           <div className="flex items-center gap-4">
             {aside}

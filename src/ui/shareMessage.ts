@@ -35,15 +35,15 @@ export function shareMessage({ to, from, url, opensOn, again }: ShareWords): Sha
     line = name ? `${name}, here${said.slice(4)}` : said;
   } else {
     said = opensOn
-      ? `I've wrapped something for you. It opens ${opensOn}, so keep this link until then.`
-      : "I've wrapped something for you. Open it when you have a quiet moment.";
+      ? `I've wrapped a little something for you. It opens ${opensOn}, so keep this link until then.`
+      : "I've wrapped a little something for you. Open it when you have a quiet moment.";
     line = name ? `${name}, ${said}` : said;
   }
   const signoff = from.trim();
   return {
     line,
     text: `${line}\n${url}`,
-    subject: again ? "The link to your gift" : "I wrapped something for you",
+    subject: again ? "The link to your gift" : "I wrapped a little something for you",
     body: [name ? `Hi ${name},` : "Hi,", "", said, "", url, ...(signoff ? ["", signoff] : [])].join("\n"),
   };
 }

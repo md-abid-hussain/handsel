@@ -1,4 +1,4 @@
-# Handoff — Tear Here
+# Handoff — Handsel (formerly Tear Here)
 
 Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. A new lead session takes over from here. Nothing in the old conversation is needed if you read these three files, in this order:
 
@@ -44,7 +44,7 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 ## 1. What this is, in five lines
 
-- **Tear Here**: one person packs a small box (letter, photos, voice note, promise coupons, a ticket carrying a real present as a code or link), sends one link, and the other person unwraps a 3D parcel by pulling the ribbon and tearing the paper.
+- **Handsel** ("a little something"; called Tear Here until Dec 3): one person packs a small box (letter, photos, voice note, promise coupons, a ticket carrying a real present as a code or link), sends one link, and the other person unwraps a 3D parcel by pulling the ribbon and tearing the paper.
 - **Why:** an entry for Netlify Unwrapped 2026, week 1, theme *gifting*, primitive *Netlify Server*.
 - **Deadline:** Mon Dec 7 2026, 11:59pm PT (Tue Dec 8, 07:59 UTC). No production deploys from then until Dec 18. A production deploy must exist before the deadline or the entry does not qualify.
 - **Owner:** Md Abid Hussain (GitHub `md-abid-hussain`). Teammate "xemicron".
