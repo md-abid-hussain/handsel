@@ -1,6 +1,7 @@
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ParcelScene } from "../parcel3d/scene";
+import { TAP_AREA } from "../ui/Shell";
 import type { ParcelHandle, Stage } from "./Parcel";
 
 interface ParcelStageProps {
@@ -30,6 +31,16 @@ export function ParcelStage({ stage, hint, parcel, children, contents, scene }: 
   const open = stage === "contents";
   const canAutoOpen = parcel && (stage === "ribbon" || stage === "paper");
   const contentsRef = useRef<HTMLDivElement>(null);
+  const autoOpenRef = useRef<HTMLButtonElement>(null);
+
+  // Pulling the ribbon from the keyboard removes the button that did it; give
+  // focus the next thing to do instead of dropping it on the page.
+  useEffect(() => {
+    if (stage !== "paper") return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active.isConnected) return;
+    autoOpenRef.current?.focus({ preventScroll: true });
+  }, [stage]);
   const reduce = useReducedMotion() ?? false;
   // Decided once, when the box opens: a 3D scene to hand over from, or not.
   const handing = useRef<boolean | null>(null);
@@ -112,8 +123,9 @@ export function ParcelStage({ stage, hint, parcel, children, contents, scene }: 
         </AnimatePresence>
         {canAutoOpen && (
           <button
+            ref={autoOpenRef}
             type="button"
-            className="mt-2 text-sm text-cream/70 underline decoration-cream/40 underline-offset-4 hover:text-cream"
+            className={`${TAP_AREA} mt-2 text-sm text-cream/70 underline decoration-cream/40 underline-offset-4 hover:text-cream`}
             onClick={() => parcel.current?.autoOpen()}
           >
             Open it for me

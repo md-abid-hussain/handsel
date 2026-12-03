@@ -4,8 +4,10 @@ import {
   checkCoupons,
   checkTune,
   checkWrapping,
-  clampSentences,
   clampWords,
+  countWords,
+  fixSignoff,
+  LETTER_WORD_LIMIT,
   LetterStream,
   tuneProblem,
 } from "../../netlify/server/gifts/sanitize.ts";
@@ -16,6 +18,7 @@ import {
   templatesFitLimits,
   templateWrapping,
 } from "../../netlify/server/gifts/templates.ts";
+import { LETTER_LENGTH } from "../../netlify/server/gifts/prompts.ts";
 import { GOOD_TUNE, GOOD_TUNE_NOTES, REQUEST } from "./helpers.ts";
 
 function feed(stream: LetterStream, chunks: string[]): string {
@@ -80,22 +83,30 @@ describe("LetterStream", () => {
     expect(stream.finish("Sam")).toBeNull();
   });
 
-  it("caps deltas at the body limit and clamps the body at a sentence end", () => {
+  it("never trims a letter that runs past the limit: it reports it as too long", () => {
     const sentence = "You make every ordinary day feel a little brighter. ";
-    const long = sentence.repeat(20);
     const stream = new LetterStream();
-    const sent = feed(stream, chunkText(long));
+    const sent = feed(stream, chunkText(sentence.repeat(20)));
+    expect(stream.tooLong).toBe(true);
     expect(sent.length).toBeLessThanOrEqual(GIFT_LIMITS.letterBody);
-    const done = stream.finish("Sam");
-    expect(done).not.toBeNull();
-    expect(done!.body.length).toBeLessThanOrEqual(GIFT_LIMITS.letterBody);
-    expect(done!.body.endsWith("brighter.")).toBe(true);
-    expect(sent.startsWith(done!.body)).toBe(true);
+    expect(stream.finish("Sam")).toBeNull();
+    // More text after that sends nothing.
+    expect(stream.push("More.")).toBe("");
   });
 
-  it("drops a letter over the limit that has no sentence end to cut at", () => {
+  it("accepts a letter of exactly the limit", () => {
+    const body = `Dear Ammi, ${"x".repeat(GIFT_LIMITS.letterBody - 12)}.`;
+    expect(body).toHaveLength(GIFT_LIMITS.letterBody);
     const stream = new LetterStream();
-    feed(stream, ["word ".repeat(200)]);
+    expect(feed(stream, [body, "\n<signoff>Love,</signoff>"])).toBe(body);
+    expect(stream.tooLong).toBe(false);
+    expect(stream.finish("Sam")).toEqual({ body, signoff: "Love," });
+  });
+
+  it("drops a letter over the limit even when the signoff closes it in one piece", () => {
+    const stream = new LetterStream();
+    feed(stream, ["word ".repeat(200), "<signoff>Love,</signoff>"]);
+    expect(stream.tooLong).toBe(true);
     expect(stream.finish("Sam")).toBeNull();
   });
 });
@@ -107,10 +118,9 @@ describe("clamping helpers", () => {
     expect(clampWords("onelongwordwithoutspaces", 10)).toBeNull();
   });
 
-  it("clamps at sentence ends, in other scripts too", () => {
-    expect(clampSentences("One. Two. Three.", 10)).toBe("One. Two.");
-    expect(clampSentences("你好。我们去散步吧。很开心。", 11)).toBe("你好。我们去散步吧。");
-    expect(clampSentences("no ends here at all", 10)).toBeNull();
+  it("counts words for length reports", () => {
+    expect(countWords("  Dear Ammi,\n\nThank you.  ")).toBe(4);
+    expect(countWords("")).toBe(0);
   });
 });
 
@@ -230,5 +240,70 @@ describe("templates", () => {
   it("chunks text losslessly", () => {
     const text = "Dear Ammi,\n\nYour roses.  Thank you.";
     expect(chunkText(text).join("")).toBe(text);
+  });
+});
+
+describe("fixSignoff", () => {
+  const names = { to: "Ammi", from: "Priya" };
+
+  it("keeps closing words, or closing words with the sender's own name", () => {
+    expect(fixSignoff("With love,", names, "Warmly,")).toBe("With love,");
+    expect(fixSignoff("All my love, Priya", names, "Warmly,")).toBe("All my love, Priya");
+    expect(fixSignoff("Con cariño,", names, "Warmly,")).toBe("Con cariño,");
+    expect(fixSignoff("Love, your big sister", names, "Warmly,")).toBe("Love, your big sister");
+  });
+
+  it("drops a name that is not the sender's, such as one copied from an example", () => {
+    expect(fixSignoff("With love, Sam", names, "Warmly,")).toBe("With love,");
+    expect(fixSignoff("Hugs, Mary Jane.", names, "Warmly,")).toBe("Hugs,");
+  });
+
+  it("replaces a sign-off that names the recipient, is empty, too long or marked up", () => {
+    expect(fixSignoff("Love to Ammi", names, "Warmly,")).toBe("Warmly,");
+    expect(fixSignoff("  ", names, "Warmly,")).toBe("Warmly,");
+    expect(fixSignoff("x".repeat(GIFT_LIMITS.letterSignoff + 1), names, "Warmly,")).toBe("Warmly,");
+    expect(fixSignoff("<b>Love</b>", names, "Warmly,")).toBe("Warmly,");
+  });
+
+  it("matches names as whole words, in any case", () => {
+    expect(fixSignoff("love, PRIYA", names, "Warmly,")).toBe("love, PRIYA");
+    // "Sam" inside another word is not a name.
+    expect(fixSignoff("Same as always,", { to: "Sam", from: "Priya" }, "Warmly,")).toBe("Same as always,");
+  });
+});
+
+describe("LetterStream and the prompt's own tags", () => {
+  it("never shows a repeated tag, and marks the answer unusable", () => {
+    for (const chunks of splits("<to>Mia</to>\n\nHi Mia, I hope you get a good game of chess soon.")) {
+      const stream = new LetterStream();
+      expect(feed(stream, chunks)).toBe("");
+      expect(stream.problem).toBe("repeats the prompt's tags");
+      expect(stream.finish("Jo")).toBeNull();
+    }
+  });
+
+  it("still shows a heart made of a less-than sign", () => {
+    const stream = new LetterStream();
+    expect(feed(stream, ["Hi Mia, good luck at chess <", "3 from all of us here."])).toBe("Hi Mia, good luck at chess <3 from all of us here.");
+    expect(stream.problem).toBeNull();
+  });
+});
+
+describe("letter word limit", () => {
+  it("stops a ramble that fits in 600 characters but runs past the word limit", () => {
+    const words = Array.from({ length: LETTER_WORD_LIMIT + 1 }, () => "hi").join(" ");
+    expect(words.length).toBeLessThan(GIFT_LIMITS.letterBody);
+    const stream = new LetterStream();
+    feed(stream, [`${words}.`]);
+    expect(stream.tooLong).toBe(true);
+    expect(stream.finish("Sam")).toBeNull();
+  });
+
+  it("allows a letter at the word limit, and sits well above what the prompt asks for", () => {
+    const body = `Dear Ammi, ${Array.from({ length: LETTER_WORD_LIMIT - 2 }, () => "hi").join(" ")}.`;
+    const stream = new LetterStream();
+    feed(stream, [body]);
+    expect(stream.finish("Sam")?.body).toBe(body);
+    expect(LETTER_LENGTH.maxWords).toBeLessThan(LETTER_WORD_LIMIT * 0.8);
   });
 });

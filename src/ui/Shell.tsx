@@ -2,6 +2,13 @@ import type { ReactNode } from "react";
 import { navigate } from "../lib/router";
 import { toggleMuted, useMuted } from "../sound";
 
+/**
+ * Grows a small control's tap area to at least 44 px each way (14 px above
+ * and below, 12 px to the sides) without changing how it looks or how the
+ * page is laid out. For controls 16 to 20 px tall, such as text links.
+ */
+export const TAP_AREA = "relative after:absolute after:-inset-x-3 after:-inset-y-3.5 after:content-['']";
+
 interface ShellProps {
   /** Shown at the right of the top bar, e.g. who is watching. */
   aside?: ReactNode;
@@ -20,7 +27,7 @@ export function Shell({ aside, children }: ShellProps) {
             event.preventDefault();
             navigate("/");
           }}
-          className="font-display text-xl leading-none text-cream no-underline"
+          className={`${TAP_AREA} font-display text-xl leading-none text-cream no-underline`}
         >
           Tear Here
         </a>
@@ -30,7 +37,8 @@ export function Shell({ aside, children }: ShellProps) {
             type="button"
             onClick={toggleMuted}
             aria-pressed={muted}
-            className="rounded-full px-3 py-1.5 text-sm font-medium text-cream/80 ring-1 ring-cream/30 hover:text-cream"
+            // 32 px tall to look at; the tap area reaches 44.
+            className="relative rounded-full px-3 py-1.5 text-sm font-medium text-cream/80 ring-1 ring-cream/30 after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:text-cream"
           >
             {muted ? "Sound off" : "Sound on"}
           </button>

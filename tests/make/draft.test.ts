@@ -8,10 +8,12 @@ import {
   canAddTicket,
   canDraft,
   emptyDraft,
+  hasContents,
   isBlankTicket,
   newObjectId,
   parseLocalTime,
   reducer,
+  replyDraft,
   ribbonClashes,
   ribbonFor,
   settleAfterLoad,
@@ -312,5 +314,51 @@ describe("local times", () => {
 describe("newObjectId", () => {
   it("fits the contract's id pattern", () => {
     for (let i = 0; i < 20; i++) expect(newObjectId()).toMatch(/^[a-z0-9]{4,12}$/);
+  });
+});
+
+describe("a gift back", () => {
+  it("starts a new box at step one with both names on the tag", () => {
+    const draft = replyDraft(null, { to: "Sam", from: "Noor" });
+    expect(draft).toEqual({ ...emptyDraft("Noor"), to: "Sam" });
+    expect(draft.step).toBe("who");
+    const edited = reducer(draft, { type: "text", field: "to", value: "Sammy" });
+    expect(edited.to).toBe("Sammy");
+  });
+
+  it("keeps the names within the limit", () => {
+    const draft = replyDraft(null, { to: `  ${"x".repeat(40)}  `, from: "Noor ".repeat(10) });
+    expect(draft.to).toHaveLength(GIFT_LIMITS.name);
+    expect(draft.from.length).toBeLessThanOrEqual(GIFT_LIMITS.name);
+    expect(draft.from).toBe(draft.from.trim());
+  });
+
+  it("replaces an empty box, a box with only names, and a box already sent", () => {
+    const names = { to: "Sam", from: "Noor" };
+    expect(replyDraft(emptyDraft("Old"), names)).toMatchObject({ to: "Sam", from: "Noor" });
+    expect(replyDraft(named({ step: "wrapping" }), names)).toMatchObject({ to: "Sam", from: "Noor", step: "who" });
+    expect(replyDraft(full({ sentId: "abc123" }), names)).toMatchObject({ to: "Sam", from: "Noor", photos: [] });
+  });
+
+  it("leaves an unsent box with something in it exactly as it is", () => {
+    const mine = full({ step: "photos" });
+    expect(replyDraft(mine, { to: "Sam", from: "Noor" })).toBe(mine);
+    expect(hasContents(mine)).toBe(true);
+    expect(hasContents(named())).toBe(false);
+    expect(hasContents(named({ promises: ["One", ""] }))).toBe(true);
+  });
+});
+
+describe("the letter's draft button", () => {
+  it("knows a letter was drafted only after a letter draft, not after typing or a promises draft", () => {
+    let draft = reducer(named({ about: "My sister" }), { type: "letter", field: "body", value: "My own words" });
+    expect(draft.letterDrafted).toBe(false);
+    draft = reducer(draft, { type: "start-draft", target: "promises" });
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift: drafted(), source: "model" } });
+    expect(draft.letterDrafted).toBe(false);
+    draft = reducer(draft, { type: "start-draft", target: "letter" });
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift: drafted(), source: "model" } });
+    expect(draft.letterDrafted).toBe(true);
+    expect(draft.letterBefore?.body).toBe("My own words");
   });
 });

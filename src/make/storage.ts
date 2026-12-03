@@ -64,6 +64,7 @@ const StoredDraft = z.object({
     .nullable(),
   draftsUsed: z.number().int().min(0),
   usedAi: z.boolean(),
+  letterDrafted: z.boolean().default(false),
   sentId: str.nullable(),
 });
 

@@ -14,6 +14,7 @@ import { Fx, type FxHandle } from "../ui/Fx";
 import { ReplyPanel } from "../ui/ReplyPanel";
 import { Shell } from "../ui/Shell";
 import { GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
+import { describeInside } from "./inside";
 import { formatOpenAt, useGift } from "./useGift";
 
 const HINT: Record<Stage, string> = {
@@ -35,7 +36,7 @@ export function OpenView({ id }: { id: string }) {
     case "loading":
       return <GiftLoadingNotice />;
     case "missing":
-      return <NoGiftNotice />;
+      return <NoGiftNotice reader="recipient" />;
     case "failed":
       return <LoadFailedNotice onRetry={retry} />;
     case "locked":
@@ -43,6 +44,19 @@ export function OpenView({ id }: { id: string }) {
     case "gift":
       return <Opening id={id} gift={result.gift} state={result.state} />;
   }
+}
+
+/**
+ * Starts a gift in return, addressed back to whoever sent this one. The make
+ * flow is loaded only now, so the recipient's page does not carry it.
+ */
+function giftBack(gift: Gift) {
+  void import("../make")
+    .then((make) => make.startReplyGift({ to: gift.from, from: gift.to }))
+    .catch(() => {
+      // The make flow still opens, just with an empty tag.
+    })
+    .finally(() => navigate(paths.make));
 }
 
 /** Longest wait set as one timer; setTimeout cannot count further than about 24 days. */
@@ -118,6 +132,25 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
     parcel.current.sync(last.events, watching ? phase : last.phase);
   }, [syncs, elsewhere, watching, phase]);
 
+  // When the box has just been opened here, focus has nowhere to be (the
+  // controls that opened it are gone): put it on the first thing on the table,
+  // without scrolling against the animation. Coming back to an opened gift
+  // leaves focus where the page load put it.
+  const lastStage = useRef<Stage>(stage);
+  useEffect(() => {
+    const before = lastStage.current;
+    lastStage.current = stage;
+    if (stage !== "contents" || (before !== "falling" && before !== "lifting")) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
+      document
+        .querySelector<HTMLElement>(".parcel-contents .gobj-pick, .parcel-contents button")
+        ?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [stage]);
+
   function react(kind: Reaction) {
     room?.sendReact(kind);
     fx.current?.burst(kind);
@@ -142,6 +175,12 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
   return (
     <Shell>
       <Fx ref={fx} />
+      <h1 className="sr-only">
+        A gift for {gift.to}, from {gift.from}
+      </h1>
+      <p className="sr-only" aria-live="polite">
+        {stage === "contents" ? `The box is open. Inside: ${describeInside(gift)}.` : ""}
+      </p>
       <ParcelStage
         stage={stage}
         hint={HINT[stage]}
@@ -154,7 +193,7 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
               to={gift.from}
               onReact={react}
               onNote={(text) => room?.sendNote(text)}
-              onGiftBack={() => navigate(paths.make)}
+              onGiftBack={() => giftBack(gift)}
               canWrite={!watching}
             />
           </>

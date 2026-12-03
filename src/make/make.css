@@ -1446,3 +1446,30 @@
   aspect-ratio: 1 / 1;
   pointer-events: none;
 }
+
+/* The giver's name, as it will be written under the sign-off. */
+.mk-signoff-name {
+  margin: -0.9rem 0 0;
+  text-align: right;
+  font-size: 1.55rem;
+  line-height: 1.32;
+  color: rgb(27 26 23 / 0.62);
+}
+/* Asking before a draft replaces what the giver wrote. */
+.mk-confirm {
+  display: grid;
+  gap: 0.6rem;
+  color: var(--color-cream);
+}
+.mk-confirm p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.mk-voice:focus {
+  outline: none;
+}
+.mk-felt-error[tabindex="-1"]:focus-visible {
+  outline-offset: 6px;
+}

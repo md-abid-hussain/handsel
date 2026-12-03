@@ -330,7 +330,12 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       />
       {interactive && <LabelCursor label={stage === "ribbon" ? "Pull" : stage === "paper" ? "Tear" : null} />}
       {interactive && stage === "ribbon" && (
-        <button type="button" className="sr-only focus:not-sr-only" onClick={() => untie(true)}>
+        // Hidden until a keyboard reaches it; then shown over the canvas, by the hint.
+        <button
+          type="button"
+          className="sr-only focus:not-sr-only focus:absolute focus:bottom-6 focus:left-1/2 focus:z-10 focus:-translate-x-1/2 focus:rounded-full focus:bg-cream focus:px-5 focus:py-2.5 focus:font-semibold focus:text-ink"
+          onClick={() => untie(true)}
+        >
           Pull the ribbon
         </button>
       )}

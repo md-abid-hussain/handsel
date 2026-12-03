@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { navigate } from "../lib/router";
+import { GIFT_LIMITS } from "../../shared/gift";
+import { navigate, paths } from "../lib/router";
 import { Shell } from "../ui/Shell";
 
 /** A short message on the empty table, for the moments before or instead of a gift. */
@@ -25,7 +26,29 @@ export function GiftLoadingNotice() {
   );
 }
 
-export function NoGiftNotice() {
+/**
+ * Who is reading a "no gift here" page decides what to tell them: the gift
+ * link is in the recipient's hands, the sender's page in the sender's.
+ */
+export type NoGiftReader = "recipient" | "sender";
+
+export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
+  const days = GIFT_LIMITS.keepDays;
+  if (reader === "sender") {
+    return (
+      <GiftNotice
+        title="There's no gift at this address"
+        action={
+          <button type="button" className="btn btn-primary" onClick={() => navigate(paths.make)}>
+            Make a gift
+          </button>
+        }
+      >
+        The address may be mistyped. Gifts are also cleared away after {days} days, along with anything that came
+        back.
+      </GiftNotice>
+    );
+  }
   return (
     <GiftNotice
       title="There's no gift at this address"
@@ -35,10 +58,15 @@ export function NoGiftNotice() {
         </button>
       }
     >
-      The link may be mistyped, or the gift is more than 60 days old and has been cleared away. Ask whoever sent it to
-      share it again.
+      The link may be mistyped, or the gift is more than {days} days old and has been cleared away. Ask whoever sent it
+      to share the link again.
     </GiftNotice>
   );
+}
+
+/** The reader of an address the app does not recognise, judged from the path: /w/ is the sender's page. */
+export function readerOfPath(pathname: string): NoGiftReader {
+  return /^\/w(\/|$)/.test(pathname) ? "sender" : "recipient";
 }
 
 export function LoadFailedNotice({ onRetry }: { onRetry(): void }) {

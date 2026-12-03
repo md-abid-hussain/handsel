@@ -57,7 +57,7 @@ function stepOf(params: { messages: Anthropic.MessageParam[] }): Step {
   const first = params.messages[0]?.content;
   const prompt = typeof first === "string" ? first : "";
   if (prompt.includes("Step: choose the wrapping")) return "wrapping";
-  if (prompt.includes("Step: write the letter")) return "letter";
+  if (prompt.includes("Step: write the short letter")) return "letter";
   if (prompt.includes("Step: write promise coupons")) return "coupons";
   if (prompt.includes("Step: compose")) return "tune";
   throw new Error("fake model: unknown step");

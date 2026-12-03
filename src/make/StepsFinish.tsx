@@ -216,7 +216,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
               />
               <span>
                 Not before a date and time
-                <small>Until then the link shows the wrapped parcel and a countdown.</small>
+                <small>Until then the link shows the wrapped parcel and when it opens.</small>
               </span>
             </label>
           </div>
@@ -391,8 +391,12 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
             {draft.usedAi
               ? "Your two names and the few words you wrote about them were sent to our AI provider, Anthropic, to write the draft. Nothing else was. "
               : "Nothing you wrote was sent to an AI. "}
-            The words, photos and recording in the box are stored so the link works, and deleted after {GIFT_LIMITS.keepDays} days. Anyone
-            with the link can open it.
+            The words, photos and recording in the box are stored on Netlify, where this site is hosted, so the link works. They are
+            deleted after {GIFT_LIMITS.keepDays} days. Anyone with the link can open it.
+          </p>
+          <p className="mt-2 text-[0.95rem] leading-relaxed text-ink/80">
+            {draft.to.trim() || "The person it is for"} can send reactions and notes back. Those appear on the gift's page for you, where
+            anyone with the gift's link can see them.
           </p>
         </aside>
 
