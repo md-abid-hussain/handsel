@@ -32,10 +32,6 @@ export const ABOUT_EXAMPLES = [
   "My partner. Up before the birds to bake bread, reads three books at once, hates surprises but loves being remembered.",
 ];
 
-export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 const NUMBER_WORDS = ["no", "one", "two", "three", "four", "five", "six"];
 
 export function countWord(n: number): string {
