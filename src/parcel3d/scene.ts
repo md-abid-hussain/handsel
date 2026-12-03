@@ -1223,9 +1223,9 @@ export class ParcelScene {
     if (mode !== "paper" && this.stroke) this.endStroke();
   }
 
-  /** The tear engine drew on the paper canvas; upload it for the next few frames. */
+  /** The tear engine drew on the paper canvas: upload it once, on the next frame (it is drawn in full by then). */
   markPaperDirty() {
-    this.paperDirtyFrames = 3;
+    this.paperDirtyFrames = 1;
   }
 
   /** Moves the camera to one of the staged viewpoints. */
