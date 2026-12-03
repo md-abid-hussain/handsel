@@ -5,24 +5,22 @@
  * and from then on sends the whole local list to the server after each save.
  * Typing the code elsewhere fetches that list and merges it in.
  *
- * Until the server answers these addresses (they are new), every call fails
- * quietly and the local list carries on by itself.
+ * If the server can't be reached, every call fails quietly and the local
+ * list carries on by itself.
  *
  * No React here, so any page can use it cheaply.
  */
+import { GIFT_HEADERS, SENDER_API as API, type SenderGift } from "../../shared/gift";
 import { readSent, writeSentList, type SentGift, type SentStorage } from "./sent";
 
 export const SENDER_CODE_KEY = "tear-here:sender-code";
 
-/** Sent with every call about a sender's list. (To move to GIFT_HEADERS in shared/gift.ts once the server names it there.) */
-export const SENDER_HEADER = "X-Tear-Here-Sender";
+/** Sent with every call about a sender's list. */
+export const SENDER_HEADER = GIFT_HEADERS.sender;
 
-export const SENDER_API = {
-  senders: "/api/senders",
-  gifts: "/api/senders/gifts",
-};
+export const SENDER_API = API;
 
-/** "maple-otter-lantern-quiet": four plain words joined by hyphens. */
+/** "amber-otter-maple-seven": four plain words joined by hyphens. */
 const CODE_PATTERN = /^[a-z]{2,12}(?:-[a-z]{2,12}){3}$/;
 
 /** Tidies a code as typed (capitals, spaces, stray punctuation) into its plain form, or null if it isn't one. */
@@ -56,15 +54,9 @@ export function setSenderCode(storage: SentStorage | null, code: string | null):
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
 const realFetch: FetchLike = (url, init) => fetch(url, init);
 
-interface RemoteGift {
-  id: string;
-  to: string;
-  createdAt: number;
-  ownerKey?: string;
-}
-
-function toRemote(gift: SentGift): RemoteGift {
-  return { id: gift.id, to: gift.to, createdAt: gift.at, ...(gift.key ? { ownerKey: gift.key } : {}) };
+/** Only gifts with a key go to the server: the list there is for seeing and deleting them elsewhere. */
+function toRemote(gifts: readonly SentGift[]): SenderGift[] {
+  return gifts.flatMap((g) => (g.key ? [{ id: g.id, to: g.to, createdAt: g.at, ownerKey: g.key }] : []));
 }
 
 function fromRemote(value: unknown): SentGift | null {
@@ -97,13 +89,14 @@ export async function createSenderCode(fetchFn: FetchLike = realFetch): Promise<
   }
 }
 
-/** Sends the whole local list under a code. True if the server took it. */
+/** Sends the whole local list under a code. True if the server took it (or there was nothing to send). */
 export async function pushSentList(code: string, gifts: readonly SentGift[], fetchFn: FetchLike = realFetch): Promise<boolean> {
+  if (toRemote(gifts).length === 0) return true;
   try {
     const response = await fetchFn(SENDER_API.gifts, {
       method: "PUT",
       headers: { "content-type": "application/json", [SENDER_HEADER]: code },
-      body: JSON.stringify({ gifts: gifts.map(toRemote) }),
+      body: JSON.stringify({ gifts: toRemote(gifts) }),
     });
     return response.ok;
   } catch {

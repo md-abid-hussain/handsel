@@ -9,7 +9,7 @@ import "./sent.css";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { navigate, paths } from "../lib/router";
-import { clearSent, forgetSent, localStore, type SentGift } from "../make/sent";
+import { forgetSent, localStore, writeSentList, type SentGift } from "../make/sent";
 import { useSentGifts } from "../make/useSent";
 import { forgetSenderCodeRemote, getSenderCode, pullSentList, readCode, setSenderCode, type FetchListResult } from "../make/senders";
 import { Shell } from "../ui/Shell";
@@ -106,11 +106,16 @@ export function statusDetail(status: SentStatus | undefined): string | null {
 export function SentView() {
   const list = useSentGifts();
   const checked = useStatuses(list);
-  const [confirming, setConfirming] = useState(false);
+  const [wipeAsk, setWipeAsk] = useState(false);
+  const [wiping, setWiping] = useState(false);
+  const [wipeSaid, setWipeSaid] = useState<string | null>(null);
   const [codeForm, setCodeForm] = useState(false);
+  // Bumped when the code is forgotten from here, so the code box starts afresh.
+  const [codeTurn, setCodeTurn] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
-  const clearButton = useRef<HTMLButtonElement>(null);
+  const wipeButton = useRef<HTMLButtonElement>(null);
+  const hasCode = getSenderCode(localStore()) !== null;
   const [said, setSaid] = useState("");
   // Where keyboard focus goes once the list has re-rendered: a tag, the heading, or a button.
   const [focusTo, setFocusTo] = useState<(() => HTMLElement | null) | null>(null);
@@ -137,14 +142,36 @@ export function SentView() {
     setFocusTo(() => () => (next ? document.getElementById(`sent-${next.id}`) : null));
   }
 
-  function clearAll() {
-    clearSent(localStore());
-    setConfirming(false);
-    setSaid("The list is cleared.");
+  /**
+   * Deletes every gift this browser holds a key for, forgets the code here and
+   * on the server, and empties the list. Anything that couldn't be deleted
+   * stays in the list, to try again.
+   */
+  async function deleteEverything() {
+    setWiping(true);
+    setWipeSaid(null);
+    const left: SentGift[] = [];
+    for (const gift of list) {
+      if (gift.key && (await deleteSent(gift.id, gift.key)) !== "deleted") left.push(gift);
+    }
+    const code = getSenderCode(localStore());
+    const codeGone = code ? await forgetSenderCodeRemote(code) : true;
+    if (code && codeGone) setSenderCode(localStore(), null);
+    writeSentList(localStore(), left);
+    setWiping(false);
+    setWipeAsk(false);
+    setCodeTurn((n) => n + 1);
+    const done = left.length === 0 && codeGone;
+    const message = done
+      ? "Everything is deleted."
+      : `${left.length > 0 ? `${left.length === 1 ? "One gift" : `${left.length} gifts`} couldn't be deleted just now and ${left.length === 1 ? "is" : "are"} still listed. ` : ""}${codeGone ? "" : "Your code couldn't be forgotten just now. "}Try again in a moment.`;
+    setWipeSaid(message);
+    setSaid(message);
     setFocusTo(() => () => heading.current);
   }
 
   const count = list.length;
+  const keyed = list.filter((g) => g.key).length;
 
   return (
     <Shell>
@@ -177,7 +204,7 @@ export function SentView() {
               </div>
               <p className="font-display text-xl text-cream">Nothing here yet</p>
               <p className="mt-1 max-w-[36ch] text-cream/75">
-                When you wrap a gift in this browser, it shows up here. Sent some from another phone or computer? Its code brings them here.
+                Gifts you wrap show up here. Sent some on another phone or computer? Type your code.
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <button type="button" className="btn btn-primary" onClick={() => navigate(paths.make)}>
@@ -212,44 +239,39 @@ export function SentView() {
         </div>
 
         <footer className="sent-aside">
-          <SenderCode formOpen={codeForm} onFormOpen={setCodeForm} offerForm={count > 0} />
+          <SenderCode key={codeTurn} formOpen={codeForm} onFormOpen={setCodeForm} offerForm={count > 0} />
 
-          <div className="sent-privacy" role="note" aria-labelledby="sent-privacy-heading">
-            <h2 id="sent-privacy-heading" className="font-display text-lg text-cream">
-              Where this list is kept
-            </h2>
+          <div className="sent-privacy" role="note">
             <p>
-              In this browser on this device, where anyone who uses this browser can see it. It holds who each gift was for, when you
-              wrapped it, and its key. When you wrap a gift, the list is also kept on our server under your code, so the code can bring it
-              back elsewhere. To show whether a gift has been opened, this page asks our server about each one.
+              Kept in this browser and, under your code, on our server. Gifts are deleted after {GIFT_LIMITS.keepDays} days
+              {count > 0 || hasCode ? ", or you can delete everything now." : "."}
             </p>
-            <p>
-              A gift can be deleted for good from here: the gift, its photos and voice note, and everything that came back. That needs the
-              gift's key, which this list holds. Gifts wrapped before that was possible can only be taken off the list; they are deleted by
-              themselves {GIFT_LIMITS.keepDays} days after they were made.
-            </p>
-            <p>Taking a gift off the list doesn't delete it or stop its link working.</p>
-          </div>
-
-          {count > 0 && (
-            <div className="sent-clear">
-              {confirming ? (
-                <div className="sent-confirm" role="group" aria-label="Clear the whole list?">
-                  <p role="status">
-                    {count === 1 ? "Take this gift off the list?" : `Take all ${count} gifts off the list?`} The gifts and their links stay
-                    as they are.
+            {(count > 0 || hasCode) &&
+              (wipeAsk ? (
+                <div className="sent-confirm mt-3" role="group" aria-label="Delete everything?">
+                  <p>
+                    Delete {keyed === 1 ? "the gift" : keyed > 1 ? `all ${keyed} gifts` : "everything"} for good, with their photos, voice
+                    notes and replies, and forget your code? This can't be undone.
+                    {count > keyed ? " Older gifts without a key are only taken off this list." : ""}
                   </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    <button type="button" className="btn btn-quiet" onClick={clearAll}>
-                      Clear the list
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <button
+                      type="button"
+                      className="btn sent-delete"
+                      onClick={() => void deleteEverything()}
+                      disabled={wiping}
+                      aria-busy={wiping || undefined}
+                    >
+                      {wiping ? "Deleting" : "Delete everything"}
                     </button>
                     <button
                       ref={keep}
                       type="button"
                       className="sent-plain"
+                      disabled={wiping}
                       onClick={() => {
-                        setConfirming(false);
-                        setFocusTo(() => () => clearButton.current);
+                        setWipeAsk(false);
+                        setFocusTo(() => () => wipeButton.current);
                       }}
                     >
                       Keep it
@@ -258,19 +280,23 @@ export function SentView() {
                 </div>
               ) : (
                 <button
-                  ref={clearButton}
+                  ref={wipeButton}
                   type="button"
-                  className="sent-plain"
+                  className="sent-plain sent-wipe"
                   onClick={() => {
-                    setConfirming(true);
+                    setWipeAsk(true);
                     setFocusTo(() => () => keep.current);
                   }}
                 >
-                  Clear the list
+                  Delete everything now
                 </button>
-              )}
-            </div>
-          )}
+              ))}
+            {wipeSaid && (
+              <p className="sent-wipe-said" role="status">
+                {wipeSaid}
+              </p>
+            )}
+          </div>
         </footer>
         <p className="sr-only" aria-live="polite">
           {said}
@@ -367,9 +393,7 @@ function SenderCode({ formOpen, onFormOpen, offerForm }: SenderCodeProps) {
       {code ? (
         <>
           <p className="sent-code-words">{code}</p>
-          <p className="sent-code-note">
-            Keep this code. Type it on another phone or computer to see and delete the gifts you've sent. Anyone who has it can do the same.
-          </p>
+          <p className="sent-code-note">Type it on another phone or computer to see and delete these gifts there. Anyone with it can.</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-4">
             <button
               type="button"
@@ -404,9 +428,7 @@ function SenderCode({ formOpen, onFormOpen, offerForm }: SenderCodeProps) {
           )}
         </>
       ) : (
-        <p className="sent-code-note">
-          When you wrap a gift, this browser is given a code: four words that bring this list back on another phone or computer.
-        </p>
+        <p className="sent-code-note">Wrap a gift to get a code that brings this list to another phone or computer.</p>
       )}
 
       {formOpen ? (

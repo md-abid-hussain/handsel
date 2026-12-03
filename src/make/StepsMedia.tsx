@@ -216,11 +216,7 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
           </div>
         )}
         <p className="mt-6 max-w-[46ch] text-[0.95rem] text-cream/70">
-          Photos are stored with the gift so the link works, and anyone who has the gift's link can see them. They are deleted after{" "}
-          {GIFT_LIMITS.keepDays} days, or within 24 hours if you add one and then leave it out of the gift you send.
-        </p>
-        <p className="mt-2 max-w-[46ch] text-[0.95rem] text-cream/70">
-          They are made smaller on this device before they are sent. That also strips out where and when they were taken.
+          Made smaller here, then kept with the gift for {GIFT_LIMITS.keepDays} days; anyone with the link can see them.
         </p>
       </div>
       <p className="sr-only" aria-live="polite">
@@ -480,8 +476,7 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
                 Up to {GIFT_LIMITS.voiceSeconds} seconds. You can listen back and record again before anything goes in the box.
               </p>
               <p className="mt-2 max-w-[38ch] text-[0.9rem] text-ink/70">
-                The recording is stored with the gift so the link works, and anyone who has the gift's link can play it. It is deleted
-                after {GIFT_LIMITS.keepDays} days, or within 24 hours if you leave it out of the gift you send.
+                Kept with the gift for {GIFT_LIMITS.keepDays} days; anyone with the link can play it.
               </p>
               <button type="button" className="btn btn-ink mt-5" onClick={() => void record()} disabled={mode === "asking"}>
                 {mode === "asking" ? "Waiting for the microphone" : "Start recording"}

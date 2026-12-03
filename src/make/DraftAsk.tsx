@@ -66,8 +66,8 @@ export function DraftAsk({ draft, dispatch, target, label, replaces, onDraft, on
         {target === "letter" ? "Stuck for words?" : "Want a starting point?"}
       </h2>
       <p className="mt-1 max-w-[44ch] text-[0.95rem] text-cream/75">
-        Say a little about {draft.to.trim() || "them"} and a first version is drafted for you to change. These words and your two names are
-        sent to an outside AI writing service to make the draft; nothing is sent unless you press the button.
+        Say a little about {draft.to.trim() || "them"} and get a first version to change. Pressing the button sends these words and your
+        names to an outside AI writing service.
       </p>
       <div className="sheet mk-notepad mt-4">
         <div className="mk-notepad-gum" />

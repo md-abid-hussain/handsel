@@ -56,8 +56,15 @@
   line-height: 1.5;
   color: rgb(245 235 221 / 0.78);
 }
-.sent-clear {
-  margin-top: 1.1rem;
+.sent-privacy p:first-child {
+  margin-top: 0;
+}
+.sent-privacy .sent-wipe {
+  margin-top: 0.35rem;
+}
+.sent-wipe-said {
+  font-weight: 600;
+  color: var(--color-cream) !important;
 }
 .sent-confirm {
   display: grid;
