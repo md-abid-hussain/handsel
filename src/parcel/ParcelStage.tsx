@@ -136,7 +136,7 @@ export function ParcelStage({ stage, hint, parcel, children, contents, scene }: 
       {open && contents && (
         <motion.div
           ref={contentsRef}
-          className="parcel-contents relative z-[1] flex w-full max-w-md flex-col gap-5 pb-10"
+          className="parcel-contents relative z-[1] flex w-full max-w-[var(--page-read)] flex-col gap-5 pb-10"
           // Handed over from the 3D box, the things are already out: no second rise.
           initial={handover ? false : "packed"}
           animate="out"

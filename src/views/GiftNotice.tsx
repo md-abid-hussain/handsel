@@ -7,7 +7,7 @@ import { Shell } from "../ui/Shell";
 export function GiftNotice({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <Shell>
-      <div className="flex flex-1 flex-col items-center justify-center text-center" role="status">
+      <div className="flex w-full max-w-[var(--page-wide)] flex-1 flex-col items-start justify-center" role="status">
         <h1 className="font-display text-[2rem] leading-tight">{title}</h1>
         {children && <div className="mt-3 max-w-[34ch] text-cream/80">{children}</div>}
         {action && <div className="mt-6">{action}</div>}
