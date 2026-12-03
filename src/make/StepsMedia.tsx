@@ -1,0 +1,452 @@
+/** The steps made of files: photographs and a voice note. */
+import { useEffect, useRef, useState, type Dispatch } from "react";
+import { GIFT_LIMITS } from "../../shared/gift";
+import { useMediaQuery } from "../ui/effects";
+import { canAddPhoto, type Action, type Draft } from "./draft";
+import { PHOTO_PROBLEM, VOICE_PROBLEM, baseType, clock, mediaUrl, pickRecordingType, rememberLocal, uploadMedia } from "./media";
+import { Field, PlusIcon } from "./ui";
+import type { PhotoUploads } from "./uploads";
+
+/* ---------- 3. Photos ---------- */
+
+interface PhotosStepProps {
+  draft: Draft;
+  dispatch: Dispatch<Action>;
+  uploads: PhotoUploads;
+}
+
+export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
+  const roll = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const [said, setSaid] = useState("");
+  const [leftOut, setLeftOut] = useState(0);
+  const touch = useMediaQuery("(pointer: coarse)");
+  const { photos } = draft;
+  const count = photos.length + uploads.pending.length;
+  const room = GIFT_LIMITS.photosMax - count;
+
+  function take(input: HTMLInputElement) {
+    const files = Array.from(input.files ?? []).filter((f) => f.type.startsWith("image/") || /\.(heic|heif)$/i.test(f.name));
+    input.value = "";
+    if (files.length === 0) return;
+    const skipped = uploads.add(files, room);
+    setLeftOut(skipped);
+    setSaid(`${files.length - skipped} ${files.length - skipped === 1 ? "photo" : "photos"} being added.`);
+  }
+
+  return (
+    <div className="max-w-[44rem]">
+      {count > 0 && (
+        <ul className="mk-prints">
+          {photos.map((photo, i) => (
+            <li key={photo.id} className="mk-print">
+              <img className="mk-print-image" src={mediaUrl(photo.key)} alt={photo.caption.trim() || `Photo ${i + 1}`} />
+              <Field
+                id={`caption-${photo.id}`}
+                label={`Caption for photo ${i + 1}`}
+                hideLabel
+                value={photo.caption}
+                max={GIFT_LIMITS.photoCaption}
+                onChange={(value) => dispatch({ type: "photo-caption", id: photo.id, value })}
+                multiline
+                singleLine
+                rows={1}
+                inputClassName="mk-caption-input font-hand"
+                placeholder="Write a line on it"
+              />
+              <div className="mk-print-actions">
+                <button
+                  type="button"
+                  className="mk-print-btn"
+                  disabled={i === 0}
+                  aria-label={`Move photo ${i + 1} earlier`}
+                  onClick={() => {
+                    dispatch({ type: "move-photo", id: photo.id, by: -1 });
+                    setSaid(`Photo moved to place ${i}.`);
+                  }}
+                >
+                  Earlier
+                </button>
+                <button
+                  type="button"
+                  className="mk-print-btn"
+                  disabled={i === photos.length - 1}
+                  aria-label={`Move photo ${i + 1} later`}
+                  onClick={() => {
+                    dispatch({ type: "move-photo", id: photo.id, by: 1 });
+                    setSaid(`Photo moved to place ${i + 2}.`);
+                  }}
+                >
+                  Later
+                </button>
+                <button
+                  type="button"
+                  className="mk-print-btn"
+                  aria-label={`Remove photo ${i + 1}`}
+                  onClick={() => {
+                    dispatch({ type: "remove-photo", id: photo.id });
+                    setSaid("Photo removed.");
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </li>
+          ))}
+          {uploads.pending.map((item) => (
+            <li key={item.id} className="mk-print" data-status={item.status}>
+              <img className="mk-print-image" src={item.preview} alt="" />
+              {item.status === "failed" ? (
+                <>
+                  <p className="mk-print-note mk-error" role="alert">
+                    {PHOTO_PROBLEM[item.problem ?? "server"]}
+                  </p>
+                  <div className="mk-print-actions">
+                    {item.problem !== "unreadable" && item.problem !== "unsupported" && item.problem !== "too_large" && (
+                      <button type="button" className="mk-print-btn" onClick={() => uploads.retry(item.id)}>
+                        Try again
+                      </button>
+                    )}
+                    <button type="button" className="mk-print-btn" onClick={() => uploads.remove(item.id)}>
+                      Remove
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="mk-print-note">
+                    {item.status === "preparing" ? "Making it smaller" : `Sending, ${Math.round(item.progress * 100)}%`}
+                  </p>
+                  <progress
+                    className="mk-progress"
+                    max={1}
+                    value={item.status === "preparing" ? undefined : item.progress}
+                    aria-label={`Uploading ${item.name}`}
+                  />
+                  <div className="mk-print-actions">
+                    <button type="button" className="mk-print-btn" onClick={() => uploads.remove(item.id)}>
+                      Cancel
+                    </button>
+                  </div>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <input ref={roll} type="file" accept="image/*" multiple hidden onChange={(e) => take(e.currentTarget)} />
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.currentTarget)} />
+
+      <div className={`flex flex-wrap items-center gap-3 ${count > 0 ? "mt-7" : ""}`}>
+        <button type="button" className="btn btn-primary" disabled={!canAddPhoto(draft, uploads.pending.length)} onClick={() => roll.current?.click()}>
+          <PlusIcon /> {count === 0 ? "Choose photos" : "Add more"}
+        </button>
+        {touch && (
+          <button type="button" className="btn btn-quiet" disabled={!canAddPhoto(draft, uploads.pending.length)} onClick={() => camera.current?.click()}>
+            Take a photo
+          </button>
+        )}
+        <p className="text-sm text-cream/70">
+          {count} of {GIFT_LIMITS.photosMax}
+        </p>
+      </div>
+      {leftOut > 0 && (
+        <p className="mk-felt-error" role="status">
+          A box holds {GIFT_LIMITS.photosMax} photos, so {leftOut === 1 ? "one was" : `${leftOut} were`} left out.
+        </p>
+      )}
+      <p className="mt-5 max-w-[46ch] text-[0.95rem] text-cream/70">
+        Photos are made smaller on this device before they are sent. That also strips out where and when they were taken.
+      </p>
+
+      {photos.length > 0 && (
+        <div className="mk-on-dark mt-7 max-w-[24rem]">
+          <Field
+            id="photos-title"
+            label="Written on the envelope (optional)"
+            labelClassName="mk-label mk-label-dark"
+            value={draft.photosTitle}
+            max={GIFT_LIMITS.mediaTitle}
+            onChange={(value) => dispatch({ type: "text", field: "photosTitle", value })}
+            inputClassName="mk-dark-input font-display"
+            placeholder="This year, in pictures"
+          />
+        </div>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
+    </div>
+  );
+}
+
+/* ---------- 4. A voice note ---------- */
+
+type Mode = "idle" | "asking" | "recording" | "sending";
+
+interface Session {
+  recorder: MediaRecorder;
+  stream: MediaStream;
+  audio: AudioContext | null;
+  frame: number;
+  timer: number;
+  started: number;
+  /** Set when the giver leaves or cancels: the recording is thrown away. */
+  discard: boolean;
+}
+
+function recordingType(): string | null {
+  if (typeof window === "undefined" || typeof MediaRecorder === "undefined" || !navigator.mediaDevices?.getUserMedia) return null;
+  return pickRecordingType((type) => MediaRecorder.isTypeSupported(type));
+}
+
+function refusal(error: unknown): string {
+  const name = error instanceof DOMException ? error.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return "The microphone is blocked for this page. Allow it in your browser's site settings, then try again.";
+  }
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found on this device.";
+  if (name === "NotReadableError") return "The microphone is in use by something else. Close it there, then try again.";
+  return "Recording couldn't start. Try again.";
+}
+
+interface VoiceStepProps {
+  draft: Draft;
+  dispatch: Dispatch<Action>;
+}
+
+export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
+  const [mode, setMode] = useState<Mode>("idle");
+  const [left, setLeft] = useState<number>(GIFT_LIMITS.voiceSeconds);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [sent, setSent] = useState(0);
+  const session = useRef<Session | null>(null);
+  const meter = useRef<HTMLDivElement>(null);
+  const upload = useRef<AbortController | null>(null);
+  const type = recordingType();
+  const { voice } = draft;
+
+  function release(s: Session) {
+    window.clearInterval(s.timer);
+    cancelAnimationFrame(s.frame);
+    s.stream.getTracks().forEach((track) => track.stop());
+    void s.audio?.close().catch(() => {});
+  }
+
+  // Leaving the step mid-recording throws the recording away and frees the microphone.
+  useEffect(
+    () => () => {
+      const s = session.current;
+      if (s) {
+        s.discard = true;
+        if (s.recorder.state !== "inactive") s.recorder.stop();
+        release(s);
+      }
+      upload.current?.abort();
+    },
+    [],
+  );
+
+  async function finish(blob: Blob, seconds: number) {
+    if (seconds < 1 || blob.size === 0) {
+      setMode("idle");
+      setProblem("That was too short to keep. Hold on a little longer next time.");
+      return;
+    }
+    if (blob.size > GIFT_LIMITS.voiceBytes) {
+      setMode("idle");
+      setProblem(VOICE_PROBLEM.too_large);
+      return;
+    }
+    setMode("sending");
+    setSent(0);
+    const stop = new AbortController();
+    upload.current = stop;
+    const result = await uploadMedia("voice", blob, { signal: stop.signal, onProgress: setSent });
+    if (stop.signal.aborted) return;
+    setMode("idle");
+    if (!result.ok) {
+      setProblem(VOICE_PROBLEM[result.problem]);
+      return;
+    }
+    rememberLocal(result.key, URL.createObjectURL(blob));
+    dispatch({ type: "set-voice", voice: { key: result.key, seconds: Math.min(GIFT_LIMITS.voiceSeconds, Math.max(1, Math.round(seconds * 10) / 10)) } });
+  }
+
+  async function record() {
+    if (!type || mode !== "idle") return;
+    setProblem(null);
+    setMode("asking");
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (error) {
+      setMode("idle");
+      setProblem(refusal(error));
+      return;
+    }
+
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType: type, audioBitsPerSecond: 64_000 });
+    } catch {
+      stream.getTracks().forEach((track) => track.stop());
+      setMode("idle");
+      setProblem("This browser can't record sound here. You can send the box without a voice note.");
+      return;
+    }
+
+    const chunks: Blob[] = [];
+    const s: Session = { recorder, stream, audio: null, frame: 0, timer: 0, started: performance.now(), discard: false };
+    session.current = s;
+
+    // The level meter: how loud the microphone hears things, drawn without re-rendering.
+    try {
+      const audio = new AudioContext();
+      const analyser = audio.createAnalyser();
+      analyser.fftSize = 256;
+      audio.createMediaStreamSource(stream).connect(analyser);
+      const data = new Uint8Array(analyser.fftSize);
+      const draw = () => {
+        analyser.getByteTimeDomainData(data);
+        let peak = 0;
+        for (const v of data) peak = Math.max(peak, Math.abs(v - 128) / 128);
+        meter.current?.style.setProperty("--level", Math.min(1, peak * 1.6).toFixed(3));
+        s.frame = requestAnimationFrame(draw);
+      };
+      s.audio = audio;
+      s.frame = requestAnimationFrame(draw);
+    } catch {
+      // No meter; recording still works.
+    }
+
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    recorder.onstop = () => {
+      const seconds = (performance.now() - s.started) / 1000;
+      release(s);
+      if (session.current === s) session.current = null;
+      if (s.discard) return;
+      void finish(new Blob(chunks, { type: baseType(type) }), seconds);
+    };
+    recorder.onerror = () => {
+      s.discard = true;
+      release(s);
+      session.current = null;
+      setMode("idle");
+      setProblem("The recording stopped unexpectedly. Try again.");
+    };
+
+    setLeft(GIFT_LIMITS.voiceSeconds);
+    s.timer = window.setInterval(() => {
+      const remaining = GIFT_LIMITS.voiceSeconds - (performance.now() - s.started) / 1000;
+      setLeft(Math.max(0, Math.ceil(remaining)));
+      if (remaining <= 0 && recorder.state !== "inactive") recorder.stop();
+    }, 200);
+    s.started = performance.now();
+    recorder.start(500);
+    setMode("recording");
+  }
+
+  function stop() {
+    const s = session.current;
+    if (s && s.recorder.state !== "inactive") s.recorder.stop();
+  }
+
+  const status =
+    mode === "recording"
+      ? `Recording. ${left} seconds left.`
+      : mode === "sending"
+        ? "Saving the recording."
+        : mode === "asking"
+          ? "Waiting for the microphone."
+          : voice
+            ? "Recording saved."
+            : "";
+
+  return (
+    <div className="max-w-[30rem]">
+      <div className="mk-voice" data-mode={mode}>
+        {voice && mode === "idle" ? (
+          <>
+            <p className="font-display text-xl">Your voice note</p>
+            <p className="mt-0.5 text-sm text-ink/70">{clock(voice.seconds)} long</p>
+            <audio className="mk-voice-player" controls preload="metadata" src={mediaUrl(voice.key)} />
+            <div className="mt-4 flex flex-wrap gap-3">
+              {type && (
+                <button type="button" className="btn mk-btn-line mk-btn-small" onClick={() => void record()}>
+                  Record again
+                </button>
+              )}
+              <button type="button" className="mk-link mk-underline-clear" onClick={() => dispatch({ type: "set-voice", voice: null })}>
+                Remove it
+              </button>
+            </div>
+          </>
+        ) : mode === "recording" ? (
+          <>
+            <p className="font-display text-xl">Recording</p>
+            <p className="mk-voice-clock" aria-hidden="true">
+              {clock(left)} <span>left</span>
+            </p>
+            <div ref={meter} className="mk-meter" aria-hidden="true">
+              <span />
+            </div>
+            <button type="button" className="btn btn-ink mt-5" onClick={stop}>
+              Stop and keep it
+            </button>
+          </>
+        ) : mode === "sending" ? (
+          <>
+            <p className="font-display text-xl">Saving it</p>
+            <progress className="mk-progress mt-4" max={1} value={sent} aria-label="Uploading the recording" />
+          </>
+        ) : type ? (
+          <>
+            <p className="font-display text-xl">Say it out loud</p>
+            <p className="mt-1 max-w-[36ch] text-[0.95rem] text-ink/75">
+              Up to {GIFT_LIMITS.voiceSeconds} seconds. You can listen back and record again before anything goes in the box.
+            </p>
+            <button type="button" className="btn btn-ink mt-5" onClick={() => void record()} disabled={mode === "asking"}>
+              {mode === "asking" ? "Waiting for the microphone" : "Start recording"}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="font-display text-xl">Recording isn't available here</p>
+            <p className="mt-1 max-w-[38ch] text-[0.95rem] text-ink/75">
+              This browser can't record sound on this page. Try Chrome, Safari or Firefox on a phone or computer with a microphone. The
+              box can be sent without a voice note.
+            </p>
+          </>
+        )}
+      </div>
+
+      {problem && (
+        <p className="mk-felt-error" role="alert">
+          {problem}
+        </p>
+      )}
+
+      {voice && (
+        <div className="mk-on-dark mt-7 max-w-[24rem]">
+          <Field
+            id="voice-title"
+            label="A name for it (optional)"
+            labelClassName="mk-label mk-label-dark"
+            value={draft.voiceTitle}
+            max={GIFT_LIMITS.mediaTitle}
+            onChange={(value) => dispatch({ type: "text", field: "voiceTitle", value })}
+            inputClassName="mk-dark-input font-display"
+            placeholder="A message from me"
+          />
+        </div>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {status}
+      </p>
+    </div>
+  );
+}

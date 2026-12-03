@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseEventData, toGenerateEvent } from "../../src/make/events";
-import { LETTER, gift } from "./fixtures";
+import type { LetterObject } from "../../shared/gift";
+import { drafted as gift } from "./fixtures";
+
+const LETTER: LetterObject = { type: "letter", id: "letter1", body: "Dear Noor. Thank you.", signoff: "Love, Sam" };
 
 describe("toGenerateEvent", () => {
   it("accepts every event type in the contract", () => {

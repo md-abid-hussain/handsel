@@ -1,82 +1,98 @@
 import { describe, expect, it } from "vitest";
 import { GIFT_LIMITS } from "../../shared/gift";
-import { cleanGift, giftErrors, inputErrors } from "../../src/make/validate";
-import { COUPONS, LETTER, MUSICBOX, gift, ticket } from "./fixtures";
+import { STEPS, toLocalTime } from "../../src/make/draft";
+import { aboutError, firstProblemStep, pickedPhrase, readyGift, stepErrors } from "../../src/make/validate";
+import { full, named, ticket } from "./fixtures";
 
-describe("inputErrors", () => {
-  it("is empty when everything is filled in", () => {
-    expect(inputErrors({ to: "Noor", from: "Sam", about: "My sister" })).toEqual({});
+const NOW = new Date(2026, 11, 3, 12, 0);
+const later = (hours: number) => toLocalTime(new Date(NOW.getTime() + hours * 3600_000));
+
+describe("stepErrors", () => {
+  it("asks for both names on the first step", () => {
+    expect(stepErrors(named({ to: "", from: " " }), "who")).toEqual({ to: "Write who it's for", from: "Write who it's from" });
+    expect(stepErrors(named(), "who")).toEqual({});
   });
 
-  it("says what to write in each empty field", () => {
-    expect(inputErrors({ to: "", from: " ", about: "" })).toEqual({
-      to: "Write who it's for",
-      from: "Write who it's from",
-      about: "Write a few words about them",
+  it("lets every optional step be left empty", () => {
+    for (const step of ["letter", "photos", "voice", "promises", "present", "wrapping"] as const) {
+      expect(stepErrors(named(), step, NOW)).toEqual({});
+    }
+  });
+
+  it("wants two promises or none, and a heading when there are some", () => {
+    expect(stepErrors(named({ promises: ["Just one", ""] }), "promises")).toHaveProperty("promises");
+    expect(stepErrors(named({ promises: ["One", "Two"] }), "promises")).toEqual({ promisesTitle: "Give the promises a heading" });
+    expect(stepErrors(named({ promises: ["One", "", "Two"], promisesTitle: "Mine" }), "promises")).toEqual({});
+  });
+
+  it("checks tickets that have been started and ignores blank ones", () => {
+    const blank = ticket("tick0", { title: "", code: "" });
+    const draft = named({
+      tickets: [blank, ticket("tick1", { title: "", url: "example.com/x", lock: "question", question: "", answer: " ?! " })],
     });
+    expect(stepErrors(draft, "present")).toEqual({
+      "tick1.title": "Say what it is",
+      "tick1.url": "Links need to start with https://",
+      "tick1.question": "Write the question they'll be asked",
+      "tick1.answer": "Write the answer that opens it",
+    });
+    const fine = named({ tickets: [ticket("tick1", { url: "https://example.com/x", lock: "question", question: "Where?", answer: "Rosa's" })] });
+    expect(stepErrors(fine, "present")).toEqual({});
   });
 
-  it("asks for more than a couple of letters about them", () => {
-    expect(inputErrors({ to: "Noor", from: "Sam", about: "hi" }).about).toBe("Write a few words about them");
+  it("wants an open-on time that is ahead, and within a year", () => {
+    expect(stepErrors(named({ openAt: later(-1) }), "wrapping", NOW)).toHaveProperty("openAt");
+    expect(stepErrors(named({ openAt: later(24 * 400) }), "wrapping", NOW)).toHaveProperty("openAt");
+    expect(stepErrors(named({ openAt: "soon" }), "wrapping", NOW)).toHaveProperty("openAt");
+    expect(stepErrors(named({ openAt: later(48) }), "wrapping", NOW)).toEqual({});
   });
 
-  it("says how long things may be", () => {
-    const errors = inputErrors({ to: "n".repeat(GIFT_LIMITS.name + 1), from: "Sam", about: "a".repeat(GIFT_LIMITS.about + 1) });
-    expect(errors.to).toBe(`Keep the name to ${GIFT_LIMITS.name} characters`);
-    expect(errors.about).toBe(`Keep it to ${GIFT_LIMITS.about} characters`);
+  it("will not send an empty box", () => {
+    expect(stepErrors(named(), "send")).toHaveProperty("box");
+    expect(stepErrors(full(), "send")).toEqual({});
   });
 });
 
-describe("giftErrors", () => {
-  it("is empty for a valid box", () => {
-    expect(giftErrors(gift())).toEqual({});
-  });
-
-  it("puts each problem next to the field that caused it", () => {
-    const box = gift({
-      to: "",
-      objects: [
-        { ...LETTER, body: "  " },
-        { ...COUPONS, title: "", promises: ["Tea", ""] },
-        { ...MUSICBOX, title: "" },
-        ticket("t0000001", { title: "", url: "www.example.com" }),
-      ],
-    });
-    expect(giftErrors(box)).toEqual({
-      to: "Write who it's for",
-      "letter1.body": "The letter needs a few words",
-      "coupons1.title": "Give the promises a heading",
-      "coupons1.promises.1": "Write a promise here, or remove this one",
-      "musicbox1.title": "Give the music box a name",
-      "t0000001.title": "Give the ticket a title",
-      "t0000001.url": "Links need to start with https://",
-    });
-  });
-
-  it("accepts an empty link or an https one, and refuses plain http", () => {
-    expect(giftErrors(gift({ objects: [ticket("t0000001", { url: "https://example.com/x" })] }))).toEqual({});
-    expect(giftErrors(gift({ objects: [ticket("t0000001", { url: "" })] }))).toEqual({});
-    expect(giftErrors(gift({ objects: [ticket("t0000001", { url: "http://example.com" })] }))["t0000001.url"]).toBe(
-      "Links need to start with https://",
-    );
-  });
-
-  it("asks for something in the box", () => {
-    expect(giftErrors(gift({ objects: [] }))).toEqual({ objects: "Put at least one thing in the box" });
-  });
-
-  it("explains too many of one kind", () => {
-    expect(giftErrors(gift({ objects: [LETTER, { ...LETTER, id: "letter2" }] })).objects).toBe(
-      "There are too many of one kind of thing in the box",
-    );
+describe("firstProblemStep", () => {
+  it("finds the earliest step that needs fixing", () => {
+    expect(firstProblemStep(full(), NOW)).toBeNull();
+    expect(firstProblemStep(full({ to: "" }), NOW)).toBe("who");
+    expect(firstProblemStep(full({ promises: ["One", ""] }), NOW)).toBe("promises");
+    expect(firstProblemStep(named(), NOW)).toBe("send");
+    expect(STEPS).toContain(firstProblemStep(named(), NOW));
   });
 });
 
-describe("cleanGift", () => {
-  it("trims text for sending, and refuses an invalid box", () => {
-    const clean = cleanGift(gift({ to: "  Noor ", objects: [{ ...LETTER, signoff: " Love " }] }));
-    expect(clean?.to).toBe("Noor");
-    expect(clean?.objects[0]).toMatchObject({ signoff: "Love" });
-    expect(cleanGift(gift({ objects: [] }))).toBeNull();
+describe("readyGift", () => {
+  it("gives the box and its answers when everything is in order", () => {
+    const ready = readyGift(full());
+    expect(ready?.gift.objects).toHaveLength(6);
+    expect(ready?.answers).toEqual({ tick2: "Rosa's" });
+  });
+
+  it("gives nothing for a box the server would refuse", () => {
+    expect(readyGift(named())).toBeNull();
+    expect(readyGift(full({ to: "" }))).toBeNull();
+    expect(readyGift(full({ promises: ["Only one", ""] }))).toBeNull();
+  });
+});
+
+describe("aboutError", () => {
+  it("wants a few words before a draft is asked for", () => {
+    expect(aboutError("")).toBeTruthy();
+    expect(aboutError(" a ")).toBeTruthy();
+    expect(aboutError("My sister, loves bread")).toBeUndefined();
+    expect(aboutError("x".repeat(GIFT_LIMITS.about + 1))).toBeTruthy();
+  });
+});
+
+describe("pickedPhrase", () => {
+  it("reads a selection as words that could be underlined", () => {
+    const body = "Dear Noor,\n\nThank you for everything, and I mean absolutely every single last bit of it.";
+    expect(pickedPhrase(body, 12, 21)).toEqual({ ok: true, phrase: "Thank you" });
+    expect(pickedPhrase(body, 21, 12)).toEqual({ ok: true, phrase: "Thank you" });
+    expect(pickedPhrase(body, 5, 5)).toEqual({ ok: false, why: "none" });
+    expect(pickedPhrase(body, 0, 20)).toEqual({ ok: false, why: "lines" });
+    expect(pickedPhrase(body, 12, body.length)).toEqual({ ok: false, why: "long" });
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { emptyDraft, reducer } from "../../src/make/draft";
 import { DRAFT_KEY, clearDraft, loadDraft, saveDraft, type DraftStorage } from "../../src/make/storage";
-import { COUPONS, editing, gift } from "./fixtures";
+import { TUNE, full, named } from "./fixtures";
 
 function fakeStorage(): DraftStorage & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -26,52 +26,48 @@ const broken: DraftStorage = {
 };
 
 describe("draft storage", () => {
-  it("round-trips a draft", () => {
+  it("round-trips an empty draft and a full one, uploads included", () => {
     const storage = fakeStorage();
-    const draft = editing({ rerollsUsed: 2, removed: { object: COUPONS, index: 1 } });
-    saveDraft(storage, draft);
-    expect(storage.data.has(DRAFT_KEY)).toBe(true);
-    expect(loadDraft(storage)).toEqual(draft);
+    for (const draft of [emptyDraft("Sam"), full({ step: "wrapping", openAt: "2027-01-05T09:30", spareTune: TUNE, usedAi: true, draftsUsed: 2 })]) {
+      saveDraft(storage, draft);
+      expect(storage.data.has(DRAFT_KEY)).toBe(true);
+      expect(loadDraft(storage)).toEqual(draft);
+    }
   });
 
   it("keeps a box that is mid-edit and not yet valid", () => {
     const storage = fakeStorage();
-    const draft = editing({ gift: gift({ objects: [{ ...COUPONS, title: "", promises: ["", "", "", ""] }] }) });
+    const draft = named({ promises: ["only one", ""], to: "" });
     saveDraft(storage, draft);
     expect(loadDraft(storage)).toEqual(draft);
   });
 
-  it("brings back an interrupted stream as dropped", () => {
+  it("comes back without a draft that was being written", () => {
     const storage = fakeStorage();
-    saveDraft(storage, reducer(emptyDraft(), { type: "start-making" }));
-    const loaded = loadDraft(storage);
-    expect(loaded?.build?.status).toBe("error");
-    expect(loaded?.build?.error?.code).toBe("dropped");
+    saveDraft(storage, reducer(named({ about: "My sister" }), { type: "start-draft", target: "letter" }));
+    expect(loadDraft(storage)?.drafting).toBeNull();
   });
 
-  it("returns null for nothing, junk or the wrong shape", () => {
+  it("ignores anything it does not recognise, including the old one-page draft", () => {
     const storage = fakeStorage();
     expect(loadDraft(storage)).toBeNull();
-    storage.setItem(DRAFT_KEY, "{not json");
+    storage.setItem(DRAFT_KEY, "not json");
     expect(loadDraft(storage)).toBeNull();
-    storage.setItem(DRAFT_KEY, JSON.stringify({ v: 2, stage: "edit" }));
+    storage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, stage: "edit", inputs: { to: "", from: "", about: "" } }));
     expect(loadDraft(storage)).toBeNull();
-    storage.setItem(DRAFT_KEY, JSON.stringify({ ...editing(), stage: "dancing" }));
+    storage.setItem(DRAFT_KEY, JSON.stringify({ ...emptyDraft(), step: "nowhere" }));
     expect(loadDraft(storage)).toBeNull();
   });
 
-  it("copes with no storage, or storage that throws", () => {
-    expect(loadDraft(null)).toBeNull();
-    expect(() => saveDraft(null, emptyDraft())).not.toThrow();
-    expect(loadDraft(broken)).toBeNull();
-    expect(() => saveDraft(broken, emptyDraft())).not.toThrow();
-    expect(() => clearDraft(broken)).not.toThrow();
-  });
-
-  it("clears the draft", () => {
+  it("clears, and never throws when storage is missing or blocked", () => {
     const storage = fakeStorage();
     saveDraft(storage, emptyDraft());
     clearDraft(storage);
     expect(loadDraft(storage)).toBeNull();
+    expect(loadDraft(null)).toBeNull();
+    expect(loadDraft(broken)).toBeNull();
+    expect(() => saveDraft(broken, emptyDraft())).not.toThrow();
+    expect(() => saveDraft(null, emptyDraft())).not.toThrow();
+    expect(() => clearDraft(broken)).not.toThrow();
   });
 });

@@ -13,6 +13,11 @@ export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 let mockFetch: Promise<Fetch> | null = null;
 
+/** True in development when the address has `?mock`: nothing leaves the browser. */
+export function isMock(): boolean {
+  return import.meta.env.DEV && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("mock") !== null;
+}
+
 async function pickFetch(): Promise<Fetch> {
   if (import.meta.env.DEV) {
     const variant = new URLSearchParams(window.location.search).get("mock");
@@ -102,13 +107,13 @@ export async function streamEvents(
 
 export type SaveResult = { ok: true; id: string } | { ok: false; reason: "offline" | "busy" | "refused" | "server" };
 
-export async function saveGift(gift: Gift, signal: AbortSignal): Promise<SaveResult> {
+export async function saveGift(gift: Gift, answers: Record<string, string>, signal: AbortSignal): Promise<SaveResult> {
   try {
     const doFetch = await pickFetch();
     const response = await doFetch(GIFT_API.gifts, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ gift }),
+      body: JSON.stringify(Object.keys(answers).length > 0 ? { gift, answers } : { gift }),
       signal,
     });
     if (response.status === 429) return { ok: false, reason: "busy" };

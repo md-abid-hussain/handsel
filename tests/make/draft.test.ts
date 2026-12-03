@@ -1,342 +1,285 @@
 import { describe, expect, it } from "vitest";
-import { GIFT_LIMITS, type GenerateEvent, type GiftObject } from "../../shared/gift";
+import { GIFT_LIMITS, Gift, SaveGiftRequest } from "../../shared/gift";
 import {
+  DRAFTS_MAX,
+  STEPS,
+  buildGift,
+  canAddPhoto,
   canAddTicket,
-  canReroll,
+  canDraft,
   emptyDraft,
+  isBlankTicket,
   newObjectId,
+  parseLocalTime,
   reducer,
-  rerollsLeft,
   settleAfterLoad,
-  type Action,
+  stepAfter,
+  stepBefore,
+  stepNumber,
+  toLocalTime,
   type Draft,
 } from "../../src/make/draft";
-import { COUPONS, LETTER, MUSICBOX, TUNE, WRAPPING, editing, gift, ticket } from "./fixtures";
+import { KEY_A, KEY_B, KEY_V, TUNE, drafted, full, named, ticket } from "./fixtures";
 
-function run(state: Draft, actions: Action[]): Draft {
-  return actions.reduce(reducer, state);
-}
-
-const buildEvent = (event: GenerateEvent): Action => ({ type: "build-event", event });
-const rerollEvent = (event: GenerateEvent): Action => ({ type: "reroll-event", event });
-
-function objectOf<T extends GiftObject["type"]>(draft: Draft, type: T): Extract<GiftObject, { type: T }> {
-  const found = draft.gift?.objects.find((o) => o.type === type);
-  if (!found) throw new Error(`no ${type}`);
-  return found as Extract<GiftObject, { type: T }>;
-}
-
-describe("making a box", () => {
-  const started = (): Draft =>
-    run(emptyDraft(), [
-      { type: "input", field: "to", value: "Noor" },
-      { type: "input", field: "from", value: "Sam" },
-      { type: "input", field: "about", value: "My sister." },
-      { type: "start-making" },
-    ]);
-
-  it("applies every event type in order", () => {
-    const tuned = { ...WRAPPING, tune: TUNE };
-    const done = gift({ wrapping: tuned });
-    const draft = run(started(), [
-      buildEvent({ type: "step", step: "wrapping", status: "started" }),
-      buildEvent({ type: "wrapping", wrapping: WRAPPING }),
-      buildEvent({ type: "step", step: "wrapping", status: "done" }),
-      buildEvent({ type: "step", step: "letter", status: "started" }),
-      buildEvent({ type: "letter-delta", text: "Dear " }),
-      buildEvent({ type: "letter-delta", text: "Noor," }),
-      buildEvent({ type: "object", object: LETTER }),
-      buildEvent({ type: "step", step: "letter", status: "done" }),
-      buildEvent({ type: "object", object: COUPONS }),
-      buildEvent({ type: "wrapping", wrapping: tuned }),
-      buildEvent({ type: "object", object: MUSICBOX }),
-    ]);
-    expect(draft.stage).toBe("making");
-    expect(draft.build?.steps).toEqual({ wrapping: "done", letter: "done", coupons: "waiting", tune: "waiting" });
-    expect(draft.build?.letter).toBe("Dear Noor,");
-    expect(draft.build?.wrapping).toEqual(tuned);
-    expect(draft.build?.objects.map((o) => o.id)).toEqual(["letter1", "coupons1", "musicbox1"]);
-    expect(draft.gift).toBeNull();
-
-    const finished = reducer(draft, buildEvent({ type: "done", gift: done, source: "model" }));
-    expect(finished.build?.status).toBe("done");
-    expect(finished.build?.source).toBe("model");
-    expect(finished.gift).toEqual(done);
-    expect(finished.rerollsUsed).toBe(0);
+describe("the steps", () => {
+  it("run in order from the names to sending", () => {
+    expect(STEPS[0]).toBe("who");
+    expect(STEPS[STEPS.length - 1]).toBe("send");
+    expect(stepNumber("photos")).toBe(3);
+    expect(stepAfter("who")).toBe("letter");
+    expect(stepAfter("send")).toBeNull();
+    expect(stepBefore("who")).toBeNull();
+    expect(stepBefore("send")).toBe("wrapping");
   });
 
-  it("replaces an object that arrives again with the same id", () => {
-    const changed = { ...LETTER, body: "A new letter" };
-    const draft = run(started(), [buildEvent({ type: "object", object: LETTER }), buildEvent({ type: "object", object: changed })]);
-    expect(draft.build?.objects).toEqual([changed]);
-  });
-
-  it("records an error from the server", () => {
-    const draft = reducer(started(), buildEvent({ type: "error", code: "rate_limited", message: "Slow down" }));
-    expect(draft.build?.status).toBe("error");
-    expect(draft.build?.error).toEqual({ code: "rate_limited", message: "Slow down" });
-  });
-
-  it("records a dropped connection", () => {
-    const draft = reducer(started(), { type: "build-failed", error: { code: "dropped", message: "" } });
-    expect(draft.build?.status).toBe("error");
-    expect(draft.build?.error?.code).toBe("dropped");
-  });
-
-  it("ignores events once stopped, and keeps the earlier box", () => {
-    const before = editing({ stage: "describe" });
-    const stopped = run(before, [{ type: "start-making" }, { type: "stop-making" }]);
-    expect(stopped.build?.status).toBe("stopped");
-    const later = run(stopped, [
-      buildEvent({ type: "letter-delta", text: "late" }),
-      buildEvent({ type: "done", gift: gift({ to: "Someone else" }), source: "model" }),
-    ]);
-    expect(later.build?.letter).toBe("");
-    expect(later.gift).toEqual(before.gift);
-  });
-
-  it("stops the build when the giver leaves the making stage", () => {
-    const draft = reducer(started(), { type: "go", stage: "describe" });
-    expect(draft.stage).toBe("describe");
-    expect(draft.build?.status).toBe("stopped");
-  });
-
-  it("a new box resets fresh versions, undo and the sent link", () => {
-    const old = editing({ rerollsUsed: 4, sentId: "abcdefghjk", removed: { object: MUSICBOX, index: 2 } });
-    const draft = run(old, [{ type: "start-making" }, buildEvent({ type: "done", gift: gift({ to: "Dad" }), source: "template" })]);
-    expect(draft.rerollsUsed).toBe(0);
-    expect(draft.removed).toBeNull();
-    expect(draft.sentId).toBeNull();
-    expect(draft.inputs.to).toBe("Dad");
+  it("can be moved between freely", () => {
+    const draft = reducer(named(), { type: "go", step: "wrapping" });
+    expect(draft.step).toBe("wrapping");
+    expect(reducer(draft, { type: "go", step: "wrapping" })).toBe(draft);
+    expect(reducer(draft, { type: "go", step: "nowhere" as never })).toBe(draft);
   });
 });
 
-describe("inputs and stages", () => {
-  it("truncates inputs to their limits", () => {
-    const draft = run(emptyDraft(), [
-      { type: "input", field: "to", value: "x".repeat(50) },
-      { type: "input", field: "about", value: "y".repeat(500) },
-    ]);
-    expect(draft.inputs.to).toHaveLength(GIFT_LIMITS.name);
-    expect(draft.inputs.about).toHaveLength(GIFT_LIMITS.about);
+describe("text", () => {
+  it("is kept within its limits", () => {
+    const draft = reducer(emptyDraft(), { type: "text", field: "to", value: "x".repeat(60) });
+    expect(draft.to).toHaveLength(GIFT_LIMITS.name);
+    const letter = reducer(draft, { type: "letter", field: "body", value: "y".repeat(900) });
+    expect(letter.letter.body).toHaveLength(GIFT_LIMITS.letterBody);
   });
 
-  it("keeps the names on the box in step with the inputs", () => {
-    const draft = reducer(editing(), { type: "input", field: "to", value: "Noorie" });
-    expect(draft.gift?.to).toBe("Noorie");
-    expect(draft.inputs.to).toBe("Noorie");
-  });
-
-  it("only goes to stages that have what they need", () => {
-    expect(reducer(emptyDraft(), { type: "go", stage: "edit" }).stage).toBe("describe");
-    expect(reducer(emptyDraft(), { type: "go", stage: "making" }).stage).toBe("describe");
-    expect(reducer(editing(), { type: "go", stage: "send" }).stage).toBe("send");
-  });
-
-  it("reset starts again but remembers who it is from", () => {
-    const draft = reducer(editing(), { type: "reset" });
-    expect(draft).toEqual(emptyDraft("Sam"));
+  it("sets and clears the underlined words", () => {
+    let draft = reducer(full(), { type: "set-underline", phrase: "  Dear   Noor " });
+    expect(draft.letter.underline).toBe("Dear Noor");
+    draft = reducer(draft, { type: "set-underline", phrase: null });
+    expect(draft.letter.underline).toBe("");
+    expect(reducer(draft, { type: "set-underline", phrase: "" })).toBe(draft);
   });
 });
 
-describe("editing", () => {
-  it("edits text within its limit, and ignores unknown fields", () => {
-    let draft = reducer(editing(), { type: "edit-text", id: "letter1", field: "body", value: "z".repeat(700) });
-    expect(objectOf(draft, "letter").body).toHaveLength(GIFT_LIMITS.letterBody);
-    const before = draft;
-    draft = reducer(draft, { type: "edit-text", id: "letter1", field: "id", value: "hacked" });
-    expect(draft).toBe(before);
-    draft = reducer(draft, { type: "edit-text", id: "nope", field: "body", value: "x" });
-    expect(draft).toBe(before);
+describe("photos", () => {
+  it("are added by key, captioned, reordered and removed", () => {
+    let draft = reducer(named(), { type: "add-photo", id: "p1", key: KEY_A });
+    draft = reducer(draft, { type: "add-photo", id: "p2", key: KEY_B });
+    draft = reducer(draft, { type: "photo-caption", id: "p2", value: "c".repeat(200) });
+    expect(draft.photos[1]?.caption).toHaveLength(GIFT_LIMITS.photoCaption);
+    draft = reducer(draft, { type: "move-photo", id: "p2", by: -1 });
+    expect(draft.photos.map((p) => p.id)).toEqual(["p2", "p1"]);
+    expect(reducer(draft, { type: "move-photo", id: "p2", by: -1 })).toBe(draft);
+    draft = reducer(draft, { type: "remove-photo", id: "p2" });
+    expect(draft.photos.map((p) => p.id)).toEqual(["p1"]);
   });
 
-  it("edits, adds and removes promises within the limits", () => {
-    let draft = reducer(editing(), { type: "edit-promise", id: "coupons1", index: 1, value: "A short walk" });
-    expect(objectOf(draft, "coupons").promises[1]).toBe("A short walk");
+  it("refuse a bad key, a repeat, and a fifth", () => {
+    const draft = reducer(named(), { type: "add-photo", id: "p1", key: KEY_A });
+    expect(reducer(draft, { type: "add-photo", id: "p9", key: "short" })).toBe(draft);
+    expect(reducer(draft, { type: "add-photo", id: "p9", key: KEY_A })).toBe(draft);
+    let box = named();
+    for (let i = 0; i < 6; i++) box = reducer(box, { type: "add-photo", id: `p${i}`, key: `${i}`.repeat(20) });
+    expect(box.photos).toHaveLength(GIFT_LIMITS.photosMax);
+    expect(canAddPhoto(box)).toBe(false);
+    expect(canAddPhoto(named(), GIFT_LIMITS.photosMax)).toBe(false);
+  });
+});
 
-    draft = run(draft, [{ type: "add-promise", id: "coupons1" }, { type: "add-promise", id: "coupons1" }]);
-    expect(objectOf(draft, "coupons").promises).toHaveLength(GIFT_LIMITS.promisesMax);
-
-    draft = run(draft, [
-      { type: "remove-promise", id: "coupons1", index: 0 },
-      { type: "remove-promise", id: "coupons1", index: 0 },
-      { type: "remove-promise", id: "coupons1", index: 0 },
-    ]);
-    expect(objectOf(draft, "coupons").promises).toHaveLength(GIFT_LIMITS.promisesMin);
+describe("the voice note", () => {
+  it("is set and removed", () => {
+    let draft = reducer(named(), { type: "set-voice", voice: { key: KEY_V, seconds: 20 } });
+    expect(draft.voice).toEqual({ key: KEY_V, seconds: 20 });
+    draft = reducer(draft, { type: "set-voice", voice: null });
+    expect(draft.voice).toBeNull();
   });
 
-  it("takes an object out and puts it back where it was", () => {
-    const removed = reducer(editing(), { type: "remove-object", id: "coupons1" });
-    expect(removed.gift?.objects.map((o) => o.type)).toEqual(["letter", "musicbox"]);
-    expect(removed.removed).toEqual({ object: COUPONS, index: 1 });
-    const back = reducer(removed, { type: "undo-remove" });
-    expect(back.gift?.objects.map((o) => o.type)).toEqual(["letter", "coupons", "musicbox"]);
-    expect(back.removed).toBeNull();
+  it("refuses a recording under a second or with a bad key", () => {
+    const draft = named();
+    expect(reducer(draft, { type: "set-voice", voice: { key: KEY_V, seconds: 0.4 } })).toBe(draft);
+    expect(reducer(draft, { type: "set-voice", voice: { key: "nope", seconds: 9 } })).toBe(draft);
+  });
+});
+
+describe("promises", () => {
+  it("stay between the fewest and the most", () => {
+    let draft = named();
+    expect(draft.promises).toHaveLength(GIFT_LIMITS.promisesMin);
+    expect(reducer(draft, { type: "remove-promise", index: 0 })).toBe(draft);
+    for (let i = 0; i < 5; i++) draft = reducer(draft, { type: "add-promise" });
+    expect(draft.promises).toHaveLength(GIFT_LIMITS.promisesMax);
+    draft = reducer(draft, { type: "promise", index: 1, value: "Line one\nline two" });
+    expect(draft.promises[1]).toBe("Line one line two");
+    draft = reducer(draft, { type: "remove-promise", index: 0 });
+    expect(draft.promises[0]).toBe("Line one line two");
+  });
+});
+
+describe("tickets", () => {
+  it("are added up to the limit, edited, locked and removed", () => {
+    let draft = reducer(named(), { type: "add-ticket", id: "tick1" });
+    draft = reducer(draft, { type: "add-ticket", id: "tick2" });
+    expect(canAddTicket(draft)).toBe(false);
+    expect(reducer(draft, { type: "add-ticket", id: "tick3" })).toBe(draft);
+    draft = reducer(draft, { type: "ticket", id: "tick1", field: "title", value: "Seats" });
+    draft = reducer(draft, { type: "ticket-lock", id: "tick1", lock: "question" });
+    expect(draft.tickets[0]).toMatchObject({ title: "Seats", lock: "question" });
+    draft = reducer(draft, { type: "remove-ticket", id: "tick1" });
+    expect(draft.tickets.map((t) => t.id)).toEqual(["tick2"]);
   });
 
-  it("only remembers the last thing taken out", () => {
-    const draft = run(editing(), [
-      { type: "remove-object", id: "letter1" },
-      { type: "remove-object", id: "musicbox1" },
-      { type: "undo-remove" },
-    ]);
-    expect(draft.gift?.objects.map((o) => o.type)).toEqual(["coupons", "musicbox"]);
+  it("count as blank until something is typed", () => {
+    expect(isBlankTicket(ticket("t1", { title: "", code: "" }))).toBe(true);
+    expect(isBlankTicket(ticket("t1", { title: "", code: "X" }))).toBe(false);
+  });
+});
+
+describe("wrapping", () => {
+  it("remembers that the giver chose, but the table is not part of that", () => {
+    let draft = reducer(named(), { type: "set-backdrop", backdrop: "oak" });
+    expect(draft.wrapping.backdrop).toBe("oak");
+    expect(draft.wrappingChosen).toBe(false);
+    draft = reducer(draft, { type: "set-paper", paper: "dots" });
+    expect(draft.wrappingChosen).toBe(true);
+    expect(reducer(draft, { type: "set-backdrop", backdrop: "neon" as never })).toBe(draft);
   });
 
-  it("will not put something back when the box is full", () => {
-    const full = editing({
-      gift: gift({ objects: [LETTER, COUPONS, MUSICBOX, ticket("t0000001"), ticket("t0000002")] }),
+  it("keeps a drafted tune aside while a ready-made melody is tried", () => {
+    let draft = named({ wrapping: { paper: "stars", ribbon: "navy", melody: "lullaby", tune: TUNE } });
+    draft = reducer(draft, { type: "set-melody", melody: "wistful" });
+    expect(draft.wrapping).toMatchObject({ melody: "wistful", tune: null });
+    expect(draft.spareTune).toEqual(TUNE);
+    draft = reducer(draft, { type: "set-melody", melody: "written" });
+    expect(draft.wrapping.tune).toEqual(TUNE);
+    expect(draft.spareTune).toBeNull();
+    const plain = named();
+    expect(reducer(plain, { type: "set-melody", melody: "written" })).toBe(plain);
+    expect(reducer(plain, { type: "set-melody", melody: "lullaby" })).toBe(plain);
+  });
+});
+
+describe("drafting", () => {
+  const start = (draft: Draft, target: "letter" | "promises" = "letter") => reducer(draft, { type: "start-draft", target });
+
+  it("writes the letter as it arrives, then fills in the letter, promises and wrapping", () => {
+    let draft = start(named({ about: "My sister" }));
+    draft = reducer(draft, { type: "draft-event", event: { type: "letter-delta", text: "Dear " } });
+    draft = reducer(draft, { type: "draft-event", event: { type: "letter-delta", text: "Noor" } });
+    expect(draft.drafting?.letter).toBe("Dear Noor");
+    expect(reducer(draft, { type: "letter", field: "body", value: "mine" })).toBe(draft);
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift: drafted(), source: "model" } });
+    expect(draft.drafting).toBeNull();
+    expect(draft.letter).toEqual({ body: "Dear Noor,\n\nYou hum when you cook.", signoff: "Love, Sam", underline: "You hum" });
+    expect(draft.promises).toEqual(["A slow breakfast", "An afternoon off", "The last slice"]);
+    expect(draft.promisesTitle).toBe("Good any time");
+    expect(draft.wrapping).toMatchObject({ paper: "dots", ribbon: "navy", melody: "wistful", tune: TUNE });
+    expect(draft.usedAi).toBe(true);
+    expect(draft.draftsUsed).toBe(1);
+    expect(draft.letterBefore).toBeNull();
+  });
+
+  it("never overrides what the giver wrote or chose, and can put their letter back", () => {
+    let draft = named({
+      letter: { body: "My own words", signoff: "S", underline: "" },
+      promises: ["Mine one", "Mine two"],
+      promisesTitle: "Mine",
     });
-    let draft = run(full, [{ type: "remove-object", id: "t0000001" }, { type: "add-ticket", id: "t0000003" }]);
-    draft = reducer(draft, { type: "undo-remove" });
-    expect(draft.gift?.objects.filter((o) => o.type === "ticket").map((o) => o.id)).toEqual(["t0000002", "t0000003"]);
-    expect(draft.removed).toBeNull();
+    draft = reducer(draft, { type: "set-ribbon", ribbon: "blush" });
+    draft = reducer(draft, { type: "set-backdrop", backdrop: "oak" });
+    draft = start(draft);
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift: drafted(), source: "model" } });
+    expect(draft.letter.body).toContain("You hum");
+    expect(draft.promises).toEqual(["Mine one", "Mine two"]);
+    expect(draft.wrapping).toMatchObject({ ribbon: "blush", paper: "confetti", backdrop: "oak" });
+    expect(draft.letterBefore?.body).toBe("My own words");
+    draft = reducer(draft, { type: "undo-draft" });
+    expect(draft.letter.body).toBe("My own words");
+    expect(draft.letterBefore).toBeNull();
   });
 
-  it("adds tickets up to the limit, with valid unique ids", () => {
-    let draft = reducer(editing(), { type: "add-ticket", id: "BAD ID" });
-    expect(canAddTicket(draft.gift)).toBe(true);
-    expect(draft.gift?.objects).toHaveLength(3);
-    draft = run(draft, [
-      { type: "add-ticket", id: "t0000001" },
-      { type: "add-ticket", id: "t0000001" },
-      { type: "add-ticket", id: "t0000002" },
-      { type: "add-ticket", id: "t0000003" },
-    ]);
-    const tickets = draft.gift?.objects.filter((o) => o.type === "ticket") ?? [];
-    expect(tickets.map((t) => t.id)).toEqual(["t0000001", "t0000002"]);
-    expect(tickets[0]).toEqual({ type: "ticket", id: "t0000001", title: "", detail: "", code: "", url: "", when: "" });
-    expect(canAddTicket(draft.gift)).toBe(false);
+  it("drafts only the promises when only they were asked for", () => {
+    let draft = named({ letter: { body: "My own words", signoff: "", underline: "" }, promises: ["Old", "Older"] });
+    draft = start(draft, "promises");
+    draft = reducer(draft, { type: "draft-event", event: { type: "letter-delta", text: "ignored" } });
+    expect(draft.drafting?.letter).toBe("");
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift: drafted(), source: "template" } });
+    expect(draft.letter.body).toBe("My own words");
+    expect(draft.promises).toHaveLength(3);
   });
 
-  it("stops adding when the box holds as many things as it can", () => {
-    const six = [LETTER, COUPONS, MUSICBOX, ticket("t0000001"), ticket("t0000002")];
-    expect(canAddTicket(gift({ objects: six }))).toBe(false);
+  it("keeps the giver's work when a draft fails or is stopped", () => {
+    const mine = named({ letter: { body: "Mine", signoff: "", underline: "" } });
+    let draft = start(mine);
+    draft = reducer(draft, { type: "draft-event", event: { type: "error", code: "declined", message: "" } });
+    expect(draft.drafting).toMatchObject({ status: "error", error: { code: "declined" } });
+    expect(draft.letter.body).toBe("Mine");
+    expect(draft.draftsUsed).toBe(0);
+    draft = reducer(draft, { type: "dismiss-draft" });
+    expect(draft.drafting).toBeNull();
+    let dropped = reducer(start(mine), { type: "draft-failed", error: { code: "dropped", message: "" } });
+    expect(dropped.drafting?.status).toBe("error");
+    dropped = reducer(start(mine), { type: "stop-draft" });
+    expect(dropped).toEqual(mine);
   });
 
-  it("chooses paper and ribbon from the shared sets only", () => {
-    let draft = run(editing(), [
-      { type: "set-paper", paper: "boughs" },
-      { type: "set-ribbon", ribbon: "blush" },
-    ]);
-    expect(draft.gift?.wrapping).toMatchObject({ paper: "boughs", ribbon: "blush" });
-    draft = reducer(draft, { type: "set-paper", paper: "plaid" as never });
-    expect(draft.gift?.wrapping.paper).toBe("boughs");
+  it("has a ceiling, and one draft at a time", () => {
+    const running = start(named());
+    expect(canDraft(running)).toBe(false);
+    expect(start(running)).toBe(running);
+    const spent = named({ draftsUsed: DRAFTS_MAX });
+    expect(canDraft(spent)).toBe(false);
+    expect(start(spent)).toBe(spent);
   });
 
-  it("makes new ticket ids that fit the schema", () => {
-    let seed = 0;
-    const id = newObjectId(() => (seed = (seed + 0.37) % 1));
-    expect(id).toMatch(/^[a-z0-9]{4,12}$/);
-  });
-});
-
-describe("fresh versions", () => {
-  it("rewrites the letter, replacing it by id and counting once", () => {
-    const fresh = { ...LETTER, body: "Noor,\n\nSomething new." };
-    let draft = run(editing(), [
-      { type: "start-reroll", target: "letter" },
-      rerollEvent({ type: "step", step: "letter", status: "started" }),
-      rerollEvent({ type: "letter-delta", text: "Noor,\n\n" }),
-      rerollEvent({ type: "letter-delta", text: "Something" }),
-    ]);
-    expect(draft.reroll?.letter).toBe("Noor,\n\nSomething");
-    expect(draft.rerollsUsed).toBe(0);
-
-    draft = run(draft, [
-      rerollEvent({ type: "object", object: fresh }),
-      rerollEvent({ type: "done", gift: gift({ objects: [fresh, COUPONS, MUSICBOX] }), source: "model" }),
-    ]);
-    expect(objectOf(draft, "letter").body).toBe("Noor,\n\nSomething new.");
-    expect(draft.reroll).toBeNull();
-    expect(draft.rerollsUsed).toBe(1);
-    expect(rerollsLeft(draft)).toBe(GIFT_LIMITS.rerolls - 1);
-  });
-
-  it("keeps the giver's other edits when the server's finished box differs", () => {
-    const edited = reducer(editing(), { type: "edit-text", id: "musicbox1", field: "title", value: "Our song" });
-    const freshCoupons = { ...COUPONS, promises: ["Tea", "Cake"] };
-    const draft = run(edited, [
-      { type: "start-reroll", target: "coupons" },
-      rerollEvent({ type: "done", gift: gift({ objects: [LETTER, freshCoupons, MUSICBOX] }), source: "model" }),
-    ]);
-    expect(objectOf(draft, "coupons").promises).toEqual(["Tea", "Cake"]);
-    expect(objectOf(draft, "musicbox").title).toBe("Our song");
-    expect(draft.rerollsUsed).toBe(1);
-  });
-
-  it("a new tune changes only the tune, and new wrapping only paper and ribbon", () => {
-    const tuneDraft = run(editing(), [
-      { type: "set-paper", paper: "dots" },
-      { type: "start-reroll", target: "tune" },
-      rerollEvent({ type: "wrapping", wrapping: { paper: "confetti", ribbon: "navy", melody: "wistful", tune: TUNE } }),
-    ]);
-    expect(tuneDraft.gift?.wrapping).toEqual({ paper: "dots", ribbon: "cranberry", melody: "wistful", tune: TUNE });
-
-    const wrapDraft = run(editing({ gift: gift({ wrapping: { ...WRAPPING, tune: TUNE } }) }), [
-      { type: "start-reroll", target: "wrapping" },
-      rerollEvent({ type: "wrapping", wrapping: { paper: "confetti", ribbon: "navy", melody: "bouncy", tune: null } }),
-    ]);
-    expect(wrapDraft.gift?.wrapping).toEqual({ paper: "confetti", ribbon: "navy", melody: "lullaby", tune: TUNE });
-  });
-
-  it("holds edits to the part being rewritten", () => {
-    const draft = run(editing(), [
-      { type: "start-reroll", target: "letter" },
-      { type: "edit-text", id: "letter1", field: "body", value: "Mine" },
-      { type: "remove-object", id: "letter1" },
-    ]);
-    expect(objectOf(draft, "letter").body).toBe(LETTER.body);
-    const wrapping = run(editing(), [{ type: "start-reroll", target: "wrapping" }, { type: "set-paper", paper: "boughs" }]);
-    expect(wrapping.gift?.wrapping.paper).toBe("stars");
-  });
-
-  it("allows one at a time, and no more than the allowance", () => {
-    let draft = reducer(editing(), { type: "start-reroll", target: "letter" });
-    expect(canReroll(draft, "tune")).toBe(false);
-    expect(reducer(draft, { type: "start-reroll", target: "tune" }).reroll?.target).toBe("letter");
-    draft = reducer(draft, { type: "stop-reroll" });
-    expect(draft.reroll).toBeNull();
-
-    const spent = editing({ rerollsUsed: GIFT_LIMITS.rerolls });
-    expect(rerollsLeft(spent)).toBe(0);
-    expect(reducer(spent, { type: "start-reroll", target: "letter" }).reroll).toBeNull();
-  });
-
-  it("cannot rewrite a part that was taken out", () => {
-    const draft = reducer(editing(), { type: "remove-object", id: "coupons1" });
-    expect(canReroll(draft, "coupons")).toBe(false);
-    expect(canReroll(draft, "tune")).toBe(true);
-  });
-
-  it("does not count a failed attempt", () => {
-    const draft = run(editing(), [
-      { type: "start-reroll", target: "coupons" },
-      rerollEvent({ type: "error", code: "unavailable", message: "" }),
-    ]);
-    expect(draft.reroll?.status).toBe("error");
-    expect(draft.rerollsUsed).toBe(0);
-    expect(reducer(draft, { type: "dismiss-reroll" }).reroll).toBeNull();
-  });
-
-  it("ignores events when nothing is being rewritten", () => {
-    const before = editing();
-    expect(reducer(before, rerollEvent({ type: "object", object: { ...LETTER, body: "x" } }))).toBe(before);
+  it("does not come back from a reload still running", () => {
+    expect(settleAfterLoad(start(named())).drafting).toBeNull();
+    const still = named();
+    expect(settleAfterLoad(still)).toBe(still);
   });
 });
 
-describe("settleAfterLoad", () => {
-  it("marks a stream that was cut by a reload as dropped", () => {
-    const draft = settleAfterLoad(run(emptyDraft(), [{ type: "start-making" }]));
-    expect(draft.stage).toBe("making");
-    expect(draft.build?.status).toBe("error");
-    expect(draft.build?.error?.code).toBe("dropped");
+describe("buildGift", () => {
+  it("puts everything in the box in order, in the shape the server takes", () => {
+    const { gift, answers } = buildGift(full());
+    expect(gift.objects.map((o) => o.type)).toEqual(["letter", "photos", "voice", "coupons", "ticket", "ticket"]);
+    expect(Gift.safeParse(gift).success).toBe(true);
+    expect(SaveGiftRequest.safeParse({ gift, answers }).success).toBe(true);
+    expect(gift.wrapping.backdrop).toBe("midnight");
+    const coupons = gift.objects.find((o) => o.type === "coupons");
+    expect(coupons?.type === "coupons" && coupons.promises).toEqual(["One breakfast", "A long walk"]);
   });
 
-  it("drops a running re-roll and falls back when a stage has nothing to show", () => {
-    const rerolling = reducer(editing(), { type: "start-reroll", target: "tune" });
-    expect(settleAfterLoad(rerolling).reroll).toBeNull();
-    expect(settleAfterLoad({ ...emptyDraft(), stage: "send" }).stage).toBe("describe");
-    expect(settleAfterLoad({ ...emptyDraft(), stage: "making" }).stage).toBe("describe");
+  it("keeps a ticket's answer beside the gift, never in it", () => {
+    const { gift, answers } = buildGift(full());
+    expect(answers).toEqual({ tick2: "Rosa's" });
+    expect(JSON.stringify(gift)).not.toContain("Rosa");
+    const locked = gift.objects.find((o) => o.id === "tick2");
+    expect(locked?.type === "ticket" && locked.lock).toEqual({ kind: "question", question: "Our first coffee?" });
+    const foil = gift.objects.find((o) => o.id === "tick1");
+    expect(foil?.type === "ticket" && foil.lock).toEqual({ kind: "scratch" });
+  });
+
+  it("leaves out everything left empty", () => {
+    const draft = named({ tickets: [ticket("tick1", { title: "", code: "" })], letter: { body: "  ", signoff: "x", underline: "" } });
+    expect(buildGift(draft).gift.objects).toEqual([]);
+    expect(buildGift(draft).gift).not.toHaveProperty("openAt");
+  });
+
+  it("turns the open-on time into a moment in UTC", () => {
+    const { gift } = buildGift(full({ openAt: "2027-01-05T09:30" }));
+    expect(gift.openAt).toBe(new Date("2027-01-05T09:30").toISOString());
+    expect(Gift.safeParse(gift).success).toBe(true);
+  });
+});
+
+describe("local times", () => {
+  it("round-trip through the form a date-and-time field uses", () => {
+    const moment = new Date(2027, 0, 5, 9, 30);
+    expect(toLocalTime(moment)).toBe("2027-01-05T09:30");
+    expect(parseLocalTime("2027-01-05T09:30")?.getTime()).toBe(moment.getTime());
+    expect(parseLocalTime("")).toBeNull();
+    expect(parseLocalTime("tomorrow")).toBeNull();
+  });
+});
+
+describe("newObjectId", () => {
+  it("fits the contract's id pattern", () => {
+    for (let i = 0; i < 20; i++) expect(newObjectId()).toMatch(/^[a-z0-9]{4,12}$/);
   });
 });

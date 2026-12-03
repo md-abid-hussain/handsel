@@ -1,11 +1,10 @@
 /**
- * The giver's draft: what they typed, the box as it is being made, the box
- * they are editing, and how many fresh versions they have asked for.
+ * The giver's draft: everything they have put in the box so far, which step
+ * they are on, and a letter being drafted for them if they asked for one.
  * Everything here is pure so it can be tested without a browser.
  */
 import {
   BACKDROP_IDS,
-  GENERATE_STEPS,
   GIFT_LIMITS,
   MELODY_IDS,
   PAPER_IDS,
@@ -13,29 +12,18 @@ import {
   type BackdropId,
   type GenerateErrorCode,
   type GenerateEvent,
-  type GenerateStep,
   type Gift,
   type GiftObject,
-  type GiftObjectType,
   type MelodyId,
   type PaperId,
-  type RerollTarget,
   type RibbonId,
-  type TicketObject,
   type Tune,
   type Wrapping,
 } from "../../shared/gift";
 
-export const STAGES = ["describe", "making", "edit", "send"] as const;
-export type Stage = (typeof STAGES)[number];
-
-export interface Inputs {
-  to: string;
-  from: string;
-  about: string;
-}
-
-export type StepStatus = "waiting" | "started" | "done";
+/** The pages of the flow, in order. */
+export const STEPS = ["who", "letter", "photos", "voice", "promises", "present", "wrapping", "send"] as const;
+export type Step = (typeof STEPS)[number];
 
 /** `dropped`: the connection ended before the server said it was done. */
 export type StreamErrorCode = GenerateErrorCode | "dropped";
@@ -45,498 +33,504 @@ export interface StreamError {
   message: string;
 }
 
-/** A box being made from scratch, as the events arrive. */
-export interface Build {
-  steps: Record<GenerateStep, StepStatus>;
-  /** The letter so far, from `letter-delta` events. */
-  letter: string;
-  wrapping: Wrapping | null;
-  /** Finished objects, in the order they arrived. */
-  objects: GiftObject[];
-  status: "running" | "done" | "error" | "stopped";
-  error: StreamError | null;
-  source: "model" | "template" | null;
+export interface LetterDraft {
+  body: string;
+  signoff: string;
+  /** Words in the body to underline by hand, or "". */
+  underline: string;
 }
 
-/** A fresh version of one part of the box, being made. */
-export interface Reroll {
-  target: RerollTarget;
+export interface PhotoDraft {
+  /** Local id, for lists and reordering. */
+  id: string;
+  /** Key the upload endpoint returned. */
+  key: string;
+  caption: string;
+}
+
+export interface VoiceDraft {
+  key: string;
+  seconds: number;
+}
+
+export type LockKind = "scratch" | "question";
+
+export interface TicketDraft {
+  id: string;
+  title: string;
+  detail: string;
+  code: string;
+  url: string;
+  when: string;
+  lock: LockKind;
+  question: string;
+  /** Sent beside the gift when it is saved, never inside it. */
+  answer: string;
+}
+
+/** What a run of "Draft it for me" fills in: the letter (and anything still empty), or only the promises. */
+export type DraftTarget = "letter" | "promises";
+
+export interface Drafting {
+  target: DraftTarget;
   status: "running" | "error";
-  /** The new letter so far, when the letter is being written again. */
+  /** The letter so far, as it is written. */
   letter: string;
-  /** Whether this one has been taken off the giver's allowance yet. */
-  counted: boolean;
   error: StreamError | null;
-}
-
-export interface Removed {
-  object: GiftObject;
-  index: number;
 }
 
 export interface Draft {
-  v: 1;
-  stage: Stage;
-  inputs: Inputs;
-  build: Build | null;
-  /** The box being edited; set when a build finishes. */
-  gift: Gift | null;
-  rerollsUsed: number;
-  reroll: Reroll | null;
-  /** The last thing taken out of the box, so it can be put back. */
-  removed: Removed | null;
+  v: 2;
+  step: Step;
+  to: string;
+  from: string;
+  /** A few words about the person, only used if a draft is asked for. */
+  about: string;
+  letter: LetterDraft;
+  /** The letter as it was before the last draft replaced it, so it can be put back. */
+  letterBefore: LetterDraft | null;
+  photosTitle: string;
+  photos: PhotoDraft[];
+  voiceTitle: string;
+  voice: VoiceDraft | null;
+  promisesTitle: string;
+  promises: string[];
+  tickets: TicketDraft[];
+  wrapping: Wrapping;
+  /** True once the giver has picked paper, ribbon or tune themselves, so a draft no longer changes them. */
+  wrappingChosen: boolean;
+  /** A drafted tune kept aside while a ready-made melody is tried. */
+  spareTune: Tune | null;
+  /** "" or a local date and time, "YYYY-MM-DDTHH:mm": the box stays shut until then. */
+  openAt: string;
+  drafting: Drafting | null;
+  draftsUsed: number;
+  /** True once anything in the box came from a draft, for the privacy note. */
+  usedAi: boolean;
   /** Set once the box has been saved and has a link. */
   sentId: string | null;
-  /**
-   * The tune written for this box, kept aside while the giver tries a
-   * ready-made melody, so they can go back to it.
-   */
-  spareTune?: Tune | null;
 }
+
+/** Drafts one box may ask for. Each one costs money, so there is a ceiling. */
+export const DRAFTS_MAX = 3;
+
+export const DEFAULT_WRAPPING: Wrapping = { paper: "confetti", ribbon: "cranberry", melody: "lullaby", tune: null };
+
+const EMPTY_LETTER: LetterDraft = { body: "", signoff: "", underline: "" };
 
 export function emptyDraft(from = ""): Draft {
   return {
-    v: 1,
-    stage: "describe",
-    inputs: { to: "", from, about: "" },
-    build: null,
-    gift: null,
-    rerollsUsed: 0,
-    reroll: null,
-    removed: null,
-    sentId: null,
+    v: 2,
+    step: "who",
+    to: "",
+    from,
+    about: "",
+    letter: { ...EMPTY_LETTER },
+    letterBefore: null,
+    photosTitle: "",
+    photos: [],
+    voiceTitle: "",
+    voice: null,
+    promisesTitle: "",
+    promises: ["", ""],
+    tickets: [],
+    wrapping: { ...DEFAULT_WRAPPING },
+    wrappingChosen: false,
     spareTune: null,
+    openAt: "",
+    drafting: null,
+    draftsUsed: 0,
+    usedAi: false,
+    sentId: null,
   };
 }
 
-export function emptyBuild(): Build {
-  const steps = {} as Record<GenerateStep, StepStatus>;
-  for (const step of GENERATE_STEPS) steps[step] = "waiting";
-  return { steps, letter: "", wrapping: null, objects: [], status: "running", error: null, source: null };
-}
-
-/** Longest text each editable field may hold. */
-export const TEXT_LIMITS = {
-  letter: { body: GIFT_LIMITS.letterBody, signoff: GIFT_LIMITS.letterSignoff },
-  coupons: { title: GIFT_LIMITS.couponsTitle },
-  musicbox: { title: GIFT_LIMITS.musicBoxTitle },
-  ticket: {
-    title: GIFT_LIMITS.ticketTitle,
-    detail: GIFT_LIMITS.ticketDetail,
-    code: GIFT_LIMITS.ticketCode,
-    url: 500,
-    when: GIFT_LIMITS.ticketWhen,
-  },
-  photos: { title: GIFT_LIMITS.mediaTitle },
-  voice: { title: GIFT_LIMITS.mediaTitle },
-} as const satisfies Record<GiftObjectType, Record<string, number>>;
-
-export type TextField<T extends GiftObjectType> = keyof (typeof TEXT_LIMITS)[T] & string;
-
-const INPUT_LIMITS: Record<keyof Inputs, number> = {
+const TEXT_MAX = {
   to: GIFT_LIMITS.name,
   from: GIFT_LIMITS.name,
   about: GIFT_LIMITS.about,
-};
+  photosTitle: GIFT_LIMITS.mediaTitle,
+  voiceTitle: GIFT_LIMITS.mediaTitle,
+  promisesTitle: GIFT_LIMITS.couponsTitle,
+  openAt: 16,
+} as const;
+export type TextField = keyof typeof TEXT_MAX;
 
-/** Which kind of object each re-roll target rewrites, if any. */
-const TARGET_OBJECT: Record<RerollTarget, GiftObjectType | null> = {
-  letter: "letter",
-  coupons: "coupons",
-  tune: "musicbox",
-  wrapping: null,
-};
+export const TICKET_MAX = {
+  title: GIFT_LIMITS.ticketTitle,
+  detail: GIFT_LIMITS.ticketDetail,
+  code: GIFT_LIMITS.ticketCode,
+  url: 500,
+  when: GIFT_LIMITS.ticketWhen,
+  question: GIFT_LIMITS.ticketQuestion,
+  answer: GIFT_LIMITS.ticketAnswer,
+} as const;
+export type TicketField = keyof typeof TICKET_MAX;
 
 export type Action =
-  | { type: "input"; field: keyof Inputs; value: string }
-  | { type: "start-making" }
-  | { type: "build-event"; event: GenerateEvent }
-  | { type: "build-failed"; error: StreamError }
-  | { type: "stop-making" }
-  | { type: "go"; stage: Stage }
-  | { type: "edit-text"; id: string; field: string; value: string }
-  | { type: "edit-promise"; id: string; index: number; value: string }
-  | { type: "add-promise"; id: string }
-  | { type: "remove-promise"; id: string; index: number }
-  | { type: "remove-object"; id: string }
-  | { type: "undo-remove" }
-  | { type: "dismiss-undo" }
+  | { type: "text"; field: TextField; value: string }
+  | { type: "letter"; field: "body" | "signoff"; value: string }
+  | { type: "set-underline"; phrase: string | null }
+  | { type: "add-photo"; id: string; key: string }
+  | { type: "photo-caption"; id: string; value: string }
+  /** `by` is -1 for earlier, 1 for later. */
+  | { type: "move-photo"; id: string; by: number }
+  | { type: "remove-photo"; id: string }
+  | { type: "set-voice"; voice: VoiceDraft | null }
+  | { type: "promise"; index: number; value: string }
+  | { type: "add-promise" }
+  | { type: "remove-promise"; index: number }
   | { type: "add-ticket"; id: string }
+  | { type: "ticket"; id: string; field: TicketField; value: string }
+  | { type: "ticket-lock"; id: string; lock: LockKind }
+  | { type: "remove-ticket"; id: string }
   | { type: "set-paper"; paper: PaperId }
   | { type: "set-ribbon"; ribbon: RibbonId }
   | { type: "set-backdrop"; backdrop: BackdropId }
-  /** "written" is the tune written for this box; anything else is a ready-made melody. */
+  /** "written" is the tune drafted for this box; anything else is a ready-made melody. */
   | { type: "set-melody"; melody: MelodyId | "written" }
-  /** Words in the letter to underline by hand, or null for none. */
-  | { type: "set-underline"; id: string; phrase: string | null }
-  | { type: "start-reroll"; target: RerollTarget }
-  | { type: "reroll-event"; event: GenerateEvent }
-  | { type: "reroll-failed"; error: StreamError }
-  | { type: "stop-reroll" }
-  | { type: "dismiss-reroll" }
+  | { type: "start-draft"; target: DraftTarget }
+  | { type: "draft-event"; event: GenerateEvent }
+  | { type: "draft-failed"; error: StreamError }
+  | { type: "stop-draft" }
+  | { type: "dismiss-draft" }
+  | { type: "undo-draft" }
+  | { type: "go"; step: Step }
   | { type: "sent"; id: string }
   | { type: "reset" };
 
 /* ---------- Questions the screens ask ---------- */
 
-export function rerollsLeft(draft: Draft): number {
-  return Math.max(0, GIFT_LIMITS.rerolls - draft.rerollsUsed);
+export function stepNumber(step: Step): number {
+  return STEPS.indexOf(step) + 1;
 }
 
-export function countOfType(objects: readonly GiftObject[], type: GiftObjectType): number {
-  return objects.filter((o) => o.type === type).length;
+export function stepAfter(step: Step): Step | null {
+  return STEPS[STEPS.indexOf(step) + 1] ?? null;
 }
 
-export function canAddTicket(gift: Gift | null): boolean {
-  if (!gift) return false;
-  return countOfType(gift.objects, "ticket") < GIFT_LIMITS.ticketsMax && gift.objects.length < GIFT_LIMITS.objectsMax;
+export function stepBefore(step: Step): Step | null {
+  return STEPS[STEPS.indexOf(step) - 1] ?? null;
 }
 
-export function canReroll(draft: Draft, target: RerollTarget): boolean {
-  const gift = draft.gift;
-  if (!gift || draft.reroll?.status === "running" || rerollsLeft(draft) === 0) return false;
-  if (target === "letter" || target === "coupons") return gift.objects.some((o) => o.type === target);
-  return true;
+export function draftsLeft(draft: Draft): number {
+  return Math.max(0, DRAFTS_MAX - draft.draftsUsed);
 }
 
-/** True while a re-roll is rewriting the part of the box this belongs to. */
-export function isBeingRewritten(draft: Draft, part: GiftObjectType | "paper"): boolean {
-  const reroll = draft.reroll;
-  if (!reroll || reroll.status !== "running") return false;
-  if (part === "paper") return reroll.target === "wrapping";
-  return TARGET_OBJECT[reroll.target] === part;
+export function isDrafting(draft: Draft, target?: DraftTarget): boolean {
+  const d = draft.drafting;
+  return Boolean(d && d.status === "running" && (!target || d.target === target));
+}
+
+export function canDraft(draft: Draft): boolean {
+  return !isDrafting(draft) && draftsLeft(draft) > 0;
+}
+
+export function canAddPhoto(draft: Draft, pending = 0): boolean {
+  return draft.photos.length + pending < GIFT_LIMITS.photosMax;
+}
+
+export function canAddTicket(draft: Draft): boolean {
+  return draft.tickets.length < GIFT_LIMITS.ticketsMax;
+}
+
+/** Promises that have words in them, trimmed. */
+export function writtenPromises(draft: Draft): string[] {
+  return draft.promises.map((p) => p.trim()).filter(Boolean);
+}
+
+/** A ticket nobody has typed anything into: left out of the box, never an error. */
+export function isBlankTicket(ticket: TicketDraft): boolean {
+  return ![ticket.title, ticket.detail, ticket.code, ticket.url, ticket.when, ticket.question, ticket.answer].some((v) => v.trim());
+}
+
+export function filledTickets(draft: Draft): TicketDraft[] {
+  return draft.tickets.filter((t) => !isBlankTicket(t));
+}
+
+/** A local "YYYY-MM-DDTHH:mm" as a moment in time, or null if it is not one. */
+export function parseLocalTime(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** A moment as the local "YYYY-MM-DDTHH:mm" a date-and-time field wants. */
+export function toLocalTime(date: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/* ---------- From draft to gift ---------- */
+
+export interface BuiltGift {
+  /** The box as it would be saved. Not yet checked: see validate.ts. */
+  gift: Gift;
+  /** Answers to ticket questions, by ticket id. */
+  answers: Record<string, string>;
+}
+
+/** Puts the box together from the draft, leaving out everything left empty. */
+export function buildGift(draft: Draft): BuiltGift {
+  const objects: GiftObject[] = [];
+  const answers: Record<string, string> = {};
+
+  const body = draft.letter.body.trim();
+  if (body) {
+    const underline = draft.letter.underline.trim();
+    objects.push({ type: "letter", id: "letter1", body, signoff: draft.letter.signoff.trim(), ...(underline ? { underline } : {}) });
+  }
+  if (draft.photos.length > 0) {
+    objects.push({
+      type: "photos",
+      id: "photos1",
+      title: draft.photosTitle.trim(),
+      photos: draft.photos.map((p) => ({ key: p.key, caption: p.caption.trim() })),
+    });
+  }
+  if (draft.voice) {
+    objects.push({ type: "voice", id: "voice1", title: draft.voiceTitle.trim(), key: draft.voice.key, seconds: draft.voice.seconds });
+  }
+  const promises = writtenPromises(draft);
+  if (promises.length > 0) {
+    objects.push({ type: "coupons", id: "coupons1", title: draft.promisesTitle.trim(), promises });
+  }
+  for (const ticket of filledTickets(draft)) {
+    const question = ticket.question.trim();
+    objects.push({
+      type: "ticket",
+      id: ticket.id,
+      title: ticket.title.trim(),
+      detail: ticket.detail.trim(),
+      code: ticket.code.trim(),
+      url: ticket.url.trim(),
+      when: ticket.when.trim(),
+      lock: ticket.lock === "question" ? { kind: "question", question } : { kind: "scratch" },
+    });
+    if (ticket.lock === "question" && ticket.answer.trim()) answers[ticket.id] = ticket.answer.trim();
+  }
+
+  const opens = parseLocalTime(draft.openAt);
+  const gift: Gift = {
+    v: 1,
+    to: draft.to.trim(),
+    from: draft.from.trim(),
+    wrapping: draft.wrapping,
+    objects,
+    ...(opens ? { openAt: opens.toISOString() } : {}),
+  };
+  return { gift, answers };
 }
 
 /* ---------- The reducer ---------- */
 
+function moved<T>(items: readonly T[], from: number, by: number): T[] {
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= items.length || by === 0) return items as T[];
+  const next = items.slice();
+  const [item] = next.splice(from, 1);
+  if (item !== undefined) next.splice(to, 0, item);
+  return next;
+}
+
 export function reducer(state: Draft, action: Action): Draft {
   switch (action.type) {
-    case "input": {
-      const value = action.value.slice(0, INPUT_LIMITS[action.field]);
-      const inputs = { ...state.inputs, [action.field]: value };
-      // Names are shared with the box, so the tag always matches.
-      let gift = state.gift;
-      if (gift && (action.field === "to" || action.field === "from")) gift = { ...gift, [action.field]: value };
-      return { ...state, inputs, gift };
+    case "text": {
+      const value = action.value.slice(0, TEXT_MAX[action.field]);
+      return value === state[action.field] ? state : { ...state, [action.field]: value };
     }
 
-    case "start-making":
-      return { ...state, stage: "making", build: emptyBuild() };
+    case "letter": {
+      if (isDrafting(state, "letter")) return state;
+      const max = action.field === "body" ? GIFT_LIMITS.letterBody : GIFT_LIMITS.letterSignoff;
+      const value = action.value.slice(0, max);
+      if (value === state.letter[action.field]) return state;
+      // Once the giver changes a drafted letter, the old one is no longer on offer.
+      return { ...state, letter: { ...state.letter, [action.field]: value }, letterBefore: null };
+    }
 
-    case "build-event":
-      return applyBuildEvent(state, action.event);
+    case "set-underline": {
+      const phrase = action.phrase?.replace(/\s+/g, " ").trim().slice(0, GIFT_LIMITS.letterUnderline).trim() ?? "";
+      return phrase === state.letter.underline ? state : { ...state, letter: { ...state.letter, underline: phrase } };
+    }
 
-    case "build-failed":
-      if (state.build?.status !== "running") return state;
-      return { ...state, build: { ...state.build, status: "error", error: action.error } };
+    case "add-photo":
+      if (!canAddPhoto(state) || !/^[a-z0-9]{16,40}$/.test(action.key)) return state;
+      if (state.photos.some((p) => p.id === action.id || p.key === action.key)) return state;
+      return { ...state, photos: [...state.photos, { id: action.id, key: action.key, caption: "" }] };
 
-    case "stop-making":
-      if (state.build?.status !== "running") return state;
-      return { ...state, build: { ...state.build, status: "stopped" } };
-
-    case "go":
-      return go(state, action.stage);
-
-    case "edit-text":
-      return updateObject(state, action.id, (object) => {
-        const limits = TEXT_LIMITS[object.type] as Record<string, number>;
-        const max = limits[action.field];
-        if (max === undefined) return object;
-        return { ...object, [action.field]: action.value.slice(0, max) } as GiftObject;
-      });
-
-    case "edit-promise":
-      return updateObject(state, action.id, (object) => {
-        if (object.type !== "coupons" || action.index < 0 || action.index >= object.promises.length) return object;
-        const promises = object.promises.slice();
-        promises[action.index] = action.value.slice(0, GIFT_LIMITS.promise);
-        return { ...object, promises };
-      });
-
-    case "add-promise":
-      return updateObject(state, action.id, (object) => {
-        if (object.type !== "coupons" || object.promises.length >= GIFT_LIMITS.promisesMax) return object;
-        return { ...object, promises: [...object.promises, ""] };
-      });
-
-    case "remove-promise":
-      return updateObject(state, action.id, (object) => {
-        if (object.type !== "coupons" || object.promises.length <= GIFT_LIMITS.promisesMin) return object;
-        return { ...object, promises: object.promises.filter((_, i) => i !== action.index) };
-      });
-
-    case "remove-object": {
-      const gift = state.gift;
-      if (!gift) return state;
-      const index = gift.objects.findIndex((o) => o.id === action.id);
-      const object = gift.objects[index];
-      if (!object || isBeingRewritten(state, object.type)) return state;
+    case "photo-caption":
       return {
         ...state,
-        gift: { ...gift, objects: gift.objects.filter((o) => o.id !== action.id) },
-        removed: { object, index },
+        photos: state.photos.map((p) => (p.id === action.id ? { ...p, caption: action.value.slice(0, GIFT_LIMITS.photoCaption) } : p)),
       };
+
+    case "move-photo": {
+      const photos = moved(state.photos, state.photos.findIndex((p) => p.id === action.id), Math.sign(action.by));
+      return photos === state.photos ? state : { ...state, photos };
     }
 
-    case "undo-remove": {
-      const gift = state.gift;
-      const removed = state.removed;
-      if (!gift || !removed) return state;
-      const { object, index } = removed;
-      const maxOfType = object.type === "ticket" ? GIFT_LIMITS.ticketsMax : 1;
-      const fits =
-        gift.objects.length < GIFT_LIMITS.objectsMax &&
-        countOfType(gift.objects, object.type) < maxOfType &&
-        !gift.objects.some((o) => o.id === object.id);
-      if (!fits) return { ...state, removed: null };
-      const objects = gift.objects.slice();
-      objects.splice(Math.min(index, objects.length), 0, object);
-      return { ...state, gift: { ...gift, objects }, removed: null };
+    case "remove-photo":
+      return state.photos.some((p) => p.id === action.id) ? { ...state, photos: state.photos.filter((p) => p.id !== action.id) } : state;
+
+    case "set-voice": {
+      const voice = action.voice;
+      if (!voice) return state.voice ? { ...state, voice: null } : state;
+      if (!/^[a-z0-9]{16,40}$/.test(voice.key) || !(voice.seconds >= 1)) return state;
+      return { ...state, voice: { key: voice.key, seconds: Math.min(voice.seconds, GIFT_LIMITS.voiceSeconds + 5) } };
     }
 
-    case "dismiss-undo":
-      return state.removed ? { ...state, removed: null } : state;
+    case "promise": {
+      if (action.index < 0 || action.index >= state.promises.length || isDrafting(state)) return state;
+      const promises = state.promises.slice();
+      promises[action.index] = action.value.replace(/\s*[\r\n]+\s*/g, " ").slice(0, GIFT_LIMITS.promise);
+      return { ...state, promises };
+    }
+
+    case "add-promise":
+      if (state.promises.length >= GIFT_LIMITS.promisesMax) return state;
+      return { ...state, promises: [...state.promises, ""] };
+
+    case "remove-promise":
+      if (state.promises.length <= GIFT_LIMITS.promisesMin || action.index < 0 || action.index >= state.promises.length) return state;
+      return { ...state, promises: state.promises.filter((_, i) => i !== action.index) };
 
     case "add-ticket": {
-      const gift = state.gift;
-      if (!gift || !canAddTicket(gift) || !/^[a-z0-9]{4,12}$/.test(action.id)) return state;
-      if (gift.objects.some((o) => o.id === action.id)) return state;
-      const ticket: TicketObject = { type: "ticket", id: action.id, title: "", detail: "", code: "", url: "", when: "" };
-      return { ...state, gift: { ...gift, objects: [...gift.objects, ticket] } };
+      if (!canAddTicket(state) || !/^[a-z0-9]{4,12}$/.test(action.id) || state.tickets.some((t) => t.id === action.id)) return state;
+      const ticket: TicketDraft = { id: action.id, title: "", detail: "", code: "", url: "", when: "", lock: "scratch", question: "", answer: "" };
+      return { ...state, tickets: [...state.tickets, ticket] };
     }
 
-    case "set-paper": {
-      const gift = state.gift;
-      if (!gift || !PAPER_IDS.includes(action.paper) || isBeingRewritten(state, "paper")) return state;
-      return { ...state, gift: { ...gift, wrapping: { ...gift.wrapping, paper: action.paper } } };
-    }
+    case "ticket":
+      return {
+        ...state,
+        tickets: state.tickets.map((t) => (t.id === action.id ? { ...t, [action.field]: action.value.slice(0, TICKET_MAX[action.field]) } : t)),
+      };
 
-    case "set-ribbon": {
-      const gift = state.gift;
-      if (!gift || !RIBBON_IDS.includes(action.ribbon) || isBeingRewritten(state, "paper")) return state;
-      return { ...state, gift: { ...gift, wrapping: { ...gift.wrapping, ribbon: action.ribbon } } };
-    }
+    case "ticket-lock":
+      return { ...state, tickets: state.tickets.map((t) => (t.id === action.id ? { ...t, lock: action.lock } : t)) };
 
-    case "set-backdrop": {
-      const gift = state.gift;
-      if (!gift || !BACKDROP_IDS.includes(action.backdrop)) return state;
-      return { ...state, gift: { ...gift, wrapping: { ...gift.wrapping, backdrop: action.backdrop } } };
-    }
+    case "remove-ticket":
+      return state.tickets.some((t) => t.id === action.id) ? { ...state, tickets: state.tickets.filter((t) => t.id !== action.id) } : state;
+
+    case "set-paper":
+      if (!PAPER_IDS.includes(action.paper)) return state;
+      return { ...state, wrapping: { ...state.wrapping, paper: action.paper }, wrappingChosen: true };
+
+    case "set-ribbon":
+      if (!RIBBON_IDS.includes(action.ribbon)) return state;
+      return { ...state, wrapping: { ...state.wrapping, ribbon: action.ribbon }, wrappingChosen: true };
+
+    case "set-backdrop":
+      if (!BACKDROP_IDS.includes(action.backdrop)) return state;
+      return { ...state, wrapping: { ...state.wrapping, backdrop: action.backdrop } };
 
     case "set-melody": {
-      const gift = state.gift;
-      if (!gift || (state.reroll?.status === "running" && state.reroll.target === "tune")) return state;
-      const { wrapping } = gift;
+      const { wrapping } = state;
       if (action.melody === "written") {
         if (wrapping.tune || !state.spareTune) return state;
-        return { ...state, gift: { ...gift, wrapping: { ...wrapping, tune: state.spareTune } }, spareTune: null };
+        return { ...state, wrapping: { ...wrapping, tune: state.spareTune }, spareTune: null, wrappingChosen: true };
       }
       if (!MELODY_IDS.includes(action.melody)) return state;
       if (!wrapping.tune && wrapping.melody === action.melody) return state;
       return {
         ...state,
-        gift: { ...gift, wrapping: { ...wrapping, tune: null, melody: action.melody } },
-        spareTune: wrapping.tune ?? state.spareTune ?? null,
+        wrapping: { ...wrapping, tune: null, melody: action.melody },
+        spareTune: wrapping.tune ?? state.spareTune,
+        wrappingChosen: true,
       };
     }
 
-    case "set-underline":
-      return updateObject(state, action.id, (object) => {
-        if (object.type !== "letter") return object;
-        const phrase = action.phrase?.replace(/\s+/g, " ").trim().slice(0, GIFT_LIMITS.letterUnderline).trim() ?? "";
-        if (!phrase) {
-          if (object.underline === undefined) return object;
-          const { underline: _gone, ...rest } = object;
-          return rest;
-        }
-        return phrase === object.underline ? object : { ...object, underline: phrase };
-      });
+    case "start-draft":
+      if (!canDraft(state)) return state;
+      return { ...state, drafting: { target: action.target, status: "running", letter: "", error: null } };
 
-    case "start-reroll":
-      if (!canReroll(state, action.target)) return state;
-      return {
-        ...state,
-        reroll: { target: action.target, status: "running", letter: "", counted: false, error: null },
-      };
+    case "draft-event":
+      return applyDraftEvent(state, action.event);
 
-    case "reroll-event":
-      return applyRerollEvent(state, action.event);
+    case "draft-failed":
+      if (!isDrafting(state)) return state;
+      return { ...state, drafting: { ...state.drafting!, status: "error", error: action.error } };
 
-    case "reroll-failed":
-      if (state.reroll?.status !== "running") return state;
-      return { ...state, reroll: { ...state.reroll, status: "error", error: action.error } };
+    case "stop-draft":
+    case "dismiss-draft":
+      return state.drafting ? { ...state, drafting: null } : state;
 
-    case "stop-reroll":
-    case "dismiss-reroll":
-      return state.reroll ? { ...state, reroll: null } : state;
+    case "undo-draft":
+      if (!state.letterBefore || isDrafting(state)) return state;
+      return { ...state, letter: state.letterBefore, letterBefore: null };
+
+    case "go":
+      if (action.step === state.step || !STEPS.includes(action.step)) return state;
+      return { ...state, step: action.step };
 
     case "sent":
       return { ...state, sentId: action.id };
 
     case "reset":
-      return emptyDraft(state.inputs.from);
+      return emptyDraft(state.from);
   }
 }
 
-function go(state: Draft, stage: Stage): Draft {
-  if (stage === state.stage) return state;
-  if ((stage === "edit" || stage === "send") && !state.gift) return state;
-  if (stage === "making" && !state.build) return state;
-  // Leaving while the box is still being made stops it.
-  const build = state.build?.status === "running" && stage !== "making" ? { ...state.build, status: "stopped" as const } : state.build;
-  return { ...state, stage, build };
-}
+function applyDraftEvent(state: Draft, event: GenerateEvent): Draft {
+  const drafting = state.drafting;
+  if (!drafting || drafting.status !== "running") return state;
 
-function updateObject(state: Draft, id: string, change: (object: GiftObject) => GiftObject): Draft {
-  const gift = state.gift;
-  if (!gift) return state;
-  const index = gift.objects.findIndex((o) => o.id === id);
-  const object = gift.objects[index];
-  if (!object || isBeingRewritten(state, object.type)) return state;
-  const next = change(object);
-  if (next === object) return state;
-  const objects = gift.objects.slice();
-  objects[index] = next;
-  return { ...state, gift: { ...gift, objects } };
-}
-
-function applyBuildEvent(state: Draft, event: GenerateEvent): Draft {
-  const build = state.build;
-  if (!build || build.status !== "running") return state;
   switch (event.type) {
-    case "step":
-      return { ...state, build: { ...build, steps: { ...build.steps, [event.step]: event.status } } };
     case "letter-delta":
-      return { ...state, build: { ...build, letter: build.letter + event.text } };
-    case "wrapping":
-      return { ...state, build: { ...build, wrapping: event.wrapping } };
-    case "object": {
-      const index = build.objects.findIndex((o) => o.id === event.object.id);
-      const objects = build.objects.slice();
-      if (index === -1) objects.push(event.object);
-      else objects[index] = event.object;
-      return { ...state, build: { ...build, objects } };
-    }
-    case "done":
-      return {
-        ...state,
-        build: { ...build, status: "done", source: event.source, wrapping: event.gift.wrapping },
-        gift: event.gift,
-        inputs: { ...state.inputs, to: event.gift.to, from: event.gift.from },
-        rerollsUsed: 0,
-        reroll: null,
-        removed: null,
-        sentId: null,
-        spareTune: null,
-      };
+      if (drafting.target !== "letter") return state;
+      return { ...state, drafting: { ...drafting, letter: drafting.letter + event.text } };
+
     case "error":
-      return { ...state, build: { ...build, status: "error", error: { code: event.code, message: event.message } } };
-  }
-}
+      return { ...state, drafting: { ...drafting, status: "error", error: { code: event.code, message: event.message } } };
 
-/** Swaps in an object of a re-roll: same id first, else the one object of that kind. */
-function replaceObject(objects: readonly GiftObject[], incoming: GiftObject): GiftObject[] {
-  let index = objects.findIndex((o) => o.id === incoming.id);
-  if (index === -1 && incoming.type !== "ticket") index = objects.findIndex((o) => o.type === incoming.type);
-  if (index === -1) return objects.slice();
-  const next = objects.slice();
-  next[index] = incoming;
-  return next;
-}
-
-function applyWrapping(current: Wrapping, incoming: Wrapping, target: RerollTarget): Wrapping {
-  if (target === "wrapping") {
-    const next = { ...current, paper: incoming.paper, ribbon: incoming.ribbon };
-    return incoming.backdrop ? { ...next, backdrop: incoming.backdrop } : next;
-  }
-  if (target === "tune") return { ...current, tune: incoming.tune, melody: incoming.melody };
-  return current;
-}
-
-/** Takes just the re-rolled part out of the server's finished gift. */
-function applyPart(gift: Gift, from: Gift, target: RerollTarget): Gift {
-  let next: Gift = { ...gift, wrapping: applyWrapping(gift.wrapping, from.wrapping, target) };
-  const type = TARGET_OBJECT[target];
-  const incoming = type ? from.objects.find((o) => o.type === type) : undefined;
-  if (incoming) next = { ...next, objects: replaceObject(next.objects, incoming) };
-  return next;
-}
-
-function countReroll(state: Draft): Pick<Draft, "rerollsUsed"> & { counted: true } {
-  const already = state.reroll?.counted ?? false;
-  return { rerollsUsed: already ? state.rerollsUsed : state.rerollsUsed + 1, counted: true };
-}
-
-function applyRerollEvent(state: Draft, event: GenerateEvent): Draft {
-  const reroll = state.reroll;
-  const gift = state.gift;
-  if (!reroll || reroll.status !== "running" || !gift) return state;
-  const target = reroll.target;
-
-  switch (event.type) {
-    case "step":
-      return state;
-    case "letter-delta":
-      if (target !== "letter") return state;
-      return { ...state, reroll: { ...reroll, letter: reroll.letter + event.text } };
-    case "object": {
-      if (TARGET_OBJECT[target] !== event.object.type) return state;
-      const { rerollsUsed, counted } = countReroll(state);
-      return {
-        ...state,
-        rerollsUsed,
-        gift: { ...gift, objects: replaceObject(gift.objects, event.object) },
-        reroll: { ...reroll, counted },
-      };
-    }
-    case "wrapping": {
-      if (target !== "wrapping" && target !== "tune") return state;
-      const { rerollsUsed, counted } = countReroll(state);
-      return {
-        ...state,
-        rerollsUsed,
-        gift: { ...gift, wrapping: applyWrapping(gift.wrapping, event.wrapping, target) },
-        reroll: { ...reroll, counted },
-        // A newly written tune replaces the one that was kept aside.
-        spareTune: target === "tune" ? null : (state.spareTune ?? null),
-      };
-    }
     case "done": {
-      const { rerollsUsed } = countReroll(state);
-      return {
-        ...state,
-        rerollsUsed,
-        gift: applyPart(gift, event.gift, target),
-        reroll: null,
-        spareTune: target === "tune" ? null : (state.spareTune ?? null),
-      };
+      let next: Draft = { ...state, drafting: null, draftsUsed: state.draftsUsed + 1, usedAi: true };
+      const letter = event.gift.objects.find((o) => o.type === "letter");
+      const coupons = event.gift.objects.find((o) => o.type === "coupons");
+
+      if (drafting.target === "letter" && letter?.type === "letter") {
+        const had = state.letter.body.trim() || state.letter.signoff.trim() ? state.letter : null;
+        next = {
+          ...next,
+          letter: {
+            body: letter.body.slice(0, GIFT_LIMITS.letterBody),
+            signoff: letter.signoff.slice(0, GIFT_LIMITS.letterSignoff),
+            underline: (letter.underline ?? "").slice(0, GIFT_LIMITS.letterUnderline),
+          },
+          letterBefore: had,
+        };
+      }
+      // Promises are filled in when they were asked for, or when the giver has written none.
+      const fillPromises = drafting.target === "promises" || writtenPromises(state).length === 0;
+      if (fillPromises && coupons?.type === "coupons") {
+        next = {
+          ...next,
+          promisesTitle: coupons.title.slice(0, GIFT_LIMITS.couponsTitle),
+          promises: coupons.promises.slice(0, GIFT_LIMITS.promisesMax).map((p) => p.slice(0, GIFT_LIMITS.promise)),
+        };
+      }
+      // The wrapping is only a suggestion: it never overrides a choice already made.
+      if (!state.wrappingChosen) {
+        const { paper, ribbon, melody, tune } = event.gift.wrapping;
+        next = { ...next, wrapping: { ...state.wrapping, paper, ribbon, melody, tune }, spareTune: null };
+      }
+      return next;
     }
-    case "error":
-      return { ...state, reroll: { ...reroll, status: "error", error: { code: event.code, message: event.message } } };
+
+    default:
+      return state;
   }
 }
 
 /* ---------- After a reload ---------- */
 
-/**
- * A stream cannot survive a reload, so a draft that was mid-stream comes
- * back as interrupted; screens that need a box fall back when there is none.
- */
+/** A stream cannot survive a reload, so a draft that was mid-stream comes back without it. */
 export function settleAfterLoad(draft: Draft): Draft {
-  let next = draft;
-  if (next.build?.status === "running") {
-    next = {
-      ...next,
-      build: { ...next.build, status: "error", error: { code: "dropped", message: "The page was reloaded." } },
-    };
-  }
-  if (next.reroll) next = { ...next, reroll: null };
-  if ((next.stage === "edit" || next.stage === "send") && !next.gift) next = { ...next, stage: "describe" };
-  if (next.stage === "making" && !next.build) next = { ...next, stage: "describe" };
-  return next;
+  return draft.drafting ? { ...draft, drafting: null } : draft;
 }
 
-/** A short random id for an object the giver adds. */
+/** A short random id for something the giver adds. */
 export function newObjectId(random: () => number = Math.random): string {
   const alphabet = "abcdefghijklmnopqrstuvwxyz0123456789";
   let id = "t";

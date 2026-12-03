@@ -1106,3 +1106,303 @@
     transition: none;
   }
 }
+
+/* ---------- The steps ---------- */
+.mk-step {
+  width: 100%;
+  max-width: 40rem;
+  padding: 0.75rem 0 8.5rem;
+}
+.mk-step-wide {
+  max-width: 62rem;
+}
+.mk-step h1[tabindex="-1"]:focus {
+  outline: none;
+}
+.mk-step-count {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgb(245 235 221 / 0.75);
+}
+.mk-step-optional {
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.35);
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+/* Eight short stitches: sewn so far, the one being sewn, and the ones to come. */
+.mk-step-track {
+  display: flex;
+  gap: 0.3rem;
+  margin: 0.55rem 0 1.1rem;
+}
+.mk-step-track span {
+  width: 1.5rem;
+  height: 3px;
+  border-radius: 2px;
+  background: rgb(245 235 221 / 0.22);
+}
+.mk-step-track span[data-state="done"] {
+  background: rgb(245 235 221 / 0.7);
+}
+.mk-step-track span[data-state="now"] {
+  background: var(--color-marigold);
+}
+
+.mk-ask {
+  min-width: 0;
+}
+.mk-error-felt {
+  color: var(--color-blush);
+}
+
+/* A field written straight onto the felt. */
+.mk-input.mk-dark-input {
+  min-height: 0;
+  padding: 0.15rem 0;
+  border: 0;
+  border-bottom: 1.5px dashed rgb(245 235 221 / 0.45);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-cream);
+  font-size: 1.2rem;
+}
+
+/* ---------- Photos: prints laid out on the table ---------- */
+.mk-prints {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15.5rem), 1fr));
+  gap: 1.6rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-print {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.7rem 0.7rem 0.6rem;
+  background-color: var(--color-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 26px rgb(0 0 0 / 0.35);
+}
+.mk-print:nth-child(odd) {
+  rotate: -0.8deg;
+}
+.mk-print:nth-child(even) {
+  rotate: 0.7deg;
+}
+.mk-print-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: rgb(27 26 23 / 0.08);
+}
+.mk-print[data-status] .mk-print-image {
+  opacity: 0.55;
+}
+.mk-input.mk-caption-input {
+  min-height: 0;
+  padding: 0.15rem 0.1rem;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--font-hand);
+  font-size: 1.4rem;
+  line-height: 1.2;
+  resize: none;
+  overflow: hidden;
+}
+.mk-input.mk-caption-input:hover {
+  background: rgb(239 167 43 / 0.07);
+}
+.mk-print .mk-field-foot {
+  min-height: 0;
+  margin-top: 0;
+}
+.mk-print-note {
+  margin: 0.2rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.mk-print-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.9rem;
+  margin-top: auto;
+}
+.mk-print-btn {
+  min-height: 2.5rem;
+  padding: 0.3rem 0.1rem;
+  border: 0;
+  background: none;
+  color: rgb(27 26 23 / 0.8);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: rgb(27 26 23 / 0.35);
+  text-underline-offset: 3px;
+}
+.mk-print-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.mk-print :focus-visible,
+.mk-voice :focus-visible,
+.mk-ticket :focus-visible {
+  outline-color: var(--color-navy);
+}
+.mk-progress {
+  display: block;
+  width: 100%;
+  height: 0.45rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(27 26 23 / 0.14);
+  overflow: hidden;
+  appearance: none;
+}
+.mk-progress::-webkit-progress-bar {
+  background: transparent;
+}
+.mk-progress::-webkit-progress-value {
+  border-radius: 999px;
+  background: var(--color-spruce);
+}
+.mk-progress::-moz-progress-bar {
+  border-radius: 999px;
+  background: var(--color-spruce);
+}
+
+/* ---------- Voice note: a card with the recorder on it ---------- */
+.mk-voice {
+  padding: 1.3rem 1.4rem 1.4rem;
+  background-color: var(--color-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  border-radius: 3px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 28px rgb(0 0 0 / 0.35);
+}
+.mk-voice p {
+  margin-block: 0;
+}
+.mk-voice-player {
+  display: block;
+  width: 100%;
+  margin-top: 0.9rem;
+}
+.mk-voice-clock {
+  margin-top: 0.3rem;
+  font-family: var(--font-display);
+  font-size: 2.6rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.mk-voice-clock span {
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.7);
+}
+/* How loud the microphone hears you: a strip of cranberry that grows from the left. */
+.mk-meter {
+  --level: 0;
+  height: 0.7rem;
+  margin-top: 0.8rem;
+  border-radius: 999px;
+  background: rgb(27 26 23 / 0.12);
+  overflow: hidden;
+}
+.mk-meter span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-cranberry);
+  transform-origin: 0 50%;
+  transform: scaleX(max(0.03, var(--level)));
+  transition: transform 0.08s linear;
+}
+
+/* ---------- Choices written as a list ---------- */
+.mk-lock {
+  min-width: 0;
+  margin: 1.2rem 0 0;
+  padding: 1rem 0 0;
+  border: 0;
+  border-top: 1.5px dashed rgb(27 26 23 / 0.22);
+}
+.mk-lock legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.mk-radio {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  clear: both;
+  min-height: 2.75rem;
+  padding: 0.45rem 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.mk-radio input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.12rem 0 0;
+  accent-color: var(--color-navy);
+}
+.mk-radio small {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 450;
+  color: rgb(27 26 23 / 0.68);
+}
+.mk-radio-felt {
+  color: var(--color-cream);
+}
+.mk-radio-felt input {
+  accent-color: var(--color-marigold);
+}
+.mk-radio-felt small {
+  color: rgb(245 235 221 / 0.7);
+}
+
+/* ---------- The last look ---------- */
+.mk-review {
+  display: grid;
+  gap: 1.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mk-review li {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+.mk-review-item {
+  width: min(100%, 24rem);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-meter span {
+    transition: none;
+  }
+  .mk-print {
+    rotate: none;
+  }
+}

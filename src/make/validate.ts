@@ -1,98 +1,99 @@
 /**
- * Checks what the giver typed against the shared schemas and says what to
- * fix in plain words, keyed by the field that needs fixing:
- *   "to", "from", "about", "objects", "wrapping",
- *   "<objectId>.<field>", "<objectId>.promises", "<objectId>.promises.<i>".
+ * Checks each step of the draft and says what to fix in plain words, keyed
+ * by the field that needs fixing:
+ *   "to", "from", "about", "promises", "promisesTitle", "openAt", "box",
+ *   "<ticketId>.<field>".
  */
-import type { z } from "zod";
-import { GIFT_LIMITS, GenerateRequest, Gift, type GiftObject } from "../../shared/gift";
-import type { Inputs } from "./draft";
+import { GIFT_LIMITS, Gift, SaveGiftRequest } from "../../shared/gift";
+import { STEPS, buildGift, filledTickets, parseLocalTime, writtenPromises, type BuiltGift, type Draft, type Step } from "./draft";
 
 export type FieldErrors = Record<string, string>;
 
-interface Messages {
-  empty?: string;
-  long?: string;
-  format?: string;
-}
-
 const L = GIFT_LIMITS;
+const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-const MESSAGES: Record<string, Messages> = {
-  to: { empty: "Write who it's for", long: `Keep the name to ${L.name} characters` },
-  from: { empty: "Write who it's from", long: `Keep the name to ${L.name} characters` },
-  about: { empty: "Write a few words about them", long: `Keep it to ${L.about} characters` },
-  objects: { empty: "Put at least one thing in the box", long: `A box holds up to ${L.objectsMax} things` },
-  "letter.body": { empty: "The letter needs a few words", long: `Keep the letter to ${L.letterBody} characters` },
-  "letter.signoff": { long: `Keep the sign-off to ${L.letterSignoff} characters` },
-  "letter.underline": { long: `Underline ${L.letterUnderline} characters at most` },
-  "coupons.title": { empty: "Give the promises a heading", long: `Keep the heading to ${L.couponsTitle} characters` },
-  "coupons.promises": { empty: `Keep at least ${L.promisesMin} promises`, long: `Keep it to ${L.promisesMax} promises` },
-  "coupons.promise": { empty: "Write a promise here, or remove this one", long: `Keep each promise to ${L.promise} characters` },
-  "musicbox.title": { empty: "Give the music box a name", long: `Keep the name to ${L.musicBoxTitle} characters` },
-  "ticket.title": { empty: "Give the ticket a title", long: `Keep the title to ${L.ticketTitle} characters` },
-  "ticket.detail": { long: `Keep the details to ${L.ticketDetail} characters` },
-  "ticket.code": { long: `Keep the code to ${L.ticketCode} characters` },
-  "ticket.url": { format: "Links need to start with https://", long: "That link is too long" },
-  "ticket.when": { long: `Keep this to ${L.ticketWhen} characters` },
-};
-
-function message(key: string, issue: z.core.$ZodIssue): string {
-  const set = MESSAGES[key] ?? {};
-  const kind = issue.code === "too_small" ? "empty" : issue.code === "too_big" ? "long" : "format";
-  return set[kind] ?? set.format ?? set.empty ?? "Check this";
+function nameError(value: string, who: "for" | "from"): string | undefined {
+  const name = value.trim();
+  if (!name) return who === "for" ? "Write who it's for" : "Write who it's from";
+  if (name.length > L.name) return `Keep the name to ${L.name} characters`;
+  return undefined;
 }
 
-/** What is wrong with the describe step, if anything. */
-export function inputErrors(inputs: Inputs): FieldErrors {
-  const result = GenerateRequest.safeParse(inputs);
+/** What stops a draft being asked for, if anything. */
+export function aboutError(about: string): string | undefined {
+  const text = about.trim();
+  if (text.length < L.aboutMin) return "Write a few words about them first";
+  if (text.length > L.about) return `Keep it to ${L.about} characters`;
+  return undefined;
+}
+
+/** What is wrong on one step, if anything. `now` is the time to measure "open on" against. */
+export function stepErrors(draft: Draft, step: Step, now: Date = new Date()): FieldErrors {
   const errors: FieldErrors = {};
-  if (result.success) return errors;
-  for (const issue of result.error.issues) {
-    const key = String(issue.path[0] ?? "about");
-    errors[key] ??= message(key, issue);
-  }
-  return errors;
-}
+  const put = (key: string, message: string | undefined) => {
+    if (message) errors[key] ??= message;
+  };
 
-/** The fields of an object in the box, as the screens name them. */
-export function fieldKey(object: GiftObject, field: string): string {
-  return `${object.id}.${field}`;
-}
+  switch (step) {
+    case "who":
+      put("to", nameError(draft.to, "for"));
+      put("from", nameError(draft.from, "from"));
+      break;
 
-/** What is wrong with the box, if anything. */
-export function giftErrors(gift: Gift): FieldErrors {
-  const result = Gift.safeParse(gift);
-  const errors: FieldErrors = {};
-  if (result.success) return errors;
-  for (const issue of result.error.issues) {
-    const [first, index, field, sub] = issue.path;
-    if (first === "to" || first === "from") {
-      errors[first] ??= message(first, issue);
-    } else if (first === "objects" && typeof index === "number") {
-      const object = gift.objects[index];
-      if (!object) continue;
-      if (field === "promises" && typeof sub === "number") {
-        errors[`${object.id}.promises.${sub}`] ??= message("coupons.promise", issue);
-      } else if (typeof field === "string") {
-        errors[fieldKey(object, field)] ??= message(`${object.type}.${field}`, issue);
-      }
-    } else if (first === "objects") {
-      errors.objects ??= message("objects", issue);
-    } else if (first === "wrapping") {
-      errors.wrapping ??= "Choose a paper and a ribbon";
-    } else if (first === undefined) {
-      // A rule about the whole box, such as two letters in one box.
-      errors.objects ??= "There are too many of one kind of thing in the box";
+    case "promises": {
+      const written = writtenPromises(draft).length;
+      if (written === 1) put("promises", `Write at least ${L.promisesMin} promises, or clear this one to leave them out`);
+      if (written >= L.promisesMin && !draft.promisesTitle.trim()) put("promisesTitle", "Give the promises a heading");
+      break;
     }
+
+    case "present":
+      for (const ticket of filledTickets(draft)) {
+        if (!ticket.title.trim()) put(`${ticket.id}.title`, "Say what it is");
+        const url = ticket.url.trim();
+        if (url && !/^https:\/\/[^\s]+$/.test(url)) put(`${ticket.id}.url`, "Links need to start with https://");
+        if (ticket.lock === "question") {
+          if (!ticket.question.trim()) put(`${ticket.id}.question`, "Write the question they'll be asked");
+          // The server ignores case, spacing and punctuation, so an answer needs a letter or a number in it.
+          if (!/[\p{L}\p{N}]/u.test(ticket.answer)) put(`${ticket.id}.answer`, "Write the answer that opens it");
+        }
+      }
+      break;
+
+    case "wrapping":
+      if (draft.openAt) {
+        const opens = parseLocalTime(draft.openAt);
+        if (!opens) put("openAt", "Choose a date and a time");
+        else if (opens.getTime() <= now.getTime()) put("openAt", "Choose a time that hasn't passed yet");
+        else if (opens.getTime() > now.getTime() + YEAR_MS) put("openAt", "Choose a time within the next year");
+      }
+      break;
+
+    case "send":
+      if (buildGift(draft).gift.objects.length === 0) put("box", "The box is empty. Put at least one thing in it.");
+      break;
+
+    case "letter":
+    case "photos":
+    case "voice":
+      break;
   }
   return errors;
 }
 
-/** The box with every text trimmed, ready to send; null if it is not valid. */
-export function cleanGift(gift: Gift): Gift | null {
-  const result = Gift.safeParse(gift);
-  return result.success ? result.data : null;
+/** The first step with something to fix, in order, or null when the box is ready. */
+export function firstProblemStep(draft: Draft, now: Date = new Date()): Step | null {
+  return STEPS.find((step) => Object.keys(stepErrors(draft, step, now)).length > 0) ?? null;
+}
+
+/** The box ready to send, checked against the shared contract; null if it would be refused. */
+export function readyGift(draft: Draft): BuiltGift | null {
+  const built = buildGift(draft);
+  const gift = Gift.safeParse(built.gift);
+  if (!gift.success) return null;
+  const request = SaveGiftRequest.safeParse({ gift: gift.data, answers: built.answers });
+  if (!request.success) return null;
+  return { gift: request.data.gift, answers: request.data.answers ?? {} };
 }
 
 export type Picked = { ok: true; phrase: string } | { ok: false; why: "none" | "long" | "lines" };

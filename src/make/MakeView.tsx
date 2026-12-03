@@ -1,24 +1,38 @@
 /**
- * The giver's side: describe someone, watch their box being made, change
- * anything, then wrap it and get the link. One page, four stages; the
- * draft lives in sessionStorage and each stage has its own history entry,
- * so neither a reload nor the back button loses work.
+ * The giver's side, one thing per page: names, a letter, photos, a voice
+ * note, promises, the present, the wrapping, then a last look and the link.
+ * The draft lives in sessionStorage and each step has its own history
+ * entry, so neither a reload nor the back button loses work.
  */
 import "./make.css";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { MotionConfig } from "motion/react";
-import { GIFT_API, type Gift, type RerollTarget } from "../../shared/gift";
+import { GIFT_API } from "../../shared/gift";
 import { navigate, paths } from "../lib/router";
 import { useBackdrop, useFinePointer, useLamplight } from "../ui/effects";
 import { Shell } from "../ui/Shell";
 import { streamEvents } from "./api";
-import { Describe } from "./Describe";
-import { Edit } from "./Edit";
-import { Making } from "./Making";
-import { Send } from "./Send";
-import { STAGES, canReroll, emptyDraft, reducer, type Draft, type Inputs, type Stage } from "./draft";
+import { StepFrame } from "./Frame";
+import { PhotosStep, VoiceStep } from "./StepsMedia";
+import { SendStep, WrappingStep } from "./StepsFinish";
+import { LetterStep, PresentStep, PromisesStep, WhoStep } from "./StepsWriting";
+import {
+  STEPS,
+  canDraft,
+  emptyDraft,
+  filledTickets,
+  reducer,
+  stepAfter,
+  stepBefore,
+  writtenPromises,
+  type Draft,
+  type DraftTarget,
+  type Step,
+} from "./draft";
 import { loadDraft, saveDraft, sessionStore } from "./storage";
-import { cleanGift } from "./validate";
+import { focusFirstInvalid } from "./ui";
+import { usePhotoUploads } from "./uploads";
+import { aboutError, stepErrors } from "./validate";
 
 interface Boot {
   draft: Draft;
@@ -29,9 +43,7 @@ function boot(): Boot {
   const stored = loadDraft(sessionStore());
   if (!stored) return { draft: emptyDraft(), lastSent: null };
   // A box that was already wrapped is done with; start a new one, keeping the giver's name.
-  if (stored.sentId) {
-    return { draft: emptyDraft(stored.inputs.from), lastSent: { id: stored.sentId, to: stored.gift?.to ?? stored.inputs.to } };
-  }
+  if (stored.sentId) return { draft: emptyDraft(stored.from), lastSent: { id: stored.sentId, to: stored.to } };
   return { draft: stored, lastSent: null };
 }
 
@@ -49,149 +61,141 @@ function depthOf(state: MakeHistory): number {
   return typeof state.makeDepth === "number" ? state.makeDepth : 0;
 }
 
-/** Records the stage in the browser history, as a new entry or in place. */
-function recordStage(stage: Stage, how: "push" | "replace") {
+/** Records the step in the browser history, as a new entry or in place. */
+function recordStep(step: Step, how: "push" | "replace") {
   const state = readHistory();
-  if (how === "push") window.history.pushState({ make: stage, makeDepth: depthOf(state) + 1 }, "");
-  else window.history.replaceState({ ...state, make: stage, makeDepth: depthOf(state) }, "");
+  if (how === "push") window.history.pushState({ make: step, makeDepth: depthOf(state) + 1 }, "");
+  else window.history.replaceState({ ...state, make: step, makeDepth: depthOf(state) }, "");
 }
 
-/**
- * The box to send with a re-roll request. The part being remade may be
- * half-edited (an emptied letter, say); the server replaces it anyway, so
- * blanks there are filled in rather than blocking the request.
- */
-function giftForReroll(gift: Gift, target: RerollTarget): Gift | null {
-  const objects = gift.objects.map((o) => {
-    if (target === "letter" && o.type === "letter") return { ...o, body: o.body.trim() || "…" };
-    if (target === "coupons" && o.type === "coupons") {
-      return { ...o, title: o.title.trim() || "Promises", promises: o.promises.map((p) => p.trim() || "…") };
-    }
-    return o;
-  });
-  return cleanGift({ ...gift, objects });
-}
+const TITLE: Record<Step, (to: string) => string> = {
+  who: () => "Who is it for?",
+  letter: (to) => `A letter for ${to}`,
+  photos: () => "Photos",
+  voice: () => "A voice note",
+  promises: () => "Promises",
+  present: () => "The present",
+  wrapping: () => "Wrap it",
+  send: (to) => `${to === "them" ? "The" : `${to}'s`} box`,
+};
+
+const LEAD: Record<Step, string> = {
+  who: "A box of memories and a present, wrapped for one person. Start with the tag.",
+  letter: "Write it yourself, or have a first version drafted and make it yours.",
+  photos: "A few moments you shared. Each one comes out of the box as a print with your line on it.",
+  voice: "A short message in your own voice, for them to play when they open the box.",
+  promises: "Small things you'll do for them, given as coupons to tear off.",
+  present: "Something you bought elsewhere, tucked into the box.",
+  wrapping: "This is the first thing they see.",
+  send: "A last look before it's wrapped.",
+};
+
+const OPTIONAL: readonly Step[] = ["letter", "photos", "voice", "promises", "present"];
 
 export function MakeView() {
   const [{ draft: initial, lastSent }] = useState(boot);
   const [draft, dispatch] = useReducer(reducer, initial);
-  const [run, setRun] = useState(0);
-  const makeStream = useRef<AbortController | null>(null);
-  const rerollStream = useRef<AbortController | null>(null);
-  const firstStage = useRef(true);
+  const [revealed, setRevealed] = useState<Step | null>(null);
+  const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
+  const stream = useRef<AbortController | null>(null);
+  const firstStep = useRef(true);
   const root = useRef<HTMLDivElement>(null);
+  const uploads = usePhotoUploads(dispatch);
+  const step = draft.step;
 
-  // The giver sees the table they chose while they look the box over and wrap it.
-  const onChosenTable = draft.stage === "edit" || draft.stage === "send";
-  useBackdrop(onChosenTable ? draft.gift?.wrapping.backdrop : undefined);
+  // The giver sees the table they chose while they wrap the box and look it over.
+  useBackdrop(step === "wrapping" || step === "send" ? draft.wrapping.backdrop : undefined);
   useLamplight(root, useFinePointer());
 
   useEffect(() => {
     saveDraft(sessionStore(), draft);
   }, [draft]);
 
-  // Stop network work the draft no longer wants (stopped, finished, or left behind).
-  const buildRunning = draft.build?.status === "running";
+  // Stop network work the draft no longer wants (stopped, finished, or failed).
+  const drafting = draft.drafting?.status === "running";
   useEffect(() => {
-    if (buildRunning) return;
-    makeStream.current?.abort();
-    makeStream.current = null;
-  }, [buildRunning]);
+    if (drafting) return;
+    stream.current?.abort();
+    stream.current = null;
+  }, [drafting]);
+  useEffect(() => () => stream.current?.abort(), []);
 
-  const rerollRunning = draft.reroll?.status === "running";
+  // The browser's back and forward buttons move between steps. Runs once, on
+  // arrival; later step changes record themselves.
   useEffect(() => {
-    if (rerollRunning) return;
-    rerollStream.current?.abort();
-    rerollStream.current = null;
-  }, [rerollRunning]);
-
-  useEffect(
-    () => () => {
-      makeStream.current?.abort();
-      rerollStream.current?.abort();
-    },
-    [],
-  );
-
-  // The browser's back and forward buttons move between stages. Runs once, on
-  // arrival; later stage changes record themselves.
-  useEffect(() => {
-    recordStage(draft.stage, "replace");
+    recordStep(draft.step, "replace");
     const onPop = (event: PopStateEvent) => {
-      const stage = (event.state as MakeHistory | null)?.make;
-      const known = STAGES.find((s) => s === stage);
-      if (known) dispatch({ type: "go", stage: known });
+      const wanted = (event.state as MakeHistory | null)?.make;
+      const known = STEPS.find((s) => s === wanted);
+      if (known) dispatch({ type: "go", step: known });
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
-  // A new stage starts at the top, with focus on its heading.
+  // A new step starts at the top, with focus on its heading.
   useEffect(() => {
-    if (firstStage.current) {
-      firstStage.current = false;
+    if (firstStep.current) {
+      firstStep.current = false;
       return;
     }
     window.scrollTo({ top: 0 });
     document.getElementById("make-heading")?.focus({ preventScroll: true });
-  }, [draft.stage]);
+  }, [step]);
 
-  const moveTo = useCallback((stage: Stage, how: "push" | "replace") => {
-    dispatch({ type: "go", stage });
-    recordStage(stage, how);
+  const moveTo = useCallback((to: Step, how: "push" | "replace" = "push") => {
+    dispatch({ type: "go", step: to });
+    recordStep(to, how);
   }, []);
 
-  /** Back to an earlier stage: through the browser history when this page put an entry there. */
-  const moveBack = useCallback(
-    (stage: Stage) => {
-      if (depthOf(readHistory()) > 0) window.history.back();
-      else moveTo(stage, "replace");
-    },
-    [moveTo],
-  );
+  const errors = stepErrors(draft, step);
+  const errorFor = (key: string) => (revealed === step || touched.has(key) ? errors[key] : undefined);
+  const touch = (key: string) => setTouched((t) => (t.has(key) ? t : new Set(t).add(key)));
 
-  const startMaking = useCallback((inputs: Inputs, how: "push" | "replace") => {
-    makeStream.current?.abort();
+  function next() {
+    const after = stepAfter(step);
+    if (!after) return;
+    if (Object.keys(errors).length > 0) {
+      setRevealed(step);
+      requestAnimationFrame(() => {
+        if (!focusFirstInvalid()) document.querySelector<HTMLElement>(".mk-felt-error")?.scrollIntoView({ block: "center" });
+      });
+      return;
+    }
+    moveTo(after);
+  }
+
+  function back() {
+    const before = stepBefore(step);
+    if (!before) return;
+    // Through the browser history when this page put an entry there, so Back and the back button agree.
+    if (depthOf(readHistory()) > 0) window.history.back();
+    else moveTo(before, "replace");
+  }
+
+  function startDraft(target: DraftTarget) {
+    if (!canDraft(draft) || aboutError(draft.about)) return;
+    if (Object.keys(stepErrors(draft, "who")).length > 0) {
+      setRevealed("who");
+      moveTo("who");
+      return;
+    }
+    stream.current?.abort();
     const controller = new AbortController();
-    makeStream.current = controller;
-    setRun((n) => n + 1);
-    dispatch({ type: "start-making" });
-    recordStage("making", how);
-    const body = { to: inputs.to.trim(), from: inputs.from.trim(), about: inputs.about.trim() };
+    stream.current = controller;
+    dispatch({ type: "start-draft", target });
+    const body = { to: draft.to.trim(), from: draft.from.trim(), about: draft.about.trim() };
     void streamEvents(GIFT_API.generate, body, controller.signal, (event) => {
-      if (!controller.signal.aborted) dispatch({ type: "build-event", event });
+      if (!controller.signal.aborted) dispatch({ type: "draft-event", event });
     }).then((result) => {
-      if (result.kind === "failed" && !controller.signal.aborted) dispatch({ type: "build-failed", error: result.error });
+      if (result.kind === "failed" && !controller.signal.aborted) dispatch({ type: "draft-failed", error: result.error });
     });
-  }, []);
+  }
 
-  const stopMaking = useCallback(() => {
-    makeStream.current?.abort();
-    dispatch({ type: "stop-making" });
-  }, []);
-
-  /** Returns false when the box has to be fixed before it can be sent for a re-roll. */
-  const startReroll = (target: RerollTarget): boolean => {
-    if (!draft.gift || !canReroll(draft, target)) return true;
-    const gift = giftForReroll(draft.gift, target);
-    if (!gift) return false;
-    rerollStream.current?.abort();
-    const controller = new AbortController();
-    rerollStream.current = controller;
-    dispatch({ type: "start-reroll", target });
-    const body = { gift, about: draft.inputs.about.trim(), target };
-    void streamEvents(GIFT_API.reroll, body, controller.signal, (event) => {
-      if (!controller.signal.aborted) dispatch({ type: "reroll-event", event });
-    }).then((result) => {
-      if (result.kind === "failed" && !controller.signal.aborted) dispatch({ type: "reroll-failed", error: result.error });
-    });
-    return true;
-  };
-
-  const stopReroll = useCallback(() => {
-    rerollStream.current?.abort();
-    dispatch({ type: "stop-reroll" });
-  }, []);
+  function stopDraft() {
+    stream.current?.abort();
+    dispatch({ type: "stop-draft" });
+  }
 
   function sent(id: string) {
     // Saved now: the page is about to change and this view will not render again.
@@ -200,44 +204,74 @@ export function MakeView() {
     navigate(paths.watch(id));
   }
 
+  const to = draft.to.trim() || "them";
+  const isEmpty: Record<Step, boolean> = {
+    who: false,
+    letter: !draft.letter.body.trim(),
+    photos: draft.photos.length + uploads.pending.length === 0,
+    voice: !draft.voice,
+    promises: writtenPromises(draft).length === 0,
+    present: filledTickets(draft).length === 0,
+    wrapping: false,
+    send: false,
+  };
+  const optional = OPTIONAL.includes(step);
+  const common = { draft, dispatch, errorFor, touch };
+
+  let screen: ReactNode;
+  switch (step) {
+    case "who":
+      screen = <WhoStep {...common} />;
+      break;
+    case "letter":
+      screen = <LetterStep {...common} onDraft={startDraft} onStopDraft={stopDraft} />;
+      break;
+    case "photos":
+      screen = <PhotosStep draft={draft} dispatch={dispatch} uploads={uploads} />;
+      break;
+    case "voice":
+      screen = <VoiceStep draft={draft} dispatch={dispatch} />;
+      break;
+    case "promises":
+      screen = <PromisesStep {...common} onDraft={startDraft} onStopDraft={stopDraft} />;
+      break;
+    case "present":
+      screen = <PresentStep {...common} />;
+      break;
+    case "wrapping":
+      screen = <WrappingStep {...common} />;
+      break;
+    case "send":
+      screen = <SendStep draft={draft} uploading={uploads.pending.filter((p) => p.status !== "failed").length} onGo={(s) => moveTo(s)} onSent={sent} />;
+      break;
+  }
+
   return (
     <MotionConfig reducedMotion="user">
       <Shell>
         <div ref={root} className="mk-root flex w-full flex-1 flex-col items-center">
-        {draft.stage === "describe" && (
-          <Describe
-            draft={draft}
-            dispatch={dispatch}
-            onMake={(inputs) => startMaking(inputs, "push")}
-            onBackToBox={() => moveTo("edit", "push")}
-            lastSent={lastSent}
-            onOpenSent={(id) => navigate(paths.watch(id))}
-          />
-        )}
-        {draft.stage === "making" && draft.build && (
-          <Making
-            key={run}
-            draft={draft}
-            onStop={stopMaking}
-            onRetry={() => startMaking(draft.inputs, "replace")}
-            onDescribe={() => moveBack("describe")}
-            onLookItOver={() => moveTo("edit", "replace")}
-            onBackToBox={() => moveTo("edit", "replace")}
-          />
-        )}
-        {draft.stage === "edit" && draft.gift && (
-          <Edit
-            draft={draft}
-            dispatch={dispatch}
-            onReroll={startReroll}
-            onStopReroll={stopReroll}
-            onBack={() => moveBack("describe")}
-            onNext={() => moveTo("send", "push")}
-          />
-        )}
-        {draft.stage === "send" && draft.gift && (
-          <Send gift={draft.gift} onBack={() => moveBack("edit")} onSent={sent} />
-        )}
+          {step === "who" && lastSent && (
+            <div className="mk-slip mb-6 w-full max-w-[40rem]">
+              <p>Your gift for {lastSent.to.trim() || "them"} is wrapped.</p>
+              <button type="button" className="mk-link" onClick={() => navigate(paths.watch(lastSent.id))}>
+                See if it's been opened
+              </button>
+            </div>
+          )}
+          <StepFrame
+            key={step}
+            step={step}
+            title={TITLE[step](to)}
+            lead={LEAD[step]}
+            optional={optional}
+            wide={step === "letter" || step === "promises" || step === "wrapping" || step === "send" || step === "photos"}
+            onBack={stepBefore(step) ? back : undefined}
+            onNext={stepAfter(step) ? next : undefined}
+            nextLabel={optional && isEmpty[step] ? "Skip this" : step === "wrapping" ? "Look it over" : "Next"}
+            nextDisabled={step === "letter" && drafting}
+          >
+            {screen}
+          </StepFrame>
         </div>
       </Shell>
     </MotionConfig>

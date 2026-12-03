@@ -1,84 +1,69 @@
 /**
  * Keeps the draft in sessionStorage so a reload or the back button never
- * loses work. A box being edited may be briefly invalid (an empty promise,
- * say), so stored text is checked for shape only, not for length.
+ * loses work, uploaded photos and the voice note included (their keys are
+ * kept; the files are already on the server). Text is checked for shape
+ * only, since a box being written may be briefly invalid.
  */
 import { z } from "zod";
-import { BACKDROP_IDS, GENERATE_STEPS, MELODY_IDS, PAPER_IDS, REROLL_TARGETS, RIBBON_IDS, Tune } from "../../shared/gift";
-import { STAGES, settleAfterLoad, type Draft } from "./draft";
+import { BACKDROP_IDS, MELODY_IDS, PAPER_IDS, RIBBON_IDS, Tune } from "../../shared/gift";
+import { STEPS, settleAfterLoad, type Draft } from "./draft";
 
 export const DRAFT_KEY = "tear-here:make-draft";
 
 /** The part of the Storage interface used here, so tests can pass a fake. */
 export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-const id = z.string();
 const str = z.string();
-
-const LooseObject = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("letter"), id, body: str, signoff: str, underline: str.optional() }),
-  z.object({ type: z.literal("coupons"), id, title: str, promises: z.array(str) }),
-  z.object({ type: z.literal("musicbox"), id, title: str }),
-  z.looseObject({ type: z.literal("ticket"), id, title: str, detail: str, code: str, url: str, when: str }),
-  z.object({ type: z.literal("photos"), id, title: str, photos: z.array(z.object({ key: str, caption: str })) }),
-  z.object({ type: z.literal("voice"), id, title: str, key: str, seconds: z.number() }),
-]);
-
-const LooseWrapping = z.object({
-  paper: z.enum(PAPER_IDS),
-  ribbon: z.enum(RIBBON_IDS),
-  melody: z.enum(MELODY_IDS),
-  tune: Tune.nullable(),
-  backdrop: z.enum(BACKDROP_IDS).optional(),
-});
-
-const LooseGift = z.object({
-  v: z.literal(1),
-  to: str,
-  from: str,
-  wrapping: LooseWrapping,
-  objects: z.array(LooseObject),
-});
+const Letter = z.object({ body: str, signoff: str, underline: str });
 
 const StreamError = z.object({
   code: z.enum(["bad_request", "declined", "rate_limited", "unavailable", "dropped"]),
   message: str,
 });
 
-const StepStatus = z.enum(["waiting", "started", "done"]);
-
 const StoredDraft = z.object({
-  v: z.literal(1),
-  stage: z.enum(STAGES),
-  inputs: z.object({ to: str, from: str, about: str }),
-  build: z
-    .object({
-      steps: z.object(Object.fromEntries(GENERATE_STEPS.map((s) => [s, StepStatus])) as Record<
-        (typeof GENERATE_STEPS)[number],
-        typeof StepStatus
-      >),
-      letter: str,
-      wrapping: LooseWrapping.nullable(),
-      objects: z.array(LooseObject),
-      status: z.enum(["running", "done", "error", "stopped"]),
-      error: StreamError.nullable(),
-      source: z.enum(["model", "template"]).nullable(),
-    })
+  v: z.literal(2),
+  step: z.enum(STEPS),
+  to: str,
+  from: str,
+  about: str,
+  letter: Letter,
+  letterBefore: Letter.nullable(),
+  photosTitle: str,
+  photos: z.array(z.object({ id: str, key: str, caption: str })),
+  voiceTitle: str,
+  voice: z.object({ key: str, seconds: z.number() }).nullable(),
+  promisesTitle: str,
+  promises: z.array(str).min(1).max(8),
+  tickets: z.array(
+    z.object({
+      id: str,
+      title: str,
+      detail: str,
+      code: str,
+      url: str,
+      when: str,
+      lock: z.enum(["scratch", "question"]),
+      question: str,
+      answer: str,
+    }),
+  ),
+  wrapping: z.object({
+    paper: z.enum(PAPER_IDS),
+    ribbon: z.enum(RIBBON_IDS),
+    melody: z.enum(MELODY_IDS),
+    tune: Tune.nullable(),
+    backdrop: z.enum(BACKDROP_IDS).optional(),
+  }),
+  wrappingChosen: z.boolean(),
+  spareTune: Tune.nullable(),
+  openAt: str,
+  drafting: z
+    .object({ target: z.enum(["letter", "promises"]), status: z.enum(["running", "error"]), letter: str, error: StreamError.nullable() })
     .nullable(),
-  gift: LooseGift.nullable(),
-  rerollsUsed: z.number().int().min(0),
-  reroll: z
-    .object({
-      target: z.enum(REROLL_TARGETS),
-      status: z.enum(["running", "error"]),
-      letter: str,
-      counted: z.boolean(),
-      error: StreamError.nullable(),
-    })
-    .nullable(),
-  removed: z.object({ object: LooseObject, index: z.number().int().min(0) }).nullable(),
+  draftsUsed: z.number().int().min(0),
+  usedAi: z.boolean(),
   sentId: str.nullable(),
-  spareTune: Tune.nullable().optional(),
 });
 
 export function loadDraft(storage: DraftStorage | null): Draft | null {

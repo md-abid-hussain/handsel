@@ -1,0 +1,383 @@
+/** The last two steps: wrapping the box, then looking it over and sending it. */
+import { useEffect, useMemo, useRef, useState, type Dispatch } from "react";
+import { flushSync } from "react-dom";
+import { motion } from "motion/react";
+import { BACKDROP_IDS, GIFT_LIMITS, PAPER_IDS, RIBBONS, RIBBON_IDS, type GiftObject, type MelodyId } from "../../shared/gift";
+import { MELODIES } from "../audio";
+import { GiftObjectView } from "../gift/objects";
+import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
+import { saveGift, type SaveResult } from "./api";
+import { STEP_NAME, describeContents } from "./copy";
+import type { StepProps } from "./Frame";
+import { buildGift, parseLocalTime, toLocalTime, type Action, type Draft, type Step } from "./draft";
+import { MiniParcel, PaperCanvas, RIBBON_NAME, paperName } from "./paper";
+import { useTunePlayer } from "./tune";
+import { PlayIcon, StopIcon } from "./ui";
+import { firstProblemStep, readyGift } from "./validate";
+
+/**
+ * The mark on the chosen option of a picker. There is one per picker, so
+ * when the choice changes it travels from the old option to the new one,
+ * arriving from whichever side it left.
+ */
+function Marker({ group, className }: { group: string; className: string }) {
+  return (
+    <motion.span
+      layoutId={`mk-marker-${group}`}
+      className={className}
+      aria-hidden="true"
+      transition={{ type: "spring", stiffness: 520, damping: 38, mass: 0.7 }}
+    />
+  );
+}
+
+/* ---------- 7. Wrapping ---------- */
+
+interface WrappingStepProps extends StepProps {
+  draft: Draft;
+  dispatch: Dispatch<Action>;
+}
+
+export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepProps) {
+  const tune = useTunePlayer();
+  const { wrapping } = draft;
+  const backdrop = backdropOrDefault(wrapping.backdrop);
+  const hasWritten = Boolean(wrapping.tune || draft.spareTune);
+  const tuneChoice = wrapping.tune ? "written" : wrapping.melody;
+  const to = draft.to.trim() || "them";
+  const tuneName = wrapping.tune ? `Written for ${to}` : (MELODIES.find((m) => m.id === wrapping.melody)?.name ?? "");
+  const openError = errorFor("openAt");
+  const timed = draft.openAt !== "";
+  const [limits] = useState(() => {
+    const now = new Date();
+    const year = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+    return { min: toLocalTime(now), max: toLocalTime(year), tomorrow: toLocalTime(new Date(now.getTime() + 24 * 60 * 60 * 1000)) };
+  });
+
+  // A new tune replaces the one playing.
+  const tuneKey = JSON.stringify([wrapping.tune, wrapping.melody]);
+  const stopTune = tune.stop;
+  useEffect(() => stopTune(), [tuneKey, stopTune]);
+
+  const opens = parseLocalTime(draft.openAt);
+
+  return (
+    <div className="mk-wrap-panel grid items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-14">
+      <div className="flex justify-center py-2 lg:sticky lg:top-6">
+        <MiniParcel wrapping={wrapping} to={draft.to} from={draft.from} width="min(52vw, 13.5rem)" />
+      </div>
+
+      <div className="min-w-0">
+        <fieldset>
+          <legend className="mk-legend">
+            Paper <span className="mk-legend-value">{paperName(wrapping.paper)}</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2.5">
+            {PAPER_IDS.map((id) => (
+              <label key={id} className="mk-swatch" data-checked={wrapping.paper === id || undefined}>
+                <input
+                  type="radio"
+                  name="paper"
+                  value={id}
+                  className="sr-only"
+                  checked={wrapping.paper === id}
+                  onChange={() => dispatch({ type: "set-paper", paper: id })}
+                />
+                <PaperCanvas paper={id} className="mk-swatch-paper" />
+                {wrapping.paper === id && <Marker group="paper" className="mk-marker mk-marker-paper" />}
+                <span className="sr-only">{paperName(id)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mk-legend">
+            Ribbon <span className="mk-legend-value">{RIBBON_NAME[wrapping.ribbon]}</span>
+          </legend>
+          <div className="mt-2 flex flex-wrap gap-2.5">
+            {RIBBON_IDS.map((id) => (
+              <label key={id} className="mk-ribbon-swatch" data-checked={wrapping.ribbon === id || undefined}>
+                <input
+                  type="radio"
+                  name="ribbon"
+                  value={id}
+                  className="sr-only"
+                  checked={wrapping.ribbon === id}
+                  onChange={() => dispatch({ type: "set-ribbon", ribbon: id })}
+                />
+                <span className="mk-ribbon-chip" style={{ background: RIBBONS[id] }} />
+                {wrapping.ribbon === id && <Marker group="ribbon" className="mk-marker mk-marker-ribbon" />}
+                <span className="sr-only">{RIBBON_NAME[id]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mk-legend">
+            Table <span className="mk-legend-value">{BACKDROP_NAME[backdrop]}</span>
+          </legend>
+          <p className="mt-1 text-sm text-cream/70">What the parcel sits on when they open it. This page shows it too.</p>
+          <div className="mt-2.5 flex flex-wrap gap-2.5">
+            {BACKDROP_IDS.map((id) => (
+              <label key={id} className="mk-table-swatch" data-checked={backdrop === id || undefined}>
+                <input
+                  type="radio"
+                  name="backdrop"
+                  value={id}
+                  className="sr-only"
+                  checked={backdrop === id}
+                  onChange={(event) => {
+                    const from = event.currentTarget.closest("label") ?? event.currentTarget;
+                    // The new table spreads out from the swatch that was pressed.
+                    revealBackdrop(id, centreOf(from), () => flushSync(() => dispatch({ type: "set-backdrop", backdrop: id })));
+                  }}
+                />
+                <span className="mk-table-chip" data-backdrop={id} />
+                {backdrop === id && <Marker group="table" className="mk-marker mk-marker-table" />}
+                <span className="sr-only">{BACKDROP_NAME[id]}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mk-legend">
+            Tune <span className="mk-legend-value">{tuneName}</span>
+          </legend>
+          <p className="mt-1 text-sm text-cream/70">A music box plays it as they tear the paper.</p>
+          <div className="mt-2.5 flex flex-wrap gap-2">
+            {[...(hasWritten ? [{ id: "written" as const, name: `Written for ${to}` }] : []), ...MELODIES.map((m) => ({ id: m.id, name: m.name }))].map(
+              (option) => {
+                const checked = tuneChoice === option.id;
+                return (
+                  <label key={option.id} className="mk-tune-option" data-checked={checked || undefined}>
+                    <input
+                      type="radio"
+                      name="tune"
+                      value={option.id}
+                      className="sr-only"
+                      checked={checked}
+                      onChange={() => dispatch({ type: "set-melody", melody: option.id as MelodyId | "written" })}
+                    />
+                    {checked && <Marker group="tune" className="mk-marker mk-marker-tune" />}
+                    <span className="mk-tune-name">{option.name}</span>
+                  </label>
+                );
+              },
+            )}
+          </div>
+          <div className="mt-3">
+            {tune.playing ? (
+              <button type="button" className="mk-action" onClick={tune.stop}>
+                <StopIcon /> Stop
+              </button>
+            ) : (
+              <button type="button" className="mk-action" onClick={() => tune.play(wrapping)}>
+                <PlayIcon /> Play the tune
+              </button>
+            )}
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend className="mk-legend">When it can be opened</legend>
+          <div className="mt-2 grid gap-1">
+            <label className="mk-radio mk-radio-felt">
+              <input type="radio" name="open-when" checked={!timed} onChange={() => dispatch({ type: "text", field: "openAt", value: "" })} />
+              <span>As soon as they have the link</span>
+            </label>
+            <label className="mk-radio mk-radio-felt">
+              <input
+                type="radio"
+                name="open-when"
+                checked={timed}
+                onChange={() => dispatch({ type: "text", field: "openAt", value: limits.tomorrow })}
+              />
+              <span>
+                Not before a date and time
+                <small>Until then the link shows the wrapped parcel and a countdown.</small>
+              </span>
+            </label>
+          </div>
+          {timed && (
+            <div className="mk-field mt-3 max-w-[17rem]">
+              <label htmlFor="open-at" className="mk-label mk-label-dark">
+                Open on
+              </label>
+              <input
+                id="open-at"
+                type="datetime-local"
+                className="mk-input"
+                value={draft.openAt}
+                min={limits.min}
+                max={limits.max}
+                aria-invalid={openError ? true : undefined}
+                aria-describedby="open-at-note"
+                onChange={(event) => dispatch({ type: "text", field: "openAt", value: event.target.value || limits.tomorrow })}
+                onBlur={() => touch("openAt")}
+              />
+              <p id="open-at-note" className={openError ? "mk-error mk-error-felt mt-1.5" : "mt-1.5 text-sm text-cream/70"}>
+                {openError ??
+                  (opens
+                    ? `Your time: ${opens.toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.`
+                    : "")}
+              </p>
+            </div>
+          )}
+        </fieldset>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- 8. Look it over and send ---------- */
+
+const SAVE_PROBLEM: Record<Exclude<SaveResult, { ok: true }>["reason"], string> = {
+  offline: "That didn't reach us. Check your connection and try again.",
+  busy: "A lot of gifts are being wrapped right now. Try again in a minute.",
+  refused: "Something in the box couldn't be saved. Go back and check each part, then try again.",
+  server: "That didn't save. Try again in a moment.",
+};
+
+const OBJECT_STEP: Record<GiftObject["type"], Step> = {
+  letter: "letter",
+  photos: "photos",
+  voice: "voice",
+  coupons: "promises",
+  ticket: "present",
+  musicbox: "wrapping",
+};
+
+interface SendStepProps {
+  draft: Draft;
+  uploading: number;
+  onGo(step: Step): void;
+  onSent(id: string): void;
+}
+
+export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const built = useMemo(() => buildGift(draft), [draft]);
+  const to = draft.to.trim() || "them";
+  const empty = built.gift.objects.length === 0;
+  const fix = firstProblemStep(draft);
+  const opens = parseLocalTime(draft.openAt);
+
+  useEffect(() => () => controller.current?.abort(), []);
+
+  async function wrap() {
+    if (fix && fix !== "send") {
+      onGo(fix);
+      return;
+    }
+    const ready = readyGift(draft);
+    if (!ready) {
+      setProblem(SAVE_PROBLEM.refused);
+      return;
+    }
+    controller.current?.abort();
+    const mine = new AbortController();
+    controller.current = mine;
+    setSaving(true);
+    setProblem(null);
+    const result = await saveGift(ready.gift, ready.answers, mine.signal);
+    if (mine.signal.aborted) return;
+    if (result.ok) {
+      onSent(result.id);
+      return;
+    }
+    setSaving(false);
+    setProblem(SAVE_PROBLEM[result.reason]);
+  }
+
+  return (
+    <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-14">
+      <div className="min-w-0">
+        {empty ? (
+          <div className="mk-empty" role="alert">
+            <p className="font-display text-xl text-cream">The box is empty</p>
+            <p className="mt-1 text-cream/75">Put at least one thing in it: a letter, photos, a voice note, promises or a ticket.</p>
+            <button type="button" className="btn btn-quiet mt-4" onClick={() => onGo("letter")}>
+              Write a letter
+            </button>
+          </div>
+        ) : (
+          <>
+            <h2 className="font-display text-xl text-cream">In the box</h2>
+            <p className="mt-1 text-cream/80">
+              {describeContents(built.gift.objects)}. {to === "them" ? "They pull" : `${to} pulls`} the ribbon and tears the paper to get to
+              {built.gift.objects.length === 1 ? " it" : " them"}.
+            </p>
+            <ul className="mk-review">
+              {built.gift.objects.map((object) => (
+                <li key={object.id}>
+                  <div className="mk-review-item" inert>
+                    <GiftObjectView object={object} gift={built.gift} mode="preview" />
+                  </div>
+                  <button type="button" className="mk-action mk-action-plain" onClick={() => onGo(OBJECT_STEP[object.type])}>
+                    Change<span className="sr-only">: {STEP_NAME[OBJECT_STEP[object.type]]}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      <div className="min-w-0">
+        <div className="flex justify-center">
+          <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="min(50vw, 12rem)" />
+        </div>
+        {opens && (
+          <p className="mt-6 text-center text-[0.95rem] text-cream/80">
+            Stays shut until {opens.toLocaleString(undefined, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.
+          </p>
+        )}
+
+        <aside className="sheet mk-note mt-7" aria-labelledby="privacy-heading">
+          <h2 id="privacy-heading" className="font-display text-lg">
+            What happens to it
+          </h2>
+          <p className="mt-1.5 text-[0.95rem] leading-relaxed text-ink/80">
+            {draft.usedAi
+              ? "Your two names and the few words you wrote about them were sent to our AI provider, Anthropic, to write the draft. Nothing else was. "
+              : "Nothing you wrote was sent to an AI. "}
+            The words, photos and recording in the box are stored so the link works, and deleted after {GIFT_LIMITS.keepDays} days. Anyone
+            with the link can open it.
+          </p>
+        </aside>
+
+        {uploading > 0 && (
+          <p className="mk-felt-error" role="status">
+            {uploading === 1 ? "A photo is" : `${uploading} photos are`} still uploading. Wait for {uploading === 1 ? "it" : "them"} to finish
+            before wrapping.
+          </p>
+        )}
+        {fix && fix !== "send" && (
+          <p className="mk-felt-error" role="alert">
+            Something on the {STEP_NAME[fix].toLowerCase()} step needs fixing first.
+          </p>
+        )}
+        {problem && (
+          <p role="alert" className="mk-felt-error">
+            {problem}
+          </p>
+        )}
+
+        <button
+          type="button"
+          className="btn btn-primary mk-btn-big mt-6 w-full"
+          onClick={() => void wrap()}
+          disabled={saving || empty || uploading > 0}
+          aria-busy={saving || undefined}
+        >
+          {saving ? "Wrapping it" : fix && fix !== "send" ? `Go to ${STEP_NAME[fix].toLowerCase()}` : problem ? "Try again" : "Wrap and get the link"}
+        </button>
+      </div>
+    </div>
+  );
+}
