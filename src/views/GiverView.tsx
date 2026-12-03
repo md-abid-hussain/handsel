@@ -116,6 +116,9 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
             title="The link to send"
             body={`Whoever has this link can open the gift, and can see this page too. Send it to ${to} however you like.`}
             copyLabel="Copy gift link"
+            to={to}
+            from={from}
+            opensOn={lockedUntil ? formatOpenAt(lockedUntil) : null}
           />
         )}
 
@@ -150,9 +153,26 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
         </section>
 
         {opened && (
-          <p className="text-sm text-cream/70">
-            The link still works: <a href={link} className={`${TAP_AREA} underline underline-offset-4`}>{link.replace(/^https?:\/\//, "")}</a>
-          </p>
+          // Opened, the page is about what came back; the link stays in reach, folded away.
+          <details className="group">
+            <summary className="btn btn-quiet cursor-pointer list-none text-sm [&::-webkit-details-marker]:hidden">
+              The link still works. Send it again
+              <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 transition-transform group-open:rotate-180">
+                <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </summary>
+            <div className="mt-2">
+              <SharePanel
+                url={link}
+                title="The link to the gift"
+                body={`It still opens the gift, with everything ${to} has done with it. Whoever has the link can see this page too.`}
+                copyLabel="Copy gift link"
+                to={to}
+                from={from}
+                again
+              />
+            </div>
+          </details>
         )}
 
         <div>
