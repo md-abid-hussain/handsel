@@ -336,3 +336,13 @@
     transition: none;
   }
 }
+
+/* The recipient's stage with a 3D parcel: it keeps its size once open (the
+   contents are laid up under the box instead), and lets touches through to
+   the page so it scrolls. */
+.parcel-stage[data-handover] .parcel3d[data-compact="true"] {
+  height: min(66svh, 700px);
+}
+.parcel-stage[data-handover] .parcel3d[data-stage="contents"] {
+  pointer-events: none;
+}

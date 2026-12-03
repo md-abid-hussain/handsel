@@ -32,7 +32,7 @@ export interface CameraPose {
   target: [number, number, number];
 }
 
-export type View = "hero" | "tear" | "open";
+export type View = "hero" | "tear" | "open" | "table";
 
 export const VIEWS: Record<View, CameraPose> = {
   // A three-quarter beauty angle while it is still wrapped.
@@ -41,6 +41,8 @@ export const VIEWS: Record<View, CameraPose> = {
   tear: { elevation: 62, radius: 0.84, target: [0, 0.16, 0.05] },
   // Looking down into the open box.
   open: { elevation: 64, radius: 1.1, target: [0, 0.32, -0.06] },
+  // Everything out on the table: the open box further off, high in the picture.
+  table: { elevation: 66, radius: 1.5, target: [0, 0.25, 0.3] },
 };
 
 /* ---------- Timings of the one-way animations, in seconds ---------- */
@@ -160,6 +162,9 @@ export function lidAt(progress: number, boxHeight: number, boxDepth: number): Li
   };
 }
 
+/** How wide the risen things fan out: three fit across the box, more spread further. */
+export const fanWidth = (count: number) => (count <= 3 ? 0.9 : 0.9 + (count - 3) * 0.22);
+
 export interface ItemPlacement {
   /** Position as an offset from where it lies in the box, unless `absolute`. */
   position: [number, number, number];
@@ -186,7 +191,7 @@ export function itemAt(
   const spread = count > 1 ? index / (count - 1) - 0.5 : 0;
   // Up out of the box, fanned across, tilted to face the camera.
   const risen: [number, number, number] = [
-    home[0] + (spread * 0.9 - home[0]) * k,
+    home[0] + (spread * fanWidth(count) - home[0]) * k,
     home[1] + (0.66 - Math.abs(spread) * 0.12) * k,
     home[2] + (0.12 - home[2]) * k,
   ];

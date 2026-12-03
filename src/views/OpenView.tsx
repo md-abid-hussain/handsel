@@ -7,6 +7,7 @@ import { navigate, paths } from "../lib/router";
 import { useRoom } from "../live";
 import { Parcel3D as Parcel, type ParcelHandle, type Stage } from "../parcel3d/Parcel3D";
 import { ParcelStage } from "../parcel/ParcelStage";
+import type { ParcelScene } from "../parcel3d/scene";
 import { musicBox, sfx } from "../sound";
 import { useBackdrop } from "../ui/effects";
 import { Fx, type FxHandle } from "../ui/Fx";
@@ -74,6 +75,8 @@ function Locked({ openAt, to, from, wrapping, onDue }: { openAt: string; to: str
 
 function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState }) {
   const parcel = useRef<ParcelHandle>(null);
+  // The 3D scene, once running: the things that rise out of it become the objects on the page.
+  const scene = useRef<ParcelScene | null>(null);
   const fx = useRef<FxHandle>(null);
   const caughtUp = useRef(false);
   const [stage, setStage] = useState<Stage>("ribbon");
@@ -143,6 +146,7 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
         stage={stage}
         hint={HINT[stage]}
         parcel={parcel}
+        scene={scene}
         contents={
           <>
             <GiftContents gift={gift} giftId={id} state={state} />
@@ -162,6 +166,11 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
           ribbonColor={look.ribbonColor}
           tag={tag}
           interactive={!watching}
+          gift={gift}
+          keepContents
+          onControl={(control) => {
+            scene.current = control?.scene ?? null;
+          }}
           onStage={setStage}
           onUntie={() => room?.sendPhase("tearing")}
           onOpen={() => room?.sendPhase("open")}
