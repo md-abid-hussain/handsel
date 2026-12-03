@@ -13,7 +13,7 @@ describe("shareMessage", () => {
   });
 
   it("says when a time-locked gift opens", () => {
-    const m = shareMessage({ to: "Mira", from: "Sam", url: URL_, opensOn: "Friday 25 December at 09:00" });
+    const m = shareMessage({ to: "Mira", from: "Sam", url: URL_, opensOn: "on Friday 25 December at 09:00" });
     expect(m.line).toContain("It opens on Friday 25 December at 09:00, so keep this link until then.");
   });
 

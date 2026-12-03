@@ -9,7 +9,7 @@ export interface ShareWords {
   /** Who made it, for the end of an email. */
   from: string;
   url: string;
-  /** When a time-locked gift can be opened, already written out ("Friday 25 December, 9:00"). */
+  /** When a time-locked gift can be opened, written to follow "opens" ("on Friday 25 December at 9:00", "today at 15:00"). */
   opensOn?: string | null;
   /** They have opened it already: the link is sent again, for keeping. */
   again?: boolean;
@@ -35,7 +35,7 @@ export function shareMessage({ to, from, url, opensOn, again }: ShareWords): Sha
     line = name ? `${name}, here${said.slice(4)}` : said;
   } else {
     said = opensOn
-      ? `I've wrapped something for you. It opens on ${opensOn}, so keep this link until then.`
+      ? `I've wrapped something for you. It opens ${opensOn}, so keep this link until then.`
       : "I've wrapped something for you. Open it when you have a quiet moment.";
     line = name ? `${name}, ${said}` : said;
   }

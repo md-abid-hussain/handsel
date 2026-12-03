@@ -29,6 +29,8 @@ export async function checkSent(id: string, options: { fetch?: FetchLike; signal
   if (loaded.kind === "missing") return { kind: "cleared" };
   if (loaded.kind === "failed") return { kind: "unknown" };
   if (loaded.kind === "locked") return { kind: "locked", openAt: loaded.openAt };
+  // Only without this browser's owner key; the list is of gifts it made, so rare.
+  if (loaded.kind === "limitReached") return { kind: "unknown" };
 
   const doFetch: FetchLike = options.fetch ?? ((url, init) => fetch(url, init));
   try {

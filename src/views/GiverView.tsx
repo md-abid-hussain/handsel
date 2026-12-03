@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Gift, GiftState } from "../../shared/gift";
+import type { Gift, GiftState, Wrapping } from "../../shared/gift";
+import { canDelete, deleteGift, type DeleteOutcome } from "../gift/api";
 import type { Phase } from "../../shared/protocol";
 import { navigate, paths } from "../lib/router";
 import { useRoom } from "../live";
+import { forgetSent, localStore } from "../make/sent";
 import { sfx } from "../sound";
+import { useBackdrop } from "../ui/effects";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { SharePanel } from "../ui/SharePanel";
 import { Shell, TAP_AREA } from "../ui/Shell";
 import { applyLive, applySync, describeEntry, initialActivity, isOpened, repliesToPlay, type Entry, type Reply } from "./activity";
-import { GiftLoadingNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
-import { formatOpenAt, useGift } from "./useGift";
+import { GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
+import { formatOpenAt, opensWhen, useDeleted, useGift } from "./useGift";
 
 /**
  * The sender's page for a gift they made: the link to send, then everything
@@ -17,6 +20,14 @@ import { formatOpenAt, useGift } from "./useGift";
  */
 export function GiverView({ id }: { id: string }) {
   const { result, retry } = useGift(id);
+  const [deleted, setDeleted] = useState(false);
+  const wrapping: Wrapping | null =
+    result.kind === "gift" ? result.gift.wrapping : result.kind === "locked" || result.kind === "limitReached" ? result.wrapping : null;
+  // The table the gift was wrapped for, as on the recipient's page.
+  useBackdrop(wrapping?.backdrop ?? null);
+
+  if (deleted || result.kind === "deleted") return <Deleted />;
+  const onDeleted = () => setDeleted(true);
   switch (result.kind) {
     case "loading":
       return <GiftLoadingNotice />;
@@ -25,10 +36,45 @@ export function GiverView({ id }: { id: string }) {
     case "failed":
       return <LoadFailedNotice onRetry={retry} />;
     case "locked":
-      return <Following id={id} to={result.to} from={result.from} gift={null} state={null} openAt={result.openAt} />;
+      return <Following id={id} to={result.to} from={result.from} gift={null} state={null} openAt={result.openAt} onDeleted={onDeleted} />;
+    case "limitReached":
+      // Only on a browser without the gift's key: it cannot see inside, but can follow what happens.
+      return <Following id={id} to={result.to} from={result.from} gift={null} state={null} openAt={null} openLimit={result.openLimit} onDeleted={onDeleted} />;
     case "gift":
-      return <Following id={id} to={result.gift.to} from={result.gift.from} gift={result.gift} state={result.state} openAt={result.gift.openAt ?? null} />;
+      return (
+        <Following
+          id={id}
+          to={result.gift.to}
+          from={result.gift.from}
+          gift={result.gift}
+          state={result.state}
+          openAt={result.gift.openAt ?? null}
+          openLimit={result.gift.openLimit}
+          onDeleted={onDeleted}
+        />
+      );
   }
+}
+
+/** After deleting: said once, plainly, with the way to the other gifts. */
+function Deleted() {
+  return (
+    <GiftNotice
+      title="Deleted"
+      action={
+        <div className="flex flex-wrap justify-center gap-3">
+          <button type="button" className="btn btn-primary" onClick={() => navigate(paths.sent)}>
+            Gifts you've sent
+          </button>
+          <button type="button" className="btn btn-quiet" onClick={() => navigate(paths.make)}>
+            Make a gift
+          </button>
+        </div>
+      }
+    >
+      The gift, its photos and voice note, and everything that came back are gone. Its link no longer opens anything.
+    </GiftNotice>
+  );
 }
 
 interface FollowingProps {
@@ -39,6 +85,13 @@ interface FollowingProps {
   gift: Gift | null;
   state: GiftState | null;
   openAt: string | null;
+  /** How many browsers can open it, when the sender set a limit. */
+  openLimit?: number;
+  onDeleted(): void;
+}
+
+function limitLine(n: number): string {
+  return n === 1 ? "Can be opened by one person" : `Can be opened by ${n} people`;
 }
 
 function headline(to: string, phase: Phase, opened: boolean): string {
@@ -89,7 +142,7 @@ function burstPoint(key: string): [number, number] | undefined {
   return [(r.left + r.width / 2) / window.innerWidth, (r.top + r.height / 2) / window.innerHeight];
 }
 
-function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
+function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: FollowingProps) {
   const fx = useRef<FxHandle>(null);
   const loadedState = useRef(state);
   const [activity, setActivity] = useState(() => initialActivity(state));
@@ -182,6 +235,12 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
     });
   }, [room]);
 
+  // Deleted in another tab or on another device: the room closes for good.
+  const deletedElsewhere = useDeleted(id, { status, error });
+  useEffect(() => {
+    if (deletedElsewhere) onDeleted();
+  }, [deletedElsewhere, onDeleted]);
+
   const opened = isOpened(activity);
   const lockedUntil = openAt && new Date(openAt).getTime() > Date.now() ? openAt : null;
   const happenings = activity.entries;
@@ -198,7 +257,10 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
       <Fx ref={fx} />
       <div className="flex w-full max-w-md flex-1 flex-col gap-5 pt-8 pb-10">
         <header aria-live="polite">
-          <p className="text-sm text-cream/70">The gift you made for {to}</p>
+          <p className="text-sm text-cream/70">
+            The gift you made for {to}
+            {openLimit ? ` · ${limitLine(openLimit)}` : ""}
+          </p>
           <h1 className="font-display text-[2.3rem] leading-[1.05]">{headline(to, activity.phase, opened)}</h1>
           <p className="mt-2 max-w-[38ch] text-cream/85">{detail}</p>
           {status === "reconnecting" && <p className="mt-2 text-sm text-cream/70">Reconnecting to check for news.</p>}
@@ -220,7 +282,7 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
             copyLabel="Copy gift link"
             to={to}
             from={from}
-            opensOn={lockedUntil ? formatOpenAt(lockedUntil) : null}
+            opensOn={lockedUntil ? opensWhen(lockedUntil) : null}
           />
         )}
 
@@ -267,8 +329,93 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
             Make another gift
           </button>
         </div>
+
+        {canDelete(id) && <DeleteGift id={id} to={to} onDeleted={onDeleted} />}
       </div>
     </Shell>
+  );
+}
+
+const DELETE_TROUBLE: Record<Exclude<DeleteOutcome, "deleted">, string> = {
+  wrong_key: "This browser's key for the gift didn't match, so nothing was deleted.",
+  too_many_tries: "Too many tries just now. Wait a few minutes, then try again.",
+  failed: "That didn't go through. Check your connection and try again.",
+};
+
+/**
+ * A quiet way to take a gift back for good, only in the browser that made
+ * it. One plain question first, saying what goes.
+ */
+function DeleteGift({ id, to, onDeleted }: { id: string; to: string; onDeleted(): void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState("");
+  const keep = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (asking) keep.current?.focus();
+  }, [asking]);
+
+  async function confirm() {
+    setBusy(true);
+    setTrouble("");
+    const outcome = await deleteGift(id);
+    setBusy(false);
+    if (outcome === "deleted") {
+      forgetSent(localStore(), id);
+      onDeleted();
+      return;
+    }
+    setTrouble(DELETE_TROUBLE[outcome]);
+  }
+
+  if (!asking) {
+    return (
+      <div className="mt-6 border-t border-cream/15 pt-4">
+        <button
+          ref={opener}
+          type="button"
+          className={`${TAP_AREA} text-sm text-cream/65 underline decoration-cream/35 underline-offset-4 hover:text-cream`}
+          onClick={() => setAsking(true)}
+        >
+          Delete this gift
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <section className="sheet mt-6 px-5 py-5" role="alertdialog" aria-labelledby="delete-heading" aria-describedby="delete-body">
+      <h2 id="delete-heading" className="font-display text-lg leading-tight">
+        Delete this gift for good?
+      </h2>
+      <p id="delete-body" className="mt-1.5 text-[0.95rem] opacity-80">
+        The gift, its photos and voice note, and everything that came back will be deleted, for you and for {to}. This can't
+        be undone.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" className="btn bg-cranberry text-cream focus-visible:outline-navy" disabled={busy} onClick={confirm}>
+          {busy ? "Deleting" : "Delete it"}
+        </button>
+        <button
+          ref={keep}
+          type="button"
+          className="btn ring-1 ring-ink/30 focus-visible:outline-navy"
+          disabled={busy}
+          onClick={() => {
+            setAsking(false);
+            setTrouble("");
+            requestAnimationFrame(() => opener.current?.focus());
+          }}
+        >
+          Keep it
+        </button>
+      </div>
+      <p className="mt-2 text-sm empty:mt-0" role="status" aria-live="polite">
+        {trouble}
+      </p>
+    </section>
   );
 }
 

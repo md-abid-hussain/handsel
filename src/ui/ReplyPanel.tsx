@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { LIMITS, REACTIONS, type Reaction } from "../../shared/protocol";
 import { Unpacked } from "../parcel/ParcelStage";
@@ -24,7 +24,25 @@ interface ReplyPanelProps {
 export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }: ReplyPanelProps) {
   const [text, setText] = useState("");
   const [sent, setSent] = useState<string[]>([]);
+  const [said, setSaid] = useState("");
+  const saidTimer = useRef(0);
+  const noteField = useRef<HTMLTextAreaElement>(null);
+  const notesList = useRef<HTMLUListElement>(null);
   const left = LIMITS.maxNotesPerRoom - sent.length;
+
+  useEffect(() => () => window.clearTimeout(saidTimer.current), []);
+
+  /** A short line, also read out, so a reply never goes without a word. */
+  function confirm(words: string) {
+    window.clearTimeout(saidTimer.current);
+    setSaid(words);
+    saidTimer.current = window.setTimeout(() => setSaid(""), 3500);
+  }
+
+  function react(kind: Reaction) {
+    onReact(kind);
+    confirm(`${REACTION_LABEL[kind]} sent to ${to}.`);
+  }
 
   function send(event: FormEvent) {
     event.preventDefault();
@@ -33,6 +51,13 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
     onNote(clean);
     setSent((notes) => [...notes, clean]);
     setText("");
+    confirm(`Note sent to ${to}.`);
+    // The Send button is now disabled (the box is empty): keep focus in the
+    // form to write another, or on the notes once the last one is used.
+    requestAnimationFrame(() => {
+      if (left - 1 > 0) noteField.current?.focus();
+      else notesList.current?.focus();
+    });
   }
 
   return (
@@ -52,7 +77,7 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
               key={kind}
               type="button"
               className="btn min-h-11 px-4 py-1.5 text-sm ring-1 ring-ink/30"
-              onClick={() => onReact(kind)}
+              onClick={() => react(kind)}
             >
               {REACTION_LABEL[kind]}
             </button>
@@ -60,7 +85,7 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
         </div>
 
         {sent.length > 0 && (
-          <ul className="mt-4 space-y-2" aria-label="Notes you sent">
+          <ul ref={notesList} tabIndex={-1} className="mt-4 space-y-2 outline-none" aria-label="Notes you sent">
             {sent.map((note, index) => (
               <li key={index} className="rounded bg-ink/5 px-3 py-2 font-hand text-2xl leading-tight">
                 {note}
@@ -79,6 +104,7 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
               A few words
             </label>
             <textarea
+              ref={noteField}
               id="reply-note"
               className="field mt-1.5 min-h-24 resize-none"
               value={text}
@@ -97,7 +123,11 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
           <p className="mt-4 text-sm opacity-70">That's every note this gift can carry.</p>
         )}
 
-        <div className="mt-5 border-t border-dashed border-ink/25 pt-4">
+        <p className="mt-3 min-h-5 text-sm font-semibold" role="status" aria-live="polite">
+          {said}
+        </p>
+
+        <div className="mt-3 border-t border-dashed border-ink/25 pt-4">
           <p className="text-[0.95rem] opacity-80">Or answer in kind.</p>
           <button type="button" className="btn btn-primary mt-2" onClick={onGiftBack}>
             Wrap a gift back
