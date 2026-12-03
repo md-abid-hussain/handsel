@@ -1,4 +1,4 @@
-# Tear Here: requirements audit for Netlify Unwrapped (week 1)
+# Handsel: requirements audit for Netlify Unwrapped (week 1)
 
 Written Thu Dec 3 2026 by a read-only audit session. Every source below was read on Dec 3 2026. Quotes are exact. Anything marked **(inferred)** is my reading, not something a page says.
 
@@ -254,7 +254,7 @@ Read from the page source of [the submit page](https://www.netlify.com/unwrapped
 | Name, Email | Owner |
 | Teammate name (optional), Teammate email (optional). Hint: "They must be eligible and agree to the rules." | Teammate's details |
 | Social handles (optional): X, LinkedIn, Bluesky | Owner's choice |
-| App name | Tear Here |
+| App name | Handsel ("a little something"; Tear Here until Dec 3) |
 | Describe your app in one line (max 160 characters, "Shown with your app on the showcase") | To write |
 | Theme: Gifting / Games / Work tools / Year in review | Gifting |
 | Netlify primitive used | Netlify Server |

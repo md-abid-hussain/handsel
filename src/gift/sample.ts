@@ -7,7 +7,7 @@ import type { Gift } from "../../shared/gift";
 export const SAMPLE_GIFT: Gift = {
   v: 1,
   to: "you",
-  from: "Tear Here",
+  from: "Handsel",
   wrapping: { paper: "confetti", ribbon: "cranberry", melody: "lullaby", tune: null },
   objects: [
     {
@@ -15,7 +15,7 @@ export const SAMPLE_GIFT: Gift = {
       id: "sampleltr",
       body:
         "You just opened a gift.\n\nThis is how yours will feel to the person you make one for: a letter in your words, a few promises they can tear off when they want them, and the real present tucked underneath.\n\nMaking one takes a few minutes. Opening it takes a little longer, because nobody rushes this part.",
-      signoff: "From the people who made Tear Here",
+      signoff: "From the people who made Handsel",
       underline: "a letter in your words",
     },
     {

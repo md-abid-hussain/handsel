@@ -1,90 +1,98 @@
 /* The Handsel mark and wordmark (see Logo.tsx). */
 
-.hs-logo {
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--hs-size) * 0.24);
-  line-height: 1;
-  white-space: nowrap;
-}
-.hs-tone-felt {
-  color: var(--color-cream, #f5ebdd);
-}
-.hs-tone-paper {
-  color: var(--color-felt-deep, #082724);
-}
+/*
+ * In the components layer, so utility classes passed in (hidden, margins)
+ * win. This file can load before Tailwind's, so it states Tailwind's order of
+ * layers first; otherwise "components" would rank below "base".
+ */
+@layer theme, base, components, utilities;
+@layer components {
+  .hs-logo {
+    display: inline-flex;
+    align-items: center;
+    gap: calc(var(--hs-size) * 0.24);
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .hs-tone-felt {
+    color: var(--color-cream, #f5ebdd);
+  }
+  .hs-tone-paper {
+    color: var(--color-felt-deep, #082724);
+  }
 
-.hs-words {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.hs-name {
-  font-family: var(--font-display, "Caprasimo", Georgia, serif);
-  font-size: calc(var(--hs-size) * 0.72);
-  letter-spacing: 0.005em;
-}
-/* With the tagline, the two lines together stand as tall as the mark. */
-.hs-has-tag .hs-name {
-  font-size: calc(var(--hs-size) * 0.6);
-}
-.hs-tag {
-  font-family: var(--font-hand, "Caveat Variable", cursive);
-  font-weight: 600;
-  font-size: calc(var(--hs-size) * 0.4);
-  margin-top: calc(var(--hs-size) * 0.03);
-  margin-left: calc(var(--hs-size) * 0.12);
-  transform: rotate(-2.5deg);
-  transform-origin: left center;
-  color: var(--color-marigold, #efa72b);
-}
-.hs-tone-paper .hs-tag {
-  color: var(--color-cranberry, #c5283d);
-}
-.hs-tone-mono .hs-tag {
-  color: inherit;
-  opacity: 0.8;
-}
+  .hs-words {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .hs-name {
+    font-family: var(--font-display, "Caprasimo", Georgia, serif);
+    font-size: calc(var(--hs-size) * 0.72);
+    letter-spacing: 0.005em;
+  }
+  /* With the tagline, the two lines together stand as tall as the mark. */
+  .hs-has-tag .hs-name {
+    font-size: calc(var(--hs-size) * 0.6);
+  }
+  .hs-tag {
+    font-family: var(--font-hand, "Caveat Variable", cursive);
+    font-weight: 600;
+    font-size: calc(var(--hs-size) * 0.4);
+    margin-top: calc(var(--hs-size) * 0.03);
+    margin-left: calc(var(--hs-size) * 0.12);
+    transform: rotate(-2.5deg);
+    transform-origin: left center;
+    color: var(--color-marigold, #efa72b);
+  }
+  .hs-tone-paper .hs-tag {
+    color: var(--color-cranberry, #c5283d);
+  }
+  .hs-tone-mono .hs-tag {
+    color: inherit;
+    opacity: 0.8;
+  }
 
-.hs-mark {
-  display: block;
-  flex: none;
-  overflow: visible;
-}
+  .hs-mark {
+    display: block;
+    flex: none;
+    overflow: visible;
+  }
 
-@media (prefers-reduced-motion: no-preference) {
-  .hs-lively .hs-box,
-  .hs-lively .hs-bow {
-    transform-box: view-box;
-    transform-origin: 32px 46px;
-    transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    .hs-lively .hs-box,
+    .hs-lively .hs-bow {
+      transform-box: view-box;
+      transform-origin: 32px 46px;
+      transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+    .hs-lively .hs-bow {
+      transform-origin: 32px 27px;
+      animation: hs-settle 0.9s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+    }
+    /* On hover (of the mark, or a link or logo around it) the parcel leans a
+       touch and the bow lifts, as if nudged. */
+    :is(a, button, .hs-logo):hover .hs-lively .hs-box,
+    .hs-lively:hover .hs-box {
+      transform: rotate(-3deg) translateY(-0.5px);
+    }
+    :is(a, button, .hs-logo):hover .hs-lively .hs-bow,
+    .hs-lively:hover .hs-bow {
+      transform: translate(-1.2px, -2px) rotate(-7deg);
+    }
   }
-  .hs-lively .hs-bow {
-    transform-origin: 32px 27px;
-    animation: hs-settle 0.9s 0.15s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
-  }
-  /* On hover (of the mark, or a link or logo around it) the parcel leans a
-     touch and the bow lifts, as if nudged. */
-  :is(a, button, .hs-logo):hover .hs-lively .hs-box,
-  .hs-lively:hover .hs-box {
-    transform: rotate(-3deg) translateY(-0.5px);
-  }
-  :is(a, button, .hs-logo):hover .hs-lively .hs-bow,
-  .hs-lively:hover .hs-bow {
-    transform: translate(-1.2px, -2px) rotate(-7deg);
-  }
-}
 
-@keyframes hs-settle {
-  from {
-    transform: translateY(-7px) scale(0.6) rotate(10deg);
-    opacity: 0;
-  }
-  45% {
-    opacity: 1;
-  }
-  to {
-    transform: none;
-    opacity: 1;
+  @keyframes hs-settle {
+    from {
+      transform: translateY(-7px) scale(0.6) rotate(10deg);
+      opacity: 0;
+    }
+    45% {
+      opacity: 1;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
   }
 }

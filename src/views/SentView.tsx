@@ -127,9 +127,9 @@ export function SentView() {
   }, [focusTo]);
 
   useEffect(() => {
-    document.title = "Gifts you've sent · Tear Here";
+    document.title = "Gifts you've sent · Handsel";
     return () => {
-      document.title = "Tear Here";
+      document.title = "Handsel: a little something";
     };
   }, []);
 

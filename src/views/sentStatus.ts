@@ -1,7 +1,7 @@
 /**
  * Where a sent gift stands, for the list of gifts sent from this browser:
  * opened or not, how much has come back, or gone (gifts are deleted after
- * 60 days, or by their sender). Two small reads per gift: the gift itself
+ * 30 days (GIFT_LIMITS.keepDays), or by their sender). Two small reads per gift: the gift itself
  * and its room's log. With the sender's key the gift is read as its owner,
  * so checking never takes one of a limited gift's places. Also the sender's
  * delete. No DOM here: runs in tests.

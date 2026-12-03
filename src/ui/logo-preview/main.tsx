@@ -140,7 +140,7 @@ function Preview() {
 
       <section className="pv-section">
         <h2>In the header, at 32 px</h2>
-        <p>As it would replace the "Tear Here" text in the top bar (phase 2). Hover it.</p>
+        <p>As it sits in the top bar of every page. Hover it.</p>
         <div className="pv-bar felt">
           <a href="#top" className="pv-home">
             <Logo size={30} tone="felt" lively />

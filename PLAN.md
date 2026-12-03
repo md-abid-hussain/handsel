@@ -1,4 +1,4 @@
-# Tear Here — plan and source of truth
+# Handsel — plan and source of truth
 
 **Arriving fresh? Read `HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
 
@@ -41,7 +41,7 @@ Risk to manage: scope has grown several times. Reliability counts under polish, 
 
 ## 2. What a gift is
 
-Up to six things in a box. Tear Here never sells anything and never handles money; anything bought elsewhere travels inside as a code or link.
+Up to six things in a box. Handsel never sells anything and never handles money; anything bought elsewhere travels inside as a code or link.
 
 | Object | What it is | Limits | Who fills it in |
 |---|---|---|---|
@@ -105,7 +105,7 @@ A no-drag "Open it for me" path exists for keyboard and reduced motion.
 
 ### 3.4 Landing — `/`
 
-A parcel addressed to the visitor; opening it is the first thing they do. Inside: what Tear Here is, sample contents, and "Make a gift".
+A parcel addressed to the visitor; opening it is the first thing they do. Inside: what Handsel is, sample contents, and "Make a gift".
 
 ## 4. What the AI does
 

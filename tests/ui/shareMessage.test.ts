@@ -6,9 +6,9 @@ const URL_ = "https://tear-here.netlify.app/g/abcdefghjk";
 describe("shareMessage", () => {
   it("names them, carries the link, and says nothing loudly", () => {
     const m = shareMessage({ to: "Mira", from: "Sam", url: URL_ });
-    expect(m.line).toBe("Mira, I've wrapped something for you. Open it when you have a quiet moment.");
+    expect(m.line).toBe("Mira, I've wrapped a little something for you. Open it when you have a quiet moment.");
     expect(m.text).toBe(`${m.line}\n${URL_}`);
-    expect(m.body).toBe(`Hi Mira,\n\nI've wrapped something for you. Open it when you have a quiet moment.\n\n${URL_}\n\nSam`);
+    expect(m.body).toBe(`Hi Mira,\n\nI've wrapped a little something for you. Open it when you have a quiet moment.\n\n${URL_}\n\nSam`);
     for (const words of [m.line, m.text, m.subject, m.body]) expect(words).not.toContain("!");
   });
 
