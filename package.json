@@ -42,5 +42,8 @@
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "@stablelib/ed25519": "^2.1.1"
   }
 }
