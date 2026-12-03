@@ -10,7 +10,7 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 ## Now (Thu Dec 3, evening). Read this first
 
-- Production is live at **https://handsel-gift.netlify.app**, deployed from `main` at `da88317` on the owner's word (Dec 3). `TEAR_HERE_ANTHROPIC_KEY` is not set in Netlify, so drafts on the live site use the hand-written templates until the owner sets it and production is deployed again, before Mon Dec 7, 11:59pm PT.
+- Production is live at **https://handsel-gift.netlify.app**, deployed from `main` at `da88317` on the owner's word (Dec 3). The owner then set `TEAR_HERE_ANTHROPIC_KEY` in Netlify as a secret, production was redeployed from `890213a`, and a real draft on the live site came from the model. Two production deploys so far (30 of 300 credits); none between Mon Dec 7, 11:59pm PT and Dec 18. `netlify env:list` does not show secret variables, so it lists only `NODE_VERSION`; that is not evidence the key is missing.
 - When this section was first written, `main` was at `98a539a` (pull request 24): types clean, 852 tests pass.
 - The app is now called **Handsel**, tagline "a little something" (owner, Dec 3). Storage keys, request headers, environment variables and the repository keep the old name on purpose (pull request 24 lists them). The Netlify project, which that list also named, was since renamed `handsel-gift` (`handsel` is taken on Netlify).
 - Built since the 3:30 pm update below: confetti and share buttons; one reaction per person, replayed each time the sender opens their page; delete at any time (a gift, its photos, voice note and replies) and "Delete everything now"; an optional open limit (the first 1, 2, 3, 5 or 10 browsers); Gifts you've sent (`/sent`) with a four-word code that brings the list back on another device; storage cut to 30 days; short privacy lines; drafts at high effort for the writing (about 19 s); a new look for the paper, tables and make flow; the logo. `PLAN.md` sections 11, 12 and 14 have the detail.
@@ -142,7 +142,7 @@ From the verification pass and the audit. Suggested owner in brackets.
 - Confetti when the box opens; share buttons on the sender's page (WhatsApp, email, the phone's share sheet, copy link).
 - Look and feel: better use of big and small screens, better background and gift wrap, another look at the tearing animation, and the rest of the components the owner shared (confetti, text animate, direction-aware pickers, photo swap for the photo stack, pixel image, meteors in the midnight backdrop).
 - Light markup in the letter; more object types (waiting on the owner to say which). (Gifts you've sent, confetti and share buttons are done.)
-- Done Dec 3: a preview deploy, the Netlify project renamed `handsel-gift`, and a production deploy from `da88317`, live at https://handsel-gift.netlify.app. Still to do: `TEAR_HERE_ANTHROPIC_KEY` set in Netlify by the owner, then one more production deploy before Mon Dec 7, 11:59pm PT; record a 60 to 90 second two-window video; submit.
+- Done Dec 3: a preview deploy, the Netlify project renamed `handsel-gift`, and a production deploy from `da88317`, live at https://handsel-gift.netlify.app. Then the owner set `TEAR_HERE_ANTHROPIC_KEY` in Netlify and production was redeployed from `890213a`. Still to do: record a 60 to 90 second two-window video; submit.
 
 ## 7. Decisions already made — do not reopen
 
@@ -166,7 +166,7 @@ From the verification pass and the audit. Suggested owner in brackets.
 - Which extra gift types he wants, if any.
 - His teammate's email for the submission form, and the teammate's consent.
 - His own run through the app in his browser, including recording a voice note (never tested with a real microphone).
-- Setting `TEAR_HERE_ANTHROPIC_KEY` in the Netlify site's environment, then a go-ahead for the production deploy that picks it up (the first production deploy was made on Dec 3 on his word).
+- Whether the repository goes public, and approval of the one-line addition about browser ids and IP addresses (`docs/final-check.md`, "What remains", 6).
 
 ## 9. Running and testing locally
 
@@ -187,7 +187,7 @@ From the verification pass and the audit. Suggested owner in brackets.
 ## 10. Netlify account facts
 
 - Team `md-abid-hussain`, credit-based Free plan: 300 credits a month, site paused when they run out. A production deploy costs 15; previews are free; bandwidth 20 per GB; requests 2 per 10,000. Netlify Server is free during Early Access.
-- Project `handsel-gift`, id `1bcecb2a-07ba-4449-a8d7-a8772cfa75c3`, linked to this folder. Renamed from `under-wraps-889` on Dec 3 (`handsel` is taken on Netlify). Live at https://handsel-gift.netlify.app, production deployed from `main` at `da88317` on Dec 3; draft deploys at `https://handsel-preview--handsel-gift.netlify.app`.
+- Project `handsel-gift`, id `1bcecb2a-07ba-4449-a8d7-a8772cfa75c3`, linked to this folder. Renamed from `under-wraps-889` on Dec 3 (`handsel` is taken on Netlify). Live at https://handsel-gift.netlify.app, production deployed from `main` at `da88317` on Dec 3, then again from `890213a` with `TEAR_HERE_ANTHROPIC_KEY` set (a secret, which `netlify env:list` does not show); draft deploys at `https://handsel-preview--handsel-gift.netlify.app`.
 - On Dec 3, at the owner's request, the 12 other projects on the team were disabled with `netlify api disableSite` to save credits. They are not deleted. Re-enable one only if he asks (`netlify api enableSite --data '{"site_id":"…"}'`).
 - Server environment variables are fixed at deploy time, so the key must be set in Netlify before the deploy that should use it. The owner sets it himself; do not handle the key.
 
