@@ -76,6 +76,21 @@ export interface SceneCallbacks {
   onTearEnd(id: number): void;
   /** Finger speed in paper widths per second while tearing. */
   onTearSpeed(speed: number): void;
+  /**
+   * The browser took the drawing context away (the graphics card was reset,
+   * or is too busy): nothing is drawn until `onContextRestored`.
+   */
+  onContextLost?(): void;
+  /** The drawing context is back and the picture is drawn again. */
+  onContextRestored?(): void;
+}
+
+/** What a parcel looks like on the outside; `setLook` changes any of it in place. */
+export interface SceneLook {
+  top: PaperFace;
+  sides: SceneOptions["sides"];
+  ribbonColor: string;
+  tag: { to: string; from: string };
 }
 
 /** Printed paper for one face, with an optional foil map (G = roughness, B = metalness). */
@@ -462,8 +477,18 @@ export class ParcelScene {
   private readonly disposables: Array<{ dispose(): void }> = [];
   private readonly observer: ResizeObserver;
 
-  private readonly paperTexture: THREE.CanvasTexture;
+  private paperTexture: THREE.CanvasTexture;
+  /** The untorn print, for the lifted strip's underside (the paper texture itself when there is none). */
+  private wholeMap: THREE.Texture;
   private readonly paperTop: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  /** Wrapping paper as a material; set in the constructor, used again by `setLook`. */
+  private readonly makePaperMaterial: (face: PaperFace, map: THREE.Texture) => THREE.MeshStandardMaterial;
+  private readonly edgeShadeMaterials: THREE.MeshBasicMaterial[] = [];
+  /** The printed outside of each side, front, back, right, left. */
+  private readonly sideOuters: Array<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>> = [];
+  private readonly satins: THREE.MeshPhysicalMaterial[] = [];
+  private tagText: { to: string; from: string };
+  private readonly paintTag: () => void;
   /** The top sheet's vertex positions lying flat, to bend from. */
   private readonly topFlat: Float32Array;
   private readonly edgeShade: THREE.Group;
@@ -516,6 +541,7 @@ export class ParcelScene {
   private lastFrame = 0;
   private clock = 0;
   private paperDirtyFrames = 0;
+  private contextLost = false;
   private swayAmount = 1;
   private elevation = THREE.MathUtils.degToRad(VIEWS.hero.elevation);
   private focusRadius = VIEWS.hero.radius;
@@ -545,10 +571,8 @@ export class ParcelScene {
     // Light: one warm lamp above-left, a cool rim from behind to lift the
     // edges off the dark table, soft sky fill, and room reflections for the
     // satin and the foil.
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.reflectRoom();
     this.scene.environmentIntensity = 0.42;
-    pmrem.dispose();
 
     const lamp = new THREE.DirectionalLight(0xffe6c4, 2.15);
     lamp.position.set(-1.6, 3.4, 1.5);
@@ -861,6 +885,7 @@ export class ParcelScene {
       this.disposables.push(material);
       return material;
     };
+    this.makePaperMaterial = paperMaterial;
 
     this.paperTexture = texture(options.top.map, true, true);
     this.disposables.push(this.paperTexture);
@@ -895,6 +920,7 @@ export class ParcelScene {
         depthWrite: false,
       });
       this.disposables.push(material);
+      this.edgeShadeMaterials.push(material);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.z = -0.0017;
       this.edgeShade.add(mesh);
@@ -917,6 +943,7 @@ export class ParcelScene {
       outerMaterial.alphaTest = 0.5;
       const outer = new THREE.Mesh(geometry, outerMaterial);
       outer.castShadow = outer.receiveShadow = true;
+      this.sideOuters.push(outer);
       const inner = new THREE.Mesh(geometry, core);
       inner.receiveShadow = true;
       const hinge = new THREE.Group();
@@ -951,6 +978,7 @@ export class ParcelScene {
         side: THREE.DoubleSide,
       });
       this.disposables.push(weave, material);
+      this.satins.push(material);
       return material;
     };
     const satin = satinFor("u");
@@ -1106,6 +1134,7 @@ export class ParcelScene {
     this.tagMesh.castShadow = true;
     this.tagMesh.userData.home = this.tagMesh.position.clone();
     this.scene.add(this.tagMesh);
+    this.tagText = { ...options.tag };
     const paintTag = () => {
       const ctx = tagCanvas.getContext("2d");
       if (!ctx) return;
@@ -1133,13 +1162,14 @@ export class ParcelScene {
       ctx.fillStyle = "#1B1A17";
       ctx.textBaseline = "middle";
       ctx.font = `600 ${h * 0.3}px "Caveat Variable", "Segoe Print", cursive`;
-      ctx.fillText(`for ${options.tag.to}`, w * 0.2, h * 0.34, w * 0.76);
+      ctx.fillText(`for ${this.tagText.to}`, w * 0.2, h * 0.34, w * 0.76);
       ctx.globalAlpha = 0.75;
       ctx.font = `500 ${h * 0.23}px "Caveat Variable", "Segoe Print", cursive`;
-      ctx.fillText(`from ${options.tag.from}`, w * 0.2, h * 0.68, w * 0.76);
+      ctx.fillText(`from ${this.tagText.from}`, w * 0.2, h * 0.68, w * 0.76);
       ctx.globalAlpha = 1;
       tagTexture.needsUpdate = true;
     };
+    this.paintTag = paintTag;
     paintTag();
     void document.fonts?.load('600 40px "Caveat Variable"').then(() => {
       if (!this.disposed) paintTag();
@@ -1167,6 +1197,7 @@ export class ParcelScene {
     // from an untorn copy, since the torn canvas has nothing left there.
     const wholeMap = options.top.whole ? texture(options.top.whole, true, true) : this.paperTexture;
     if (wholeMap !== this.paperTexture) this.disposables.push(wholeMap);
+    this.wholeMap = wholeMap;
     const flapWhite = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.9, side: THREE.BackSide, bumpMap: grain, bumpScale: 0.45 });
     const flapPrint = new THREE.MeshStandardMaterial({ map: wholeMap, roughness: 0.55, side: THREE.FrontSide, bumpMap: grain, bumpScale: 0.4 });
     this.flapMaterials.push(flapWhite, flapPrint);
@@ -1208,6 +1239,8 @@ export class ParcelScene {
     this.bitColors = sampleColors(options.top.whole ?? options.top.map);
     this.scene.add(this.bits);
 
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextRestored);
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
     canvas.addEventListener("pointerup", this.onPointerUp);
@@ -1425,6 +1458,8 @@ export class ParcelScene {
     this.backdropWatch.disconnect();
     document.removeEventListener("visibilitychange", this.wake);
     const canvas = this.renderer.domElement;
+    canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     canvas.removeEventListener("pointerdown", this.onPointerDown);
     canvas.removeEventListener("pointermove", this.onPointerMove);
     canvas.removeEventListener("pointerup", this.onPointerUp);
@@ -1603,6 +1638,110 @@ export class ParcelScene {
   /* ---------- Frame loop ---------- */
 
   /** Starts the frame loop again if the page is showing and the canvas is on screen. */
+  /** The room the satin and the foil reflect, drawn into a texture on the GPU. */
+  private reflectRoom() {
+    const old = this.scene.environment;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    old?.dispose();
+  }
+
+  /** Lost: three.js keeps the scene and waits (it asks the browser for the context back). */
+  private readonly onContextLost = () => {
+    if (this.disposed) return;
+    this.contextLost = true;
+    this.options.callbacks.onContextLost?.();
+  };
+
+  /**
+   * Back: three.js uploads the meshes and textures again as they are drawn;
+   * the reflected room lived only on the GPU, so it is drawn again here.
+   */
+  private readonly onContextRestored = () => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    this.reflectRoom();
+    this.markPaperDirty();
+    this.wake();
+    this.options.callbacks.onContextRestored?.();
+  };
+
+  /** True while the browser has taken the drawing context away. */
+  get lost(): boolean {
+    return this.contextLost;
+  }
+
+  /**
+   * Changes the paper, ribbon colour or tag of the parcel in place: the same
+   * scene and drawing context, only new textures and colours. Choosing paper
+   * after paper no longer starts a new drawing context each time.
+   */
+  setLook(look: Partial<SceneLook>) {
+    if (this.disposed) return;
+    if (look.top) {
+      const old = this.paperTexture;
+      const fresh = texture(look.top.map, true, true);
+      this.disposables.push(fresh);
+      this.paperTexture = fresh;
+      const was = this.paperTop.material;
+      const next = this.makePaperMaterial(look.top, fresh);
+      next.alphaTest = 0.04;
+      next.alphaToCoverage = true;
+      this.paperTop.material = next;
+      for (const material of this.edgeShadeMaterials) material.map = fresh;
+      const oldWhole = this.wholeMap;
+      this.wholeMap = look.top.whole ? texture(look.top.whole, true, true) : fresh;
+      if (this.wholeMap !== fresh) this.disposables.push(this.wholeMap);
+      const print = this.flapMaterials[1];
+      if (print) {
+        print.map = this.wholeMap;
+        print.needsUpdate = true;
+      }
+      this.release(was, was.roughnessMap, old, oldWhole === old ? null : oldWhole);
+      this.bitColors = sampleColors(look.top.whole ?? look.top.map);
+    }
+    if (look.sides) {
+      const { front, back, right, left } = look.sides;
+      [front, back, right, left].forEach((face, i) => {
+        const outer = this.sideOuters[i];
+        if (!outer) return;
+        const was = outer.material;
+        const map = texture(face.map, true, true);
+        this.disposables.push(map);
+        const next = this.makePaperMaterial(face, map);
+        next.alphaMap = was.alphaMap;
+        next.alphaTest = was.alphaTest;
+        outer.material = next;
+        this.release(was, was.map, was.roughnessMap);
+      });
+    }
+    if (look.ribbonColor) {
+      const colour = new THREE.Color(look.ribbonColor);
+      for (const satin of this.satins) {
+        satin.color.copy(colour).multiplyScalar(0.9);
+        satin.sheenColor.copy(colour).lerp(new THREE.Color(0xffffff), 0.35);
+      }
+    }
+    if (look.tag && (look.tag.to !== this.tagText.to || look.tag.from !== this.tagText.from)) {
+      this.tagText = { ...look.tag };
+      this.paintTag();
+    }
+    // The new top takes the state the old one had (fading, coverage).
+    this.applyPose(this.pose);
+    this.markPaperDirty();
+  }
+
+  /** Disposes textures and materials taken out of use, and stops tracking them. */
+  private release(...items: Array<{ dispose(): void } | null | undefined>) {
+    for (const item of items) {
+      if (!item) continue;
+      item.dispose();
+      const at = this.disposables.indexOf(item);
+      if (at >= 0) this.disposables.splice(at, 1);
+    }
+  }
+
   private readonly wake = () => {
     if (this.disposed || this.frame || document.hidden || !this.onScreen) return;
     this.lastFrame = performance.now();
