@@ -102,11 +102,19 @@
     {
       "id": "m10",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "Up to six things in a box. Handsel never sells anything and never handles money",
       "line": 44
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Inside can go a letter, a few photos, a voice note, promises to tear off as coupons, and a ticket carrying the real present as a code or link.",
+      "line": 5
     }
   ],
-  "next": 11
+  "next": 12
 }

@@ -55,7 +55,7 @@
     {
       "id": "m5",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "7. Reply (optional): a reaction (one per person; choosing another replaces it), a note of up to 280 chars (5 per gift)",
       "line": 99
@@ -63,7 +63,7 @@
     {
       "id": "m6",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: one reaction per person; replies replay each time the sender opens their page.",
       "line": 353
@@ -71,11 +71,27 @@
     {
       "id": "m7",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "- One reaction per person; replies replay each time the sender opens their page.",
-      "line": 153
+      "line": 152
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Updates as things happen, and plays the replies again on each visit.",
+      "line": 25
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Can send back one reaction, a few short notes, or wrap a gift back.",
+      "line": 21
     }
   ],
-  "next": 8
+  "next": 10
 }

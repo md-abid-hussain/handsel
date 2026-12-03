@@ -1,5 +1,9 @@
 {
   "name": "handsel",
+  "version": "0.1.0",
+  "description": "Pack a small box for one person and send one link; they untie the ribbon and tear the paper open. Built on Netlify Server.",
+  "license": "MIT",
+  "author": "Md Abid Hussain",
   "private": true,
   "type": "module",
   "engines": {

@@ -66,7 +66,7 @@
     {
       "id": "m6",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "# Handsel — plan and source of truth",
       "line": 1
@@ -74,7 +74,7 @@
     {
       "id": "m7",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "# Handoff — Handsel (formerly Tear Here)",
       "line": 1
@@ -85,9 +85,17 @@
       "path": "public/audio/CREDITS.md",
       "rev": 1,
       "anchor": "Every file in this folder was generated for Handsel",
-      "line": 3,
+      "line": 5,
       "note": "old name kept on purpose: says where it went"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "CREDITS.md",
+      "rev": 1,
+      "anchor": "The name Handsel, the tagline \"a little something\" and the parcel logo",
+      "line": 44
     }
   ],
-  "next": 9
+  "next": 10
 }

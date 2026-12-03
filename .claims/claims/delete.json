@@ -94,7 +94,7 @@
     {
       "id": "m9",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Delete: only with the gift's owner key (kept in the sender's browser and in the list under their code); removes the gift, its photos and voice note, and its room log with every reply; 10 wrong keys per visitor per 10 minutes.",
       "line": 142
@@ -102,7 +102,7 @@
     {
       "id": "m10",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "- A sender can delete a gift, its photos and voice note and everything that came back, at any time; \"Delete everything now\" on Gifts you've sent deletes them all and forgets the code.",
       "line": 149
@@ -110,7 +110,7 @@
     {
       "id": "m11",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: a sender can delete a gift, its photos and voice note and everything that came back, at any time, from the browser that made it or with their code; \"Delete everything now\" too.",
       "line": 350
@@ -145,11 +145,27 @@
     {
       "id": "m15",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "\"Kept for 30 days, or delete this gift now\": the sender can delete the gift at any time",
       "line": 107
+    },
+    {
+      "id": "m16",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Delete works only with the gift's owner key, and removes the gift, its photos and voice note, and every reply.",
+      "line": 40
+    },
+    {
+      "id": "m17",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- The sender can delete the gift there at any time.",
+      "line": 26
     }
   ],
-  "next": 16
+  "next": 18
 }

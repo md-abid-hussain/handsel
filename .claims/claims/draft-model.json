@@ -30,25 +30,25 @@
       "kind": "code",
       "path": "netlify/server/gifts/model.ts",
       "rev": 1,
-      "note": "STEP_EFFORT",
       "anchor": "  letter: \"high\",",
       "line": 62,
-      "block": "794b5ab6da4b"
+      "block": "794b5ab6da4b",
+      "note": "STEP_EFFORT"
     },
     {
       "id": "m3",
       "kind": "code",
       "path": "netlify/server/gifts/model.ts",
       "rev": 1,
-      "note": "STEP_EFFORT",
       "anchor": "  tune: \"low\",",
       "line": 64,
-      "block": "02d4873bf4f1"
+      "block": "02d4873bf4f1",
+      "note": "STEP_EFFORT"
     },
     {
       "id": "m4",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "High effort for the brief, wrapping, letter and promises, low for the tune (`STEP_EFFORT` in `netlify/server/gifts/model.ts`). About 19 seconds a draft, measured Dec 3.",
       "line": 126
@@ -56,10 +56,10 @@
     {
       "id": "m5",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "- Drafting on the owner's Anthropic key, Claude Haiku 5.5, optional for the sender: high effort for the brief and the writing, low for the tune, about 19 seconds a draft.",
-      "line": 155
+      "line": 154
     }
   ],
   "next": 6

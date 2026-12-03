@@ -24,7 +24,7 @@
       "path": "shared/gift.ts",
       "rev": 1,
       "anchor": "  keepDays: 30,",
-      "line": 66,
+      "line": 64,
       "block": "8b9369fa631b",
       "note": "GIFT_LIMITS.keepDays"
     },
@@ -34,7 +34,7 @@
       "path": "shared/gift.ts",
       "rev": 1,
       "anchor": "  keepDays: GIFT_LIMITS.keepDays,",
-      "line": 405,
+      "line": 403,
       "block": "fb5c7d43b088",
       "note": "SENDER_LIMITS.keepDays"
     },
@@ -99,7 +99,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "Kept in this browser and, under your code, on our server. Gifts are deleted after {GIFT_LIMITS.keepDays} days",
-      "line": 246,
+      "line": 247,
       "note": "gifts you've sent"
     },
     {
@@ -108,7 +108,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "return `Gifts are kept for ${GIFT_LIMITS.keepDays} days`;",
-      "line": 100,
+      "line": 101,
       "block": "1be642d81cb0",
       "note": "sent list: gone gift"
     },
@@ -133,7 +133,7 @@
     {
       "id": "m13",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Gifts, their media and room logs (the replies) deleted after 30 days (`GIFT_LIMITS.keepDays`; counted from the opening time for a time-locked gift), or sooner when the sender deletes them; a sender's list kept 30 days after it was last saved to (`SENDER_LIMITS.keepDays`); uploads never attached to a gift after 24 hours.",
       "line": 145
@@ -141,18 +141,18 @@
     {
       "id": "m14",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: gifts, replies and sender lists are kept 30 days (was 60).",
-      "line": 354
+      "line": 351
     },
     {
       "id": "m15",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "- Gifts, replies and sender lists are kept 30 days (`GIFT_LIMITS.keepDays`).",
-      "line": 151
+      "line": 150
     },
     {
       "id": "m16",
@@ -171,7 +171,15 @@
       "anchor": "and delete, the open limit, Gifts you've sent with a sender code, and 30-day storage were added",
       "line": 3,
       "note": "snapshot header; findings quote the old 60 on purpose"
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Gifts, their photos and voice notes, and every reply are kept 30 days, or less if the sender deletes them.",
+      "line": 90
     }
   ],
-  "next": 18
+  "next": 19
 }
