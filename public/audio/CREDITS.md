@@ -68,9 +68,9 @@ PyAV). The app plays them at about -31 LUFS (`TUNE_LEVEL` in
 | `tune-lullaby.mp3` (Tissue Paper Lullaby) | 127 KB | 21.6 s | soft ambient lullaby, warm low felt piano, soft fingerpicked acoustic guitar, slow tempo, tender, calm, intimate, quiet, instrumental | seed 7; 72 bpm, 2/4 |
 | `tune-skipping.mp3` (Ribbon Skip) | 131 KB | 22.2 s | light happy acoustic, soft fingerpicked acoustic guitar, warm piano, gentle lilting skipping rhythm, cheerful, intimate, instrumental | seed 21; 89 bpm, 2/4 |
 | `tune-wistful.mp3` (Old Postmark) | 137 KB | 23.3 s | nostalgic, warm low piano, soft nylon string guitar, slow tempo, bittersweet, gentle, dreamy, intimate, instrumental | seed 21; 71 bpm, 4/4 |
-| `tune-bouncy.mp3` (Bubble Wrap Hop) | 126 KB | 21.4 s | playful bouncy warm piano, plucked acoustic guitar, bright, cheerful, gentle, light, medium-fast tempo, instrumental | seed 7; 102 bpm, 2/4. Has a sung line despite the instrumental request; the owner heard it and kept it |
+| `tune-bouncy.mp3` (Bubble Wrap Hop) | 123 KB | 21.0 s | playful bouncy warm piano, plucked acoustic guitar, bright, cheerful, gentle, light, medium-fast tempo, instrumental | seed 7; 102 bpm, 2/4. YuE2 sang over the verses despite the instrumental request, so this tune is the song's intro (0 to 10.8 s) joined on a bar line to its outro (107.3 s to the end), the two sections its score gives no vocal line; it ends where the song ends |
 
-Together they come to 521 KB, of which a visitor downloads one.
+Together they come to 518 KB, of which a visitor downloads one.
 
 19 songs were generated with YuE2 in all: a first set in a higher, music-box
 style (eight, plus three more for Bubble Wrap Hop) and the warm piano and
