@@ -169,7 +169,7 @@ From the verification pass and the audit. Suggested owner in brackets.
 
 ## 9. Running and testing locally
 
-- Start: the preview config `tear-here` in `.claude/launch.json` runs `netlify dev`. Open **`http://localhost:5273`**. Vite serves the app there and forwards `/api` (including WebSockets) to the Netlify Server process on port 8888. Do not open 8888 directly: locally the server answers every path there.
+- Start: the preview config `tear-here` in `.claude/launch.json` runs `netlify dev`. Open **`http://localhost:5273`**. Vite serves the app there and forwards `/api` (including WebSockets) to the Netlify Server process on port 8898. Do not open 8898 directly: locally the server answers every path there.
 - Port **5173 belongs to another project** on this machine (medvault). Do not touch it.
 - `.env` (not in git) holds `TEAR_HERE_ANTHROPIC_KEY`. Each "Draft it for me" costs the owner about a tenth of a cent; do not spam it.
 - `npx vitest run` and `npx tsc --noEmit` from the project root.
