@@ -25,8 +25,9 @@ export interface ShotSpec {
 /**
  * Levels are set by measurement, not yet by ear. In a Chromium offline render
  * of the shipped files these come out between about -27 dBFS RMS (rip, lid)
- * and -36 (ribbon, tissue) at the output, against about -20 for the music
- * box: always well under the tune.
+ * and -36 (ribbon, tissue) at the output. The tunes sit at about -31 LUFS
+ * (engine.TUNE_LEVEL): the rip and the lid are heard over them, the softest
+ * rustles sit alongside.
  */
 export const SHOTS = {
   rip: { level: 0.075, peak: 0.42, pitch: 1, vary: 0.85 },

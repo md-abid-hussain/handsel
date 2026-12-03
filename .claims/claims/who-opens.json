@@ -239,7 +239,16 @@
       "rev": 2,
       "anchor": "Anyone with the link can open a gift, unless the sender lets in only the first few.",
       "line": 90
+    },
+    {
+      "id": "m27",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 2,
+      "note": "submission text",
+      "anchor": "the optional limit of the first 1, 2, 3, 5 or 10 browsers",
+      "line": 90
     }
   ],
-  "next": 27
+  "next": 28
 }

@@ -13,6 +13,7 @@ import { sampleItems, topFace, wrappedSides } from "./faces";
 import { giftItems } from "./giftFaces";
 import { WRAPPED } from "./pose";
 import { ParcelScene } from "./scene";
+import { RECOVERY, canDraw3D } from "./recovery";
 
 export type { ParcelHandle, Stage };
 
@@ -72,6 +73,12 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
   const [stage, setStageState] = useState<Stage>("ribbon");
   const stageRef = useRef<Stage>("ribbon");
   const [flat, setFlat] = useState(false);
+  /** Bumped to make the scene again, when its drawing context was taken and never given back. */
+  const [attempt, setAttempt] = useState(0);
+  /** Scenes that could not be made in a row; the flat parcel stands in meanwhile. */
+  const failures = useRef(0);
+  /** The visitor has begun with the flat parcel: it stays, so their opening is not thrown away. */
+  const flatBegun = useRef(false);
 
   const live = useRef(props);
   live.current = props;
@@ -95,6 +102,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       setStage("falling");
       scene.setMode("none");
       sfx.rip();
+      musicBox.prepare();
       if (announce) live.current.onOpen?.();
       void scene.removePaper().then(() => {
         if (stageRef.current !== "falling") return;
@@ -119,6 +127,8 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       const scene = sceneRef.current;
       if (!scene) return;
       sfx.ribbon();
+      // Opening has begun: fetch the tune's recording, ready for when the lid lifts.
+      musicBox.prepare();
       setStage("paper");
       scene.setMode("none");
       if (announce) live.current.onUntie?.();
@@ -135,6 +145,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
     if (!container || !paperCanvas || flat) return;
 
     let scene: ParcelScene | null = null;
+    let rebuild = 0;
     const engine = createTearEngine({
       canvas: paperCanvas,
       style: paper,
@@ -164,15 +175,29 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
           },
           onTearEnd: (id) => engine.endStroke(id),
           onTearSpeed: (speed) => sfx.tear(Math.min(1, 0.25 + speed / 2.2)),
+          onContextLost() {
+            // three.js asks for the context back. If it stays away while nothing has
+            // happened yet, a new scene is made; once opening has begun, the scene
+            // waits for it, keeping the torn paper and the stage.
+            window.clearTimeout(rebuild);
+            rebuild = window.setTimeout(() => {
+              if (stageRef.current === "ribbon") setAttempt((n) => n + 1);
+            }, RECOVERY.rebuildAfterMs);
+          },
+          onContextRestored() {
+            window.clearTimeout(rebuild);
+          },
         },
       });
     } catch {
       // No WebGL (or it failed to start): use the flat parcel instead.
       engine.destroy();
       engineRef.current = null;
+      failures.current++;
       setFlat(true);
       return;
     }
+    failures.current = 0;
     sceneRef.current = scene;
     // For stepping the scene by hand while checking it (development only).
     if (import.meta.env.DEV) (window as unknown as { __scene?: ParcelScene }).__scene = scene;
@@ -207,6 +232,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
     });
 
     return () => {
+      window.clearTimeout(rebuild);
       live.current.onControl?.(null);
       for (const t of timers.current) window.clearTimeout(t);
       timers.current = [];
@@ -215,7 +241,28 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       sceneRef.current = null;
       engineRef.current = null;
     };
-  }, [paper, ribbonColor, tag.to, tag.from, gift, reduced, flat, beginOpening, untie, setStage]);
+  }, [paper, ribbonColor, tag.to, tag.from, gift, reduced, flat, attempt, beginOpening, untie, setStage]);
+
+  // The flat parcel stands in; while nobody has begun with it, the 3D one is tried again.
+  useEffect(() => {
+    if (!flat) return;
+    let timer = 0;
+    const tryAgain = () => {
+      if (flatBegun.current) return;
+      if (canDraw3D()) {
+        setFlat(false);
+        return;
+      }
+      failures.current++;
+      schedule();
+    };
+    const schedule = () => {
+      const wait = RECOVERY.retryMs[failures.current - 1];
+      if (wait !== undefined) timer = window.setTimeout(tryAgain, wait);
+    };
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [flat]);
 
   useImperativeHandle(
     ref,
@@ -301,7 +348,10 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
         onUntie={props.onUntie}
         onTear={props.onTear}
         onOpen={props.onOpen}
-        onStage={props.onStage}
+        onStage={(next) => {
+          if (next !== "ribbon") flatBegun.current = true;
+          props.onStage?.(next);
+        }}
       />
     );
   }

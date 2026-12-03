@@ -60,7 +60,16 @@
       "anchor": "\"description\": \"Pack a small box for one person and send one link; they untie the ribbon and tear the paper open. Built on Netlify Server.\",",
       "line": 4,
       "block": "64fa193b3d2b"
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission one-line description",
+      "anchor": "Pack a small box for one person: a letter, photos, your voice, promises and a real present. Send one link; they untie the ribbon and tear it open.",
+      "line": 86
     }
   ],
-  "next": 6
+  "next": 7
 }

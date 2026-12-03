@@ -16,7 +16,7 @@ export const BACKDROP_NAME: Record<BackdropId, string> = {
   evergreen: "Evergreen felt",
   midnight: "Midnight",
   cranberry: "Cranberry felt",
-  oak: "Oak table",
+  oak: "Charcoal felt",
 };
 
 /** Any value as a backdrop: unknown or missing means the default. */

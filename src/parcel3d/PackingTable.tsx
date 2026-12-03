@@ -6,6 +6,7 @@ import { wholeTop, wrappedSides } from "./faces";
 import { giftItems } from "./giftFaces";
 import { OPENED, VIEWS, fanWidth } from "./pose";
 import { ParcelScene } from "./scene";
+import { RECOVERY } from "./recovery";
 
 /** How much faster than the opening the packing runs, so it is over in about three and a half seconds. */
 export const PACK_SPEED = 1.45;
@@ -36,6 +37,7 @@ export function PackingTable({ gift, onDone }: PackingTableProps) {
       done.current();
     };
     let scene: ParcelScene;
+    let gone = 0;
     try {
       const look = lookOf(gift.wrapping);
       scene = new ParcelScene({
@@ -48,7 +50,17 @@ export function PackingTable({ gift, onDone }: PackingTableProps) {
         tag: { to: gift.to, from: gift.from },
         stripHalfWidth: TEAR.halfWidth,
         reducedMotion: false,
-        callbacks: { onBowPull() {}, onTearFront() {}, onTearEnd() {}, onTearSpeed() {} },
+        callbacks: {
+          onBowPull() {},
+          onTearFront() {},
+          onTearEnd() {},
+          onTearSpeed() {},
+          // The drawing context was taken: an empty table is not worth waiting at, so go on.
+          onContextLost: () => {
+            gone = window.setTimeout(finish, RECOVERY.flatAfterMs);
+          },
+          onContextRestored: () => window.clearTimeout(gone),
+        },
       });
     } catch {
       // No WebGL: nothing to show, so nothing to wait for.
@@ -69,6 +81,7 @@ export function PackingTable({ gift, onDone }: PackingTableProps) {
     });
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(gone);
       scene.dispose();
     };
   }, [gift]);

@@ -61,6 +61,50 @@ const TOP_ROWS = 10;
 const BITS = 28;
 /** Corners round each bit. */
 const FLAKE = 6;
+/**
+ * The most pixels a small picture may be drawn with when it is drawn finer
+ * than the screen. Low power: what the recipient's page draws on a phone
+ * already (375 x 536 at 1.75 is 615 000).
+ */
+const PIXEL_BUDGET = { full: 1_600_000, lowPower: 650_000 };
+
+/**
+ * The charcoal table's swirl of gold: a loose, tilted ring of glitter going
+ * round the parcel, each grain twinkling on its own beat. Every grain has four
+ * random numbers (aSeed) and a size; where it is comes from those and the
+ * time alone, worked out on the graphics card.
+ */
+const FX_VERTEX = /* glsl */ `
+attribute vec4 aSeed;
+attribute float aSize;
+uniform float uTime;
+uniform float uScale;
+varying float vAlpha;
+void main() {
+  float t = uTime;
+  float ang = aSeed.x * 6.2832 + t * (0.16 + aSeed.w * 0.07);
+  float rad = 1.02 + (aSeed.z - 0.5) * 0.42 + sin(ang * 3.0 + aSeed.y * 6.0) * 0.05;
+  float y = 0.3 + (aSeed.y - 0.5) * 0.2 + sin(ang + 1.1) * 0.24;
+  vec3 p = vec3(cos(ang) * rad, y, sin(ang) * rad * 0.9);
+  vAlpha = 0.5 + 0.5 * sin(t * (1.2 + aSeed.w * 2.2) + aSeed.y * 40.0);
+  float size = 0.05 + aSize * 0.08;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  float depth = max(-mv.z, 0.1);
+  // Never a big blur across the lens: capped in size, gone before they reach it.
+  gl_PointSize = min(size * uScale / depth, uScale * 0.04);
+  vAlpha *= clamp(1.5 - (depth - 3.0) * 0.18, 0.3, 1.0) * smoothstep(1.8, 3.2, depth);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+const FX_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+varying float vAlpha;
+void main() {
+  float d = length(gl_PointCoord - 0.5);
+  float a = smoothstep(0.5, 0.0, d);
+  gl_FragColor = vec4(uColor, a * a * vAlpha * 0.9);
+}
+`;
 
 export interface SceneCallbacks {
   /** The bow was pulled far enough (or tapped) to untie. */
@@ -70,6 +114,21 @@ export interface SceneCallbacks {
   onTearEnd(id: number): void;
   /** Finger speed in paper widths per second while tearing. */
   onTearSpeed(speed: number): void;
+  /**
+   * The browser took the drawing context away (the graphics card was reset,
+   * or is too busy): nothing is drawn until `onContextRestored`.
+   */
+  onContextLost?(): void;
+  /** The drawing context is back and the picture is drawn again. */
+  onContextRestored?(): void;
+}
+
+/** What a parcel looks like on the outside; `setLook` changes any of it in place. */
+export interface SceneLook {
+  top: PaperFace;
+  sides: SceneOptions["sides"];
+  ribbonColor: string;
+  tag: { to: string; from: string };
 }
 
 /** Printed paper for one face, with an optional foil map (G = roughness, B = metalness). */
@@ -456,8 +515,18 @@ export class ParcelScene {
   private readonly disposables: Array<{ dispose(): void }> = [];
   private readonly observer: ResizeObserver;
 
-  private readonly paperTexture: THREE.CanvasTexture;
+  private paperTexture: THREE.CanvasTexture;
+  /** The untorn print, for the lifted strip's underside (the paper texture itself when there is none). */
+  private wholeMap: THREE.Texture;
   private readonly paperTop: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  /** Wrapping paper as a material; set in the constructor, used again by `setLook`. */
+  private readonly makePaperMaterial: (face: PaperFace, map: THREE.Texture) => THREE.MeshStandardMaterial;
+  private readonly edgeShadeMaterials: THREE.MeshBasicMaterial[] = [];
+  /** The printed outside of each side, front, back, right, left. */
+  private readonly sideOuters: Array<THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>> = [];
+  private readonly satins: THREE.MeshPhysicalMaterial[] = [];
+  private tagText: { to: string; from: string };
+  private readonly paintTag: () => void;
   /** The top sheet's vertex positions lying flat, to bend from. */
   private readonly topFlat: Float32Array;
   private readonly edgeShade: THREE.Group;
@@ -491,6 +560,9 @@ export class ParcelScene {
   private readonly glowSprite: THREE.Sprite;
   private readonly lights: Array<{ sprite: THREE.Sprite; base: number; rate: number; phase: number }> = [];
   private readonly dust: THREE.Points;
+  /** The charcoal table's gold swirl (see FX_VERTEX). */
+  private readonly fx: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly fxMaterial: THREE.ShaderMaterial;
   private readonly sparks: THREE.Points;
   private readonly sparkVelocity = new Float32Array(SPARKS * 3);
   private sparkAge = -1;
@@ -510,6 +582,7 @@ export class ParcelScene {
   private lastFrame = 0;
   private clock = 0;
   private paperDirtyFrames = 0;
+  private contextLost = false;
   private swayAmount = 1;
   private elevation = THREE.MathUtils.degToRad(VIEWS.hero.elevation);
   private focusRadius = VIEWS.hero.radius;
@@ -526,7 +599,7 @@ export class ParcelScene {
     const { container, lowPower } = options;
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.75 : 2));
+    this.renderer.setPixelRatio(this.pixelRatioFor(container.clientWidth, container.clientHeight));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
@@ -539,10 +612,8 @@ export class ParcelScene {
     // Light: one warm lamp above-left, a cool rim from behind to lift the
     // edges off the dark table, soft sky fill, and room reflections for the
     // satin and the foil.
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.reflectRoom();
     this.scene.environmentIntensity = 0.42;
-    pmrem.dispose();
 
     const lamp = new THREE.DirectionalLight(0xffe6c4, 2.15);
     lamp.position.set(-1.6, 3.4, 1.5);
@@ -610,7 +681,10 @@ export class ParcelScene {
       poolMaterial.opacity = (b ?? 0) > (r ?? 0) + 16 ? 0.2 : 0.5;
     };
     tintPool();
-    this.backdropWatch = new MutationObserver(tintPool);
+    this.backdropWatch = new MutationObserver(() => {
+      tintPool();
+      this.applyLook();
+    });
     this.backdropWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-backdrop"] });
     // Where the box meets the table, the light cannot reach.
     const contact = flat(
@@ -683,6 +757,39 @@ export class ParcelScene {
     this.dust = new THREE.Points(dustGeometry, dustMaterial);
     this.disposables.push(dustMaterial);
     this.scene.add(this.dust);
+
+    // The charcoal table's swirl of gold: where each grain is is worked out on
+    // the graphics card from the time, so nothing is moved here.
+    const fxCount = lowPower ? 120 : 200;
+    const seeds = new Float32Array(fxCount * 4);
+    const sizes = new Float32Array(fxCount);
+    for (let i = 0; i < fxCount; i++) {
+      for (let k = 0; k < 4; k++) seeds[i * 4 + k] = Math.random();
+      sizes[i] = Math.random();
+    }
+    const fxGeometry = new THREE.BufferGeometry();
+    // Positions are made in the shader; this only gives three.js a count and bounds.
+    fxGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(fxCount * 3), 3));
+    fxGeometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
+    fxGeometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    this.fxMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uScale: { value: 400 },
+        uColor: { value: new THREE.Color(0xffd38f) },
+      },
+      vertexShader: FX_VERTEX,
+      fragmentShader: FX_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fx = new THREE.Points(fxGeometry, this.fxMaterial);
+    this.fx.frustumCulled = false;
+    this.fx.visible = false;
+    this.disposables.push(this.fxMaterial);
+    this.scene.add(this.fx);
+    this.applyLook();
 
     // Gold sparks for the moment the lid comes off.
     const sparkGeometry = new THREE.BufferGeometry();
@@ -855,6 +962,7 @@ export class ParcelScene {
       this.disposables.push(material);
       return material;
     };
+    this.makePaperMaterial = paperMaterial;
 
     this.paperTexture = texture(options.top.map, true, true);
     this.disposables.push(this.paperTexture);
@@ -889,6 +997,7 @@ export class ParcelScene {
         depthWrite: false,
       });
       this.disposables.push(material);
+      this.edgeShadeMaterials.push(material);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.z = -0.0017;
       this.edgeShade.add(mesh);
@@ -911,6 +1020,7 @@ export class ParcelScene {
       outerMaterial.alphaTest = 0.5;
       const outer = new THREE.Mesh(geometry, outerMaterial);
       outer.castShadow = outer.receiveShadow = true;
+      this.sideOuters.push(outer);
       const inner = new THREE.Mesh(geometry, core);
       inner.receiveShadow = true;
       const hinge = new THREE.Group();
@@ -945,6 +1055,7 @@ export class ParcelScene {
         side: THREE.DoubleSide,
       });
       this.disposables.push(weave, material);
+      this.satins.push(material);
       return material;
     };
     const satin = satinFor("u");
@@ -1083,7 +1194,8 @@ export class ParcelScene {
     this.scene.add(this.ribbon);
 
     const [tagCanvas] = makeCanvas(640, 352);
-    const tagTexture = texture(tagCanvas);
+    // Mipmapped: the tag is small on screen, and its words would break up.
+    const tagTexture = texture(tagCanvas, true, true);
     const tagMaterial = new THREE.MeshStandardMaterial({
       map: tagTexture,
       alphaTest: 0.5,
@@ -1099,6 +1211,7 @@ export class ParcelScene {
     this.tagMesh.castShadow = true;
     this.tagMesh.userData.home = this.tagMesh.position.clone();
     this.scene.add(this.tagMesh);
+    this.tagText = { ...options.tag };
     const paintTag = () => {
       const ctx = tagCanvas.getContext("2d");
       if (!ctx) return;
@@ -1126,13 +1239,14 @@ export class ParcelScene {
       ctx.fillStyle = "#1B1A17";
       ctx.textBaseline = "middle";
       ctx.font = `600 ${h * 0.3}px "Caveat Variable", "Segoe Print", cursive`;
-      ctx.fillText(`for ${options.tag.to}`, w * 0.2, h * 0.34, w * 0.76);
+      ctx.fillText(`for ${this.tagText.to}`, w * 0.2, h * 0.34, w * 0.76);
       ctx.globalAlpha = 0.75;
       ctx.font = `500 ${h * 0.23}px "Caveat Variable", "Segoe Print", cursive`;
-      ctx.fillText(`from ${options.tag.from}`, w * 0.2, h * 0.68, w * 0.76);
+      ctx.fillText(`from ${this.tagText.from}`, w * 0.2, h * 0.68, w * 0.76);
       ctx.globalAlpha = 1;
       tagTexture.needsUpdate = true;
     };
+    this.paintTag = paintTag;
     paintTag();
     void document.fonts?.load('600 40px "Caveat Variable"').then(() => {
       if (!this.disposed) paintTag();
@@ -1160,6 +1274,7 @@ export class ParcelScene {
     // from an untorn copy, since the torn canvas has nothing left there.
     const wholeMap = options.top.whole ? texture(options.top.whole, true, true) : this.paperTexture;
     if (wholeMap !== this.paperTexture) this.disposables.push(wholeMap);
+    this.wholeMap = wholeMap;
     const flapWhite = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.9, side: THREE.BackSide, bumpMap: grain, bumpScale: 0.45 });
     const flapPrint = new THREE.MeshStandardMaterial({ map: wholeMap, roughness: 0.55, side: THREE.FrontSide, bumpMap: grain, bumpScale: 0.4 });
     this.flapMaterials.push(flapWhite, flapPrint);
@@ -1201,6 +1316,8 @@ export class ParcelScene {
     this.bitColors = sampleColors(options.top.whole ?? options.top.map);
     this.scene.add(this.bits);
 
+    canvas.addEventListener("webglcontextlost", this.onContextLost);
+    canvas.addEventListener("webglcontextrestored", this.onContextRestored);
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
     canvas.addEventListener("pointerup", this.onPointerUp);
@@ -1418,6 +1535,8 @@ export class ParcelScene {
     this.backdropWatch.disconnect();
     document.removeEventListener("visibilitychange", this.wake);
     const canvas = this.renderer.domElement;
+    canvas.removeEventListener("webglcontextlost", this.onContextLost);
+    canvas.removeEventListener("webglcontextrestored", this.onContextRestored);
     canvas.removeEventListener("pointerdown", this.onPointerDown);
     canvas.removeEventListener("pointermove", this.onPointerMove);
     canvas.removeEventListener("pointerup", this.onPointerUp);
@@ -1596,6 +1715,121 @@ export class ParcelScene {
   /* ---------- Frame loop ---------- */
 
   /** Starts the frame loop again if the page is showing and the canvas is on screen. */
+  /** The gold swirl on the charcoal table (its id is "oak"); the plain dust elsewhere. */
+  private applyLook() {
+    const table = this.options.container.closest("[data-backdrop]")?.getAttribute("data-backdrop");
+    const swirl = table === "oak";
+    this.fx.visible = swirl;
+    // The plain dust would only muddy it.
+    this.dust.visible = !swirl;
+    // Still, for reduced motion: a moment part-way through, not everything at its start.
+    if (this.options.reducedMotion) this.fxMaterial.uniforms.uTime!.value = 37;
+  }
+
+  /** The room the satin and the foil reflect, drawn into a texture on the GPU. */
+  private reflectRoom() {
+    const old = this.scene.environment;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+    old?.dispose();
+  }
+
+  /** Lost: three.js keeps the scene and waits (it asks the browser for the context back). */
+  private readonly onContextLost = () => {
+    if (this.disposed) return;
+    this.contextLost = true;
+    this.options.callbacks.onContextLost?.();
+  };
+
+  /**
+   * Back: three.js uploads the meshes and textures again as they are drawn;
+   * the reflected room lived only on the GPU, so it is drawn again here.
+   */
+  private readonly onContextRestored = () => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    this.reflectRoom();
+    this.markPaperDirty();
+    this.wake();
+    this.options.callbacks.onContextRestored?.();
+  };
+
+  /** True while the browser has taken the drawing context away. */
+  get lost(): boolean {
+    return this.contextLost;
+  }
+
+  /**
+   * Changes the paper, ribbon colour or tag of the parcel in place: the same
+   * scene and drawing context, only new textures and colours. Choosing paper
+   * after paper no longer starts a new drawing context each time.
+   */
+  setLook(look: Partial<SceneLook>) {
+    if (this.disposed) return;
+    if (look.top) {
+      const old = this.paperTexture;
+      const fresh = texture(look.top.map, true, true);
+      this.disposables.push(fresh);
+      this.paperTexture = fresh;
+      const was = this.paperTop.material;
+      const next = this.makePaperMaterial(look.top, fresh);
+      next.alphaTest = 0.04;
+      next.alphaToCoverage = true;
+      this.paperTop.material = next;
+      for (const material of this.edgeShadeMaterials) material.map = fresh;
+      const oldWhole = this.wholeMap;
+      this.wholeMap = look.top.whole ? texture(look.top.whole, true, true) : fresh;
+      if (this.wholeMap !== fresh) this.disposables.push(this.wholeMap);
+      const print = this.flapMaterials[1];
+      if (print) {
+        print.map = this.wholeMap;
+        print.needsUpdate = true;
+      }
+      this.release(was, was.roughnessMap, old, oldWhole === old ? null : oldWhole);
+      this.bitColors = sampleColors(look.top.whole ?? look.top.map);
+    }
+    if (look.sides) {
+      const { front, back, right, left } = look.sides;
+      [front, back, right, left].forEach((face, i) => {
+        const outer = this.sideOuters[i];
+        if (!outer) return;
+        const was = outer.material;
+        const map = texture(face.map, true, true);
+        this.disposables.push(map);
+        const next = this.makePaperMaterial(face, map);
+        next.alphaMap = was.alphaMap;
+        next.alphaTest = was.alphaTest;
+        outer.material = next;
+        this.release(was, was.map, was.roughnessMap);
+      });
+    }
+    if (look.ribbonColor) {
+      const colour = new THREE.Color(look.ribbonColor);
+      for (const satin of this.satins) {
+        satin.color.copy(colour).multiplyScalar(0.9);
+        satin.sheenColor.copy(colour).lerp(new THREE.Color(0xffffff), 0.35);
+      }
+    }
+    if (look.tag && (look.tag.to !== this.tagText.to || look.tag.from !== this.tagText.from)) {
+      this.tagText = { ...look.tag };
+      this.paintTag();
+    }
+    // The new top takes the state the old one had (fading, coverage).
+    this.applyPose(this.pose);
+    this.markPaperDirty();
+  }
+
+  /** Disposes textures and materials taken out of use, and stops tracking them. */
+  private release(...items: Array<{ dispose(): void } | null | undefined>) {
+    for (const item of items) {
+      if (!item) continue;
+      item.dispose();
+      const at = this.disposables.indexOf(item);
+      if (at >= 0) this.disposables.splice(at, 1);
+    }
+  }
+
   private readonly wake = () => {
     if (this.disposed || this.frame || document.hidden || !this.onScreen) return;
     this.lastFrame = performance.now();
@@ -1813,6 +2047,7 @@ export class ParcelScene {
       const twinkle = moving ? 0.82 + 0.18 * Math.sin(this.clock * light.rate + light.phase) : 1;
       light.sprite.material.opacity = light.base * twinkle;
     }
+    if (this.fx.visible && moving) this.fxMaterial.uniforms.uTime!.value += dt;
     if (moving) {
       this.dust.rotation.y += dt * 0.025;
       this.dust.position.y = Math.sin(this.clock * 0.23) * 0.03;
@@ -1829,10 +2064,34 @@ export class ParcelScene {
     this.frame = requestAnimationFrame(this.tick);
   };
 
+  /**
+   * How finely the picture is drawn. A full-size picture is drawn at the
+   * screen's own density (at most 2, or 1.75 on a modest GPU), as before. A
+   * small one (the front page on a narrow window or a phone, the preview) is
+   * drawn finer, up to twice the screen's density (at most 3, or 2 on a modest
+   * GPU), and the browser scales it down: the parcel, its print and the words
+   * on the tag stay crisp instead of going soft. It never draws more pixels
+   * than PIXEL_BUDGET, which is less than the full-size picture costs on that
+   * kind of device already.
+   */
+  private pixelRatioFor(w: number, h: number): number {
+    const screen = window.devicePixelRatio || 1;
+    const lowPower = this.options.lowPower;
+    const base = Math.min(screen, lowPower ? 1.75 : 2);
+    if (w <= 0 || h <= 0) return base;
+    const afford = Math.sqrt((lowPower ? PIXEL_BUDGET.lowPower : PIXEL_BUDGET.full) / (w * h));
+    const finer = Math.min(afford, screen * 2, lowPower ? 2 : 3);
+    // In eighths, so a slightly different size does not reallocate the canvas.
+    return Math.max(base, Math.floor(finer * 8) / 8);
+  }
+
   private fit() {
     const { clientWidth: w, clientHeight: h } = this.options.container;
     if (w === 0 || h === 0) return;
+    const ratio = this.pixelRatioFor(w, h);
+    if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.fxMaterial.uniforms.uScale!.value = this.renderer.domElement.height / 2;
     this.camera.aspect = w / h;
     const narrow = w / h < 0.9;
     if (narrow !== this.narrow) {

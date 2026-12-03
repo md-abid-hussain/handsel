@@ -91,7 +91,16 @@
       "rev": 1,
       "anchor": "- Can send back one reaction, a few short notes, or wrap a gift back.",
       "line": 21
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "the room's log is kept in Netlify Blobs so replies replay later",
+      "line": 90
     }
   ],
-  "next": 10
+  "next": 11
 }
