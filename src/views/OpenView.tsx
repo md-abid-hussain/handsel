@@ -268,8 +268,9 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
     }
   }, [stage, look]);
 
-  function react(kind: Reaction) {
-    room?.sendReact(kind);
+  // A reaction is a choice: a new one is sent; the chosen one pressed again only plays.
+  function react(kind: Reaction, send: boolean) {
+    if (send) room?.sendReact(kind);
     fx.current?.burst(kind);
     sfx.pop();
   }
@@ -310,6 +311,7 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
           <>
             <GiftContents gift={gift} giftId={id} state={state} />
             <ReplyPanel
+              giftId={id}
               to={gift.from}
               onReact={react}
               onNote={(text) => room?.sendNote(text)}
