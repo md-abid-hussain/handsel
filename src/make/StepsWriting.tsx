@@ -1,6 +1,7 @@
 /** The steps made of words: the names, the letter, the promises and the present. */
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
+import { signoffLines } from "../gift/objects/logic/paper";
 import { InkUnderline, findPhrase } from "../ui/effects";
 import { DraftAsk } from "./DraftAsk";
 import type { StepProps } from "./Frame";
@@ -46,6 +47,10 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
   const [selection, setSelection] = useState({ start: 0, end: 0 });
   const writing = isDrafting(draft, "letter");
   const { letter } = draft;
+  // The opened letter adds the giver's name under the sign-off unless the sign-off already has it. Show the same here.
+  const from = draft.from.trim();
+  const nameAdded = from !== "" && signoffLines(letter.signoff, from).includes(from) && letter.signoff.trim() !== from;
+  const typed = letter.body.trim() !== "" && draft.letterBefore === null;
 
   // Follow the selection in the letter however it is made: mouse, keys, or a phone's handles.
   useEffect(() => {
@@ -91,9 +96,15 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
               max={GIFT_LIMITS.letterSignoff}
               onChange={(value) => dispatch({ type: "letter", field: "signoff", value })}
               inputClassName="mk-signoff-input font-hand"
-              placeholder={`Love, ${draft.from.trim() || "me"}`}
+              placeholder="Love,"
               className="mt-1"
             />
+            {nameAdded && (
+              <p className="mk-signoff-name font-hand">
+                <span className="sr-only">Signed with your name: </span>
+                {from}
+              </p>
+            )}
             {letter.body.trim() && (
               <UnderlineControl
                 body={letter.body}
@@ -110,7 +121,15 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
         {draft.letterBefore && !writing && (
           <p className="mt-3 text-[0.95rem] text-cream/80">
             This is the draft.{" "}
-            <button type="button" className="mk-link" onClick={() => dispatch({ type: "undo-draft" })}>
+            <button
+              type="button"
+              className="mk-link"
+              onClick={() => {
+                dispatch({ type: "undo-draft" });
+                // This link goes away with the draft; focus goes to the letter it brought back.
+                requestAnimationFrame(() => document.getElementById("letter-body")?.focus());
+              }}
+            >
               Put back what I wrote
             </button>
           </p>
@@ -120,7 +139,8 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
         draft={draft}
         dispatch={dispatch}
         target="letter"
-        label={letter.body.trim() ? "Draft it again" : "Draft it for me"}
+        label={draft.letterDrafted ? "Draft it again" : "Draft it for me"}
+        replaces={typed ? "A draft will replace the letter you've written. You can put yours back afterwards." : undefined}
         onDraft={onDraft}
         onStop={onStopDraft}
       />
@@ -174,7 +194,15 @@ function UnderlineControl({ body, underline, picked, onSet }: UnderlineControlPr
           {current ? "Underline this instead" : "Underline this"}
         </button>
         {current && (
-          <button type="button" className="mk-link mk-underline-clear" onClick={() => onSet(null)}>
+          <button
+            type="button"
+            className="mk-link mk-underline-clear"
+            onClick={() => {
+              onSet(null);
+              // This link goes away with the underline; focus goes back to the letter.
+              requestAnimationFrame(() => document.getElementById("letter-body")?.focus());
+            }}
+          >
             Clear the underline
           </button>
         )}
@@ -191,6 +219,25 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
   const canAdd = draft.promises.length < GIFT_LIMITS.promisesMax;
   const listError = errorFor("promises");
   const anyWritten = draft.promises.some((p) => p.trim());
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  // Lines come and go under the keyboard; focus always lands on something that is still there.
+  useEffect(() => {
+    if (!focusId) return;
+    (document.getElementById(focusId) ?? document.getElementById("promise-add"))?.focus();
+    setFocusId(null);
+  }, [focusId]);
+
+  function addPromise() {
+    dispatch({ type: "add-promise" });
+    setFocusId(`promise-${draft.promises.length}`);
+  }
+
+  function removePromise(index: number) {
+    dispatch({ type: "remove-promise", index });
+    // The line that took its place, else the one before it.
+    setFocusId(`promise-${Math.min(index, draft.promises.length - 2)}`);
+  }
 
   return (
     <div className="grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-12">
@@ -237,7 +284,7 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
                     className="mk-icon-btn"
                     aria-label={`Remove promise ${i + 1}`}
                     disabled={busy}
-                    onClick={() => dispatch({ type: "remove-promise", index: i })}
+                    onClick={() => removePromise(i)}
                   >
                     <CrossIcon />
                   </button>
@@ -246,7 +293,7 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
             ))}
           </ul>
           {canAdd && (
-            <button type="button" className="mk-add-promise" disabled={busy} onClick={() => dispatch({ type: "add-promise" })}>
+            <button id="promise-add" type="button" className="mk-add-promise" disabled={busy} onClick={addPromise}>
               <PlusIcon /> Add a promise
             </button>
           )}
@@ -265,6 +312,7 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
         dispatch={dispatch}
         target="promises"
         label={anyWritten ? "Draft new promises" : "Draft them for me"}
+        replaces={anyWritten ? "A draft will replace the promises you've written." : undefined}
         onDraft={onDraft}
         onStop={onStopDraft}
       />
@@ -286,7 +334,7 @@ export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
 
   useEffect(() => {
     if (!focusId) return;
-    document.getElementById(focusId)?.focus();
+    (document.getElementById(focusId) ?? document.getElementById("ticket-add"))?.focus();
     setFocusId(null);
   }, [focusId]);
 
@@ -294,6 +342,15 @@ export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
     const id = newObjectId();
     dispatch({ type: "add-ticket", id });
     setFocusId(`${id}-title`);
+  }
+
+  function remove(index: number) {
+    const ticket = draft.tickets[index];
+    if (!ticket) return;
+    // Focus goes to the ticket that is left, else to the button that adds one.
+    const neighbour = draft.tickets[index + 1] ?? draft.tickets[index - 1];
+    dispatch({ type: "remove-ticket", id: ticket.id });
+    setFocusId(neighbour ? `${neighbour.id}-title` : "ticket-add");
   }
 
   return (
@@ -308,7 +365,7 @@ export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
               type="button"
               className="mk-action mk-action-plain"
               aria-label={`Remove ticket ${i + 1}`}
-              onClick={() => dispatch({ type: "remove-ticket", id: ticket.id })}
+              onClick={() => remove(i)}
             >
               Remove
             </button>
@@ -324,7 +381,7 @@ export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
               A gift card, a subscription, a booking, concert seats: add a ticket with its code or link, and they find it in the box.
             </p>
           )}
-          <button type="button" className="btn btn-quiet mt-3" onClick={add}>
+          <button id="ticket-add" type="button" className="btn btn-quiet mt-3" onClick={add}>
             <PlusIcon /> {draft.tickets.length === 0 ? "Add a ticket" : "Add another ticket"}
           </button>
         </div>

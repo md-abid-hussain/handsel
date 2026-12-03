@@ -3,7 +3,7 @@
  * button that has the letter (or the promises) drafted from them. Nothing
  * is sent anywhere unless the button is pressed.
  */
-import { useState, type Dispatch } from "react";
+import { useEffect, useRef, useState, type Dispatch } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { ABOUT_EXAMPLES, DRAFT_ERROR } from "./copy";
 import { draftsLeft, isDrafting, type Action, type Draft, type DraftTarget } from "./draft";
@@ -16,12 +16,18 @@ interface DraftAskProps {
   target: DraftTarget;
   /** What the button says before and after something is already there. */
   label: string;
+  /** Set when a draft would replace words the giver wrote: they are told, and asked, before it runs. */
+  replaces?: string | undefined;
   onDraft(target: DraftTarget): void;
   onStop(): void;
 }
 
-export function DraftAsk({ draft, dispatch, target, label, onDraft, onStop }: DraftAskProps) {
+export function DraftAsk({ draft, dispatch, target, label, replaces, onDraft, onStop }: DraftAskProps) {
   const [asked, setAsked] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const stop = useRef<HTMLButtonElement>(null);
+  const replace = useRef<HTMLButtonElement>(null);
   const running = isDrafting(draft, target);
   const busyElsewhere = isDrafting(draft) && !running;
   const left = draftsLeft(draft);
@@ -35,8 +41,24 @@ export function DraftAsk({ draft, dispatch, target, label, onDraft, onStop }: Dr
       document.getElementById(`about-${target}`)?.focus();
       return;
     }
+    if (replaces && !confirming) {
+      setConfirming(true);
+      return;
+    }
+    setConfirming(false);
     onDraft(target);
   }
+
+  // The buttons here replace one another; keyboard focus follows to the one that is there now.
+  const was = useRef({ running, confirming });
+  useEffect(() => {
+    const before = was.current;
+    was.current = { running, confirming };
+    if (running && !before.running) stop.current?.focus();
+    else if (!running && before.running) (button.current?.disabled ? document.getElementById(`about-${target}`) : button.current)?.focus();
+    else if (confirming && !before.confirming) replace.current?.focus();
+    else if (!confirming && before.confirming && !running) button.current?.focus();
+  }, [running, confirming, target]);
 
   return (
     <aside className="mk-ask" aria-labelledby={`ask-${target}-heading`}>
@@ -77,12 +99,24 @@ export function DraftAsk({ draft, dispatch, target, label, onDraft, onStop }: Dr
           <span className="mk-busy" role="status">
             <span className="mk-busy-dot" aria-hidden="true" />
             {target === "letter" ? "Drafting the letter" : "Drafting promises"}
-            <button type="button" className="mk-action" onClick={onStop}>
+            <button ref={stop} type="button" className="mk-action" onClick={onStop}>
               Stop
             </button>
           </span>
+        ) : confirming && replaces ? (
+          <div className="mk-confirm" role="group" aria-label="Replace what you wrote?">
+            <p role="status">{replaces}</p>
+            <div className="flex flex-wrap gap-2.5">
+              <button ref={replace} type="button" className="btn btn-quiet" onClick={ask}>
+                Replace it
+              </button>
+              <button type="button" className="mk-action mk-action-plain" onClick={() => setConfirming(false)}>
+                Keep mine
+              </button>
+            </div>
+          </div>
         ) : (
-          <button type="button" className="btn btn-quiet" onClick={ask} disabled={left === 0 || busyElsewhere}>
+          <button ref={button} type="button" className="btn btn-quiet" onClick={ask} disabled={left === 0 || busyElsewhere}>
             {label}
           </button>
         )}

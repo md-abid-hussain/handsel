@@ -111,6 +111,8 @@ export interface Draft {
   draftsUsed: number;
   /** True once anything in the box came from a draft, for the privacy note. */
   usedAi: boolean;
+  /** True once a letter has been drafted for this box, whatever became of it. */
+  letterDrafted: boolean;
   /** Set once the box has been saved and has a link. */
   sentId: string | null;
 }
@@ -146,6 +148,7 @@ export function emptyDraft(from = ""): Draft {
     drafting: null,
     draftsUsed: 0,
     usedAi: false,
+    letterDrafted: false,
     sentId: null,
   };
 }
@@ -533,6 +536,7 @@ function applyDraftEvent(state: Draft, event: GenerateEvent): Draft {
             underline: (letter.underline ?? "").slice(0, GIFT_LIMITS.letterUnderline),
           },
           letterBefore: had,
+          letterDrafted: true,
         };
       }
       // Promises are filled in when they were asked for, or when the giver has written none.
@@ -555,6 +559,32 @@ function applyDraftEvent(state: Draft, event: GenerateEvent): Draft {
     default:
       return state;
   }
+}
+
+/* ---------- A gift back ---------- */
+
+/** True when the giver has put anything in the box: words, photos, a recording, promises or a ticket. */
+export function hasContents(draft: Draft): boolean {
+  return Boolean(
+    draft.letter.body.trim() ||
+      draft.letter.signoff.trim() ||
+      draft.photos.length > 0 ||
+      draft.voice ||
+      writtenPromises(draft).length > 0 ||
+      filledTickets(draft).length > 0,
+  );
+}
+
+/**
+ * The draft to open the make flow with when someone wraps a gift back: a
+ * new box at step one with both names on the tag. A box this tab already
+ * holds, unsent and with something in it, is left exactly as it is: that
+ * work is for whoever it was started for, and is never re-addressed.
+ */
+export function replyDraft(existing: Draft | null, names: { to: string; from: string }): Draft {
+  if (existing && !existing.sentId && hasContents(existing)) return existing;
+  const tidy = (name: string) => name.trim().slice(0, GIFT_LIMITS.name).trim();
+  return { ...emptyDraft(tidy(names.from)), to: tidy(names.to) };
 }
 
 /* ---------- After a reload ---------- */

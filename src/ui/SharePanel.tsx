@@ -44,11 +44,11 @@ export function SharePanel({ url, title, body, copyLabel }: SharePanelProps) {
         <h2 className="font-display text-lg leading-tight">{title}</h2>
         <p className="mt-0.5 text-sm opacity-75">{body}</p>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          <button type="button" className="btn btn-ink min-h-9 px-4 py-1.5 text-sm" onClick={copy}>
+          <button type="button" className="btn btn-ink min-h-11 px-4 py-1.5 text-sm" onClick={copy}>
             {copied ? "Link copied" : copyLabel}
           </button>
           <a
-            className="btn min-h-9 px-4 py-1.5 text-sm ring-1 ring-ink/30"
+            className="btn min-h-11 px-4 py-1.5 text-sm ring-1 ring-ink/30"
             href={url}
             target="_blank"
             rel="noreferrer"

@@ -1,5 +1,5 @@
 /** The steps made of files: photographs and a voice note. */
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { useMediaQuery } from "../ui/effects";
 import { canAddPhoto, type Action, type Draft } from "./draft";
@@ -20,6 +20,16 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
   const camera = useRef<HTMLInputElement>(null);
   const [said, setSaid] = useState("");
   const [leftOut, setLeftOut] = useState(0);
+  const [focusId, setFocusId] = useState<string | null>(null);
+
+  // Prints move and go under the keyboard; focus follows to a button that is still there and still works.
+  useEffect(() => {
+    if (!focusId) return;
+    const wanted = focusId.split(" ").map((id) => document.getElementById(id));
+    const target = wanted.find((el) => el instanceof HTMLButtonElement && !el.disabled) ?? document.getElementById("photo-add");
+    target?.focus();
+    setFocusId(null);
+  }, [focusId]);
   const touch = useMediaQuery("(pointer: coarse)");
   const { photos } = draft;
   const count = photos.length + uploads.pending.length;
@@ -58,10 +68,12 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
                 <button
                   type="button"
                   className="mk-print-btn"
+                  id={`photo-${photo.id}-earlier`}
                   disabled={i === 0}
                   aria-label={`Move photo ${i + 1} earlier`}
                   onClick={() => {
                     dispatch({ type: "move-photo", id: photo.id, by: -1 });
+                    setFocusId(`photo-${photo.id}-earlier photo-${photo.id}-later`);
                     setSaid(`Photo moved to place ${i}.`);
                   }}
                 >
@@ -70,10 +82,12 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
                 <button
                   type="button"
                   className="mk-print-btn"
+                  id={`photo-${photo.id}-later`}
                   disabled={i === photos.length - 1}
                   aria-label={`Move photo ${i + 1} later`}
                   onClick={() => {
                     dispatch({ type: "move-photo", id: photo.id, by: 1 });
+                    setFocusId(`photo-${photo.id}-later photo-${photo.id}-earlier`);
                     setSaid(`Photo moved to place ${i + 2}.`);
                   }}
                 >
@@ -82,9 +96,12 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
                 <button
                   type="button"
                   className="mk-print-btn"
+                  id={`photo-${photo.id}-remove`}
                   aria-label={`Remove photo ${i + 1}`}
                   onClick={() => {
+                    const neighbour = photos[i + 1] ?? photos[i - 1];
                     dispatch({ type: "remove-photo", id: photo.id });
+                    setFocusId(neighbour ? `photo-${neighbour.id}-remove` : "photo-add");
                     setSaid("Photo removed.");
                   }}
                 >
@@ -107,7 +124,14 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
                         Try again
                       </button>
                     )}
-                    <button type="button" className="mk-print-btn" onClick={() => uploads.remove(item.id)}>
+                    <button
+                      type="button"
+                      className="mk-print-btn"
+                      onClick={() => {
+                        uploads.remove(item.id);
+                        setFocusId("photo-add");
+                      }}
+                    >
                       Remove
                     </button>
                   </div>
@@ -124,7 +148,14 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
                     aria-label={`Uploading ${item.name}`}
                   />
                   <div className="mk-print-actions">
-                    <button type="button" className="mk-print-btn" onClick={() => uploads.remove(item.id)}>
+                    <button
+                      type="button"
+                      className="mk-print-btn"
+                      onClick={() => {
+                        uploads.remove(item.id);
+                        setFocusId("photo-add");
+                      }}
+                    >
                       Cancel
                     </button>
                   </div>
@@ -139,7 +170,13 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
       <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => take(e.currentTarget)} />
 
       <div className={`flex flex-wrap items-center gap-3 ${count > 0 ? "mt-7" : ""}`}>
-        <button type="button" className="btn btn-primary" disabled={!canAddPhoto(draft, uploads.pending.length)} onClick={() => roll.current?.click()}>
+        <button
+          id="photo-add"
+          type="button"
+          className="btn btn-primary"
+          disabled={!canAddPhoto(draft, uploads.pending.length)}
+          onClick={() => roll.current?.click()}
+        >
           <PlusIcon /> {count === 0 ? "Choose photos" : "Add more"}
         </button>
         {touch && (
@@ -157,7 +194,11 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
         </p>
       )}
       <p className="mt-5 max-w-[46ch] text-[0.95rem] text-cream/70">
-        Photos are made smaller on this device before they are sent. That also strips out where and when they were taken.
+        Photos are stored with the gift so the link works, and anyone who has the gift's link can see them. They are deleted after{" "}
+        {GIFT_LIMITS.keepDays} days, or within 24 hours if you add one and then leave it out of the gift you send.
+      </p>
+      <p className="mt-2 max-w-[46ch] text-[0.95rem] text-cream/70">
+        They are made smaller on this device before they are sent. That also strips out where and when they were taken.
       </p>
 
       {photos.length > 0 && (
@@ -226,6 +267,24 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
   const upload = useRef<AbortController | null>(null);
   const type = recordingType();
   const { voice } = draft;
+  const card = useRef<HTMLDivElement>(null);
+  const message = useRef<HTMLParagraphElement>(null);
+
+  // Each state of the recorder swaps its buttons for others. Focus goes to what the person needs next:
+  // the message when something went wrong, else the first control now on the card, else the card itself.
+  const view = `${mode}|${voice ? voice.key : ""}|${problem ?? ""}`;
+  const lastView = useRef(view);
+  useLayoutEffect(() => {
+    if (lastView.current === view) return;
+    lastView.current = view;
+    if (mode === "asking") return;
+    if (problem && mode === "idle") {
+      message.current?.focus();
+      return;
+    }
+    const control = card.current?.querySelector<HTMLElement>("button:not([disabled])");
+    (control ?? card.current)?.focus();
+  }, [view, mode, problem]);
 
   function release(s: Session) {
     window.clearInterval(s.timer);
@@ -368,7 +427,7 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
 
   return (
     <div className="max-w-[30rem]">
-      <div className="mk-voice" data-mode={mode}>
+      <div ref={card} className="mk-voice" data-mode={mode} tabIndex={-1}>
         {voice && mode === "idle" ? (
           <>
             <p className="font-display text-xl">Your voice note</p>
@@ -409,6 +468,10 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
             <p className="mt-1 max-w-[36ch] text-[0.95rem] text-ink/75">
               Up to {GIFT_LIMITS.voiceSeconds} seconds. You can listen back and record again before anything goes in the box.
             </p>
+            <p className="mt-2 max-w-[38ch] text-[0.9rem] text-ink/70">
+              The recording is stored with the gift so the link works, and anyone who has the gift's link can play it. It is deleted
+              after {GIFT_LIMITS.keepDays} days, or within 24 hours if you leave it out of the gift you send.
+            </p>
             <button type="button" className="btn btn-ink mt-5" onClick={() => void record()} disabled={mode === "asking"}>
               {mode === "asking" ? "Waiting for the microphone" : "Start recording"}
             </button>
@@ -425,7 +488,7 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
       </div>
 
       {problem && (
-        <p className="mk-felt-error" role="alert">
+        <p ref={message} className="mk-felt-error" role="alert" tabIndex={-1}>
           {problem}
         </p>
       )}

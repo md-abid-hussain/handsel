@@ -7,7 +7,7 @@ import { sfx } from "../sound";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { REACTION_LABEL } from "../ui/ReplyPanel";
 import { SharePanel } from "../ui/SharePanel";
-import { Shell } from "../ui/Shell";
+import { Shell, TAP_AREA } from "../ui/Shell";
 import { applyLive, applySync, describeEntry, initialActivity, isOpened, type Entry } from "./activity";
 import { GiftLoadingNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
 import { formatOpenAt, useGift } from "./useGift";
@@ -22,7 +22,7 @@ export function GiverView({ id }: { id: string }) {
     case "loading":
       return <GiftLoadingNotice />;
     case "missing":
-      return <NoGiftNotice />;
+      return <NoGiftNotice reader="sender" />;
     case "failed":
       return <LoadFailedNotice onRetry={retry} />;
     case "locked":
@@ -103,7 +103,7 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
           {error === "replaced" && (
             <p className="mt-3 text-sm text-cream/85">
               This page stopped updating because the gift was opened in another tab of this browser.{" "}
-              <button type="button" className="underline underline-offset-4" onClick={() => window.location.reload()}>
+              <button type="button" className={`${TAP_AREA} underline underline-offset-4`} onClick={() => window.location.reload()}>
                 Reload to follow it again
               </button>
             </p>
@@ -114,7 +114,7 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
           <SharePanel
             url={link}
             title="The link to send"
-            body={`Whoever has this link can open the gift. Send it to ${to} however you like.`}
+            body={`Whoever has this link can open the gift, and can see this page too. Send it to ${to} however you like.`}
             copyLabel="Copy gift link"
           />
         )}
@@ -151,7 +151,7 @@ function Following({ id, to, from, gift, state, openAt }: FollowingProps) {
 
         {opened && (
           <p className="text-sm text-cream/70">
-            The link still works: <a href={link} className="underline underline-offset-4">{link.replace(/^https?:\/\//, "")}</a>
+            The link still works: <a href={link} className={`${TAP_AREA} underline underline-offset-4`}>{link.replace(/^https?:\/\//, "")}</a>
           </p>
         )}
 
