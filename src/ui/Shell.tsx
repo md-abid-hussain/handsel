@@ -48,7 +48,7 @@ export function Shell({ aside, children }: ShellProps) {
               }}
               className={`${TAP_AREA} text-sm font-semibold text-cream/80 underline decoration-cream/35 decoration-[1.5px] underline-offset-[3px] hover:text-cream hover:decoration-cream`}
             >
-              <span className="sm:hidden">Sent</span>
+              <span className="sm:hidden">Sent gifts</span>
               <span className="hidden sm:inline">Gifts you've sent</span>
             </a>
           )}

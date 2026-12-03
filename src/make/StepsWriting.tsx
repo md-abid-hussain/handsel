@@ -1,12 +1,14 @@
 /** The steps made of words: the names, the letter, the promises and the present. */
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { signoffLines } from "../gift/objects/logic/paper";
 import { InkUnderline, findPhrase } from "../ui/effects";
 import { DraftAsk } from "./DraftAsk";
 import type { StepProps } from "./Frame";
 import { NameTag } from "./NameTag";
-import { TICKET_MAX, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
+import { MiniParcel } from "./paper";
+import { SidePreview } from "./preview";
+import { TICKET_MAX, buildGift, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
 import { Inked } from "./ink";
 import { navigate, paths } from "../lib/router";
 import { useSentGifts } from "./sent";
@@ -26,19 +28,42 @@ interface Drafts {
 /* ---------- 1. Who ---------- */
 
 export function WhoStep({ draft, dispatch, errorFor, touch }: Common) {
+  const sent = useSentGifts();
   return (
-    <div className="max-w-[26rem]">
-      <NameTag
-        idPrefix="who"
-        to={draft.to}
-        from={draft.from}
-        onChange={(field, value) => dispatch({ type: "text", field, value })}
-        onBlur={touch}
-        errors={{ to: errorFor("to"), from: errorFor("from") }}
-      />
-      <p className="mt-6 max-w-[40ch] text-[0.95rem] text-cream/70">
-        These go on the tag tied to the parcel, and the letter is signed with your name.
-      </p>
+    <div className="mk-who">
+      <div className="mk-who-tag">
+        <NameTag
+          idPrefix="who"
+          to={draft.to}
+          from={draft.from}
+          onChange={(field, value) => dispatch({ type: "text", field, value })}
+          onBlur={touch}
+          errors={{ to: errorFor("to"), from: errorFor("from") }}
+        />
+        <p className="mt-6 max-w-[40ch] text-[0.95rem] text-cream/70">
+          These go on the tag tied to the parcel, and the letter is signed with your name.
+        </p>
+        {sent.length > 0 && (
+          <p className="mk-who-sent">
+            Looking for one you've already wrapped?{" "}
+            <a
+              href={paths.sent}
+              className="mk-link"
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                event.preventDefault();
+                navigate(paths.sent);
+              }}
+            >
+              Gifts you've sent
+            </a>
+          </p>
+        )}
+      </div>
+      {/* Where there is room: the parcel, with the tag being written tied to it. */}
+      <div className="mk-who-parcel" aria-hidden="true">
+        <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="clamp(11rem, 22vw, 17rem)" />
+      </div>
     </div>
   );
 }
@@ -306,7 +331,7 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
           </p>
         )}
         <p className="mt-4 max-w-[44ch] text-[0.95rem] text-cream/70">
-          They get these as coupons to tear off and hand back to you. Leave them all blank to send none.
+          When they tear one off, you see it on the gift's page. Leave them all blank to send none.
         </p>
       </div>
       <DraftAsk
@@ -333,6 +358,7 @@ function tidyLink(value: string): string {
 
 export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
   const [focusId, setFocusId] = useState<string | null>(null);
+  const { gift } = useMemo(() => buildGift(draft), [draft]);
 
   useEffect(() => {
     if (!focusId) return;
@@ -356,38 +382,50 @@ export function PresentStep({ draft, dispatch, errorFor, touch }: Common) {
   }
 
   return (
-    <div className="flex max-w-[36rem] flex-col gap-8">
-      {draft.tickets.map((ticket, i) => (
-        <section key={ticket.id} aria-labelledby={`${ticket.id}-heading`}>
-          <div className="mk-object-head">
-            <h2 id={`${ticket.id}-heading`} className="font-display text-lg text-cream">
-              {draft.tickets.length > 1 ? `Ticket ${i + 1}` : "Ticket"}
-            </h2>
-            <button
-              type="button"
-              className="mk-action mk-action-plain"
-              aria-label={`Remove ticket ${i + 1}`}
-              onClick={() => remove(i)}
-            >
-              Remove
+    <div className="mk-media">
+      <div className="mk-media-main flex max-w-[36rem] flex-col gap-8">
+        {draft.tickets.map((ticket, i) => (
+          <section key={ticket.id} aria-labelledby={`${ticket.id}-heading`}>
+            <div className="mk-object-head">
+              <h2 id={`${ticket.id}-heading`} className="font-display text-lg text-cream">
+                {draft.tickets.length > 1 ? `Ticket ${i + 1}` : "Ticket"}
+              </h2>
+              <button
+                type="button"
+                className="mk-action mk-action-plain"
+                aria-label={`Remove ticket ${i + 1}`}
+                onClick={() => remove(i)}
+              >
+                Remove
+              </button>
+            </div>
+            <TicketFields ticket={ticket} dispatch={dispatch} errorFor={errorFor} touch={touch} to={draft.to.trim() || "they"} />
+          </section>
+        ))}
+
+        {canAddTicket(draft) && (
+          <div className={draft.tickets.length > 0 ? "mk-add-ticket" : ""}>
+            {draft.tickets.length === 0 && (
+              <p className="max-w-[46ch] text-cream/80">
+                A gift card, a subscription, a booking, concert seats: add a ticket with its code or link, and they find it in the box.
+              </p>
+            )}
+            <button id="ticket-add" type="button" className="btn btn-quiet mt-3" onClick={add}>
+              <PlusIcon /> {draft.tickets.length === 0 ? "Add a ticket" : "Add another ticket"}
             </button>
           </div>
-          <TicketFields ticket={ticket} dispatch={dispatch} errorFor={errorFor} touch={touch} to={draft.to.trim() || "they"} />
-        </section>
-      ))}
-
-      {canAddTicket(draft) && (
-        <div className={draft.tickets.length > 0 ? "mk-add-ticket" : ""}>
-          {draft.tickets.length === 0 && (
-            <p className="max-w-[46ch] text-cream/80">
-              A gift card, a subscription, a booking, concert seats: add a ticket with its code or link, and they find it in the box.
-            </p>
-          )}
-          <button id="ticket-add" type="button" className="btn btn-quiet mt-3" onClick={add}>
-            <PlusIcon /> {draft.tickets.length === 0 ? "Add a ticket" : "Add another ticket"}
-          </button>
-        </div>
-      )}
+        )}
+      </div>
+      <SidePreview
+        to={draft.to.trim()}
+        gift={gift}
+        objects={gift.objects.filter((o) => o.type === "ticket")}
+        blank={
+          draft.tickets.length === 0
+            ? "Add a ticket and it shows here as it will be in the box, with its code hidden until it is scratched or answered."
+            : "Say what it is, and the ticket shows here as it will be in the box."
+        }
+      />
     </div>
   );
 }

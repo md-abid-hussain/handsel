@@ -145,51 +145,8 @@ export function SentView() {
             Gifts you've sent
           </h1>
           <p className="mt-2.5 max-w-[40ch] text-cream/80">
-            A way back to the page of each gift you've wrapped, to see whether it has been opened and what came back.
+            A way back to each gift you've wrapped in this browser: whether it has been opened, and what came back.
           </p>
-
-          <aside className="sent-privacy" aria-labelledby="sent-privacy-heading">
-            <h2 id="sent-privacy-heading" className="font-display text-lg text-cream">
-              Kept in this browser only
-            </h2>
-            <p>
-              This list lives in this browser on this device, and nowhere else. Anyone who uses this browser can see it. It holds who each
-              gift was for and when you wrapped it; to show whether a gift has been opened, this page asks our server about each one.
-            </p>
-            <p>Removing a gift from the list doesn't delete the gift or stop its link working.</p>
-          </aside>
-
-          {count > 0 && (
-            <div className="sent-clear">
-              {confirming ? (
-                <div className="sent-confirm" role="group" aria-label="Clear the whole list?">
-                  <p role="status">
-                    Take all {count === 1 ? "of it" : count} off this list? The gifts and their links stay as they are.
-                  </p>
-                  <div className="flex flex-wrap gap-2.5">
-                    <button type="button" className="btn btn-quiet" onClick={clearAll}>
-                      Clear the list
-                    </button>
-                    <button
-                      ref={keep}
-                      type="button"
-                      className="sent-plain"
-                      onClick={() => {
-                        setConfirming(false);
-                        requestAnimationFrame(() => clearButton.current?.focus());
-                      }}
-                    >
-                      Keep it
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button ref={clearButton} type="button" className="sent-plain" onClick={() => setConfirming(true)}>
-                  Clear the list
-                </button>
-              )}
-            </div>
-          )}
         </header>
 
         <div className="sent-body">
@@ -218,7 +175,7 @@ export function SentView() {
           ) : (
             <>
               <p className="sent-count" id="sent-count">
-                {count === 1 ? "One gift" : `${count} gifts`}, newest first
+                {count === 1 ? "One gift" : `${count} gifts, newest first`}
               </p>
               <ul className="sent-list" aria-labelledby="sent-count">
                 {list.map((gift, i) => (
@@ -231,6 +188,52 @@ export function SentView() {
             </>
           )}
         </div>
+
+        <footer className="sent-aside">
+          <div className="sent-privacy" role="note" aria-labelledby="sent-privacy-heading">
+            <h2 id="sent-privacy-heading" className="font-display text-lg text-cream">
+              Kept in this browser only
+            </h2>
+            <p>
+              This list lives in this browser on this device, and nowhere else. Anyone who uses this browser can see it. It holds who each
+              gift was for and when you wrapped it; to show whether a gift has been opened, this page asks our server about each one.
+            </p>
+            <p>Removing a gift from the list doesn't delete the gift or stop its link working.</p>
+          </div>
+
+          {count > 0 && (
+            <div className="sent-clear">
+              {confirming ? (
+                <div className="sent-confirm" role="group" aria-label="Clear the whole list?">
+                  <p role="status">
+                    {count === 1 ? "Take this gift off the list?" : `Take all ${count} gifts off the list?`} The gifts and their links stay as they
+                    are.
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    <button type="button" className="btn btn-quiet" onClick={clearAll}>
+                      Clear the list
+                    </button>
+                    <button
+                      ref={keep}
+                      type="button"
+                      className="sent-plain"
+                      onClick={() => {
+                        setConfirming(false);
+                        requestAnimationFrame(() => clearButton.current?.focus());
+                      }}
+                    >
+                      Keep it
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button ref={clearButton} type="button" className="sent-plain" onClick={() => setConfirming(true)}>
+                  Clear the list
+                </button>
+              )}
+            </div>
+          )}
+        </footer>
         <p className="sr-only" aria-live="polite">
           {said}
         </p>

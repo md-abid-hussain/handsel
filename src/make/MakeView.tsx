@@ -254,11 +254,13 @@ export function MakeView() {
       <Shell>
         <div ref={root} className="mk-root flex w-full flex-1 flex-col items-center">
           {step === "who" && lastSent && (
-            <div className="mk-slip mb-6 w-full max-w-[40rem]">
-              <p>Your gift for {lastSent.to.trim() || "them"} is wrapped.</p>
-              <button type="button" className="mk-link" onClick={() => navigate(paths.watch(lastSent.id))}>
-                See if it's been opened
-              </button>
+            <div className="mb-2 mt-3 w-full max-w-[62rem]">
+              <div className="mk-slip max-w-[40rem]">
+                <p>Your gift for {lastSent.to.trim() || "them"} is wrapped.</p>
+                <button type="button" className="mk-link" onClick={() => navigate(paths.watch(lastSent.id))}>
+                  See if it's been opened
+                </button>
+              </div>
             </div>
           )}
           <StepFrame
@@ -267,7 +269,6 @@ export function MakeView() {
             title={TITLE[step](to)}
             lead={LEAD[step]}
             optional={optional}
-            wide={step === "letter" || step === "promises" || step === "wrapping" || step === "send" || step === "photos"}
             onBack={stepBefore(step) ? back : undefined}
             onNext={stepAfter(step) ? next : undefined}
             nextLabel={optional && isEmpty[step] ? "Skip this" : step === "wrapping" ? "Look it over" : "Next"}

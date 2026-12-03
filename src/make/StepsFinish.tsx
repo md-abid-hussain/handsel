@@ -9,7 +9,7 @@ import { PackingTable } from "../parcel3d/PackingTable";
 import { ParcelPreview } from "../parcel3d/ParcelPreview";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
-import { STEP_NAME, describeContents } from "./copy";
+import { STEP_NAME, capitalised, describeContents } from "./copy";
 import { directional } from "./direction";
 import { BAR_END, type StepProps } from "./Frame";
 import { buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
@@ -67,8 +67,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
   const opens = parseLocalTime(draft.openAt);
 
   return (
-    <div className="mk-wrap-panel grid items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-14">
-      <div className="flex justify-center py-2 lg:sticky lg:top-6">
+    <div className="mk-wrap-panel grid items-start gap-10 lg:gap-14">
+      <div className="mk-wrap-parcel flex justify-center py-2 lg:sticky lg:top-6">
         <ParcelPreview
           wrapping={wrapping}
           to={draft.to}
@@ -362,7 +362,7 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
           <>
             <h2 className="font-display text-xl text-cream">In the box</h2>
             <p className="mt-1 text-cream/80">
-              {describeContents(built.gift.objects)}. {to === "them" ? "They pull" : `${to} pulls`} the ribbon and tears the paper to get to
+              {capitalised(describeContents(built.gift.objects))}. {to === "them" ? "They pull" : `${to} pulls`} the ribbon and tears the paper to get to
               {built.gift.objects.length === 1 ? " it" : " them"}.
             </p>
             <ul className="mk-review">

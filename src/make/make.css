@@ -149,6 +149,46 @@
   font-weight: 550;
 }
 
+/* ---------- 1. Who: the tag, and the parcel it is tied to ---------- */
+.mk-who {
+  display: grid;
+  gap: 2.5rem;
+}
+.mk-who-tag {
+  max-width: 26rem;
+}
+.mk-who-sent {
+  margin: 1.75rem 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgb(245 235 221 / 0.12);
+  font-size: 0.95rem;
+  color: rgb(245 235 221 / 0.75);
+}
+.mk-who-sent .mk-link {
+  color: var(--color-cream);
+}
+.mk-who-parcel {
+  display: none;
+}
+/* The names written on the parcel's tag, a little wider than usual so they are not cut short. */
+.mk-who-parcel .tag {
+  left: 50%;
+  width: 56%;
+  font-size: calc(var(--parcel-w) * 0.066);
+}
+@media (min-width: 768px) {
+  .mk-who {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 3rem;
+  }
+  .mk-who-parcel {
+    display: flex;
+    justify-content: center;
+    padding: 1rem 0 2rem;
+  }
+}
+
 /* ---------- Describe: the tag and the notepad ---------- */
 .mk-nametag {
   position: relative;
@@ -1170,13 +1210,20 @@
 }
 
 /* ---------- The steps ---------- */
+/*
+ * Every step sits in the same frame, so the heading stays put from one step
+ * to the next. On a narrow screen a step is one column; where there is room,
+ * each step puts the thing being made beside what is said about it.
+ */
 .mk-step {
   width: 100%;
-  max-width: 40rem;
+  max-width: 62rem;
   padding: 0.75rem 0 8.5rem;
 }
-.mk-step-wide {
-  max-width: 62rem;
+@media (min-width: 1024px) {
+  .mk-step {
+    padding-top: 1.75rem;
+  }
 }
 .mk-step h1[tabindex="-1"]:focus {
   outline: none;
@@ -1534,4 +1581,118 @@
 }
 .mk-felt-error[tabindex="-1"]:focus-visible {
   outline-offset: 6px;
+}
+
+/* ---------- Room to spare: the thing being made beside what is said about it ---------- */
+
+/* 3. Photos: the prints on the table, the buttons and the small print beside them. */
+.mk-photos {
+  display: grid;
+  gap: 1.75rem;
+}
+.mk-photos-empty {
+  display: none;
+}
+/* 4 and 6. The voice note and the present, with how the recipient will find them. */
+.mk-media {
+  display: grid;
+  gap: 2rem;
+}
+.mk-media-main {
+  min-width: 0;
+  width: 100%;
+}
+.mk-media-side {
+  min-width: 0;
+}
+.mk-side-preview {
+  display: none;
+}
+.mk-side-label {
+  margin: 0 0 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: rgb(245 235 221 / 0.72);
+}
+.mk-side-blank {
+  display: grid;
+  place-items: center;
+  min-height: 10rem;
+  margin: 0;
+  padding: 1.5rem;
+  border: 2px dashed rgb(245 235 221 / 0.2);
+  border-radius: 6px;
+  font-size: 0.92rem;
+  line-height: 1.45;
+  text-align: center;
+  color: rgb(245 235 221 / 0.62);
+}
+
+@media (min-width: 1024px) {
+  .mk-photos {
+    grid-template-columns: minmax(0, 1fr) 18rem;
+    align-items: start;
+    gap: 3.5rem;
+  }
+  .mk-photos-side,
+  .mk-media-side {
+    position: sticky;
+    top: 1.5rem;
+  }
+  .mk-photos-empty {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.6rem 1.4rem;
+  }
+  .mk-photos-empty span {
+    aspect-ratio: 4 / 3.7;
+    border: 2px dashed rgb(245 235 221 / 0.2);
+    border-radius: 3px;
+  }
+  .mk-photos-empty span:first-child {
+    rotate: -0.8deg;
+  }
+  .mk-photos-empty span:last-child {
+    rotate: 0.7deg;
+  }
+  .mk-media {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+    gap: 3.5rem;
+  }
+  .mk-side-preview {
+    display: block;
+  }
+}
+
+/* 7. Wrapping: on a wide screen the live parcel gets a column of its own, and fades into the table at its edges. */
+.mk-wrap-parcel .parcel-preview {
+  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
+  mask-image: radial-gradient(closest-side, #000 72%, transparent);
+}
+@media (min-width: 1024px) {
+  .mk-wrap-panel {
+    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+  }
+  .mk-wrap-parcel .parcel-preview {
+    width: min(100%, 24rem);
+  }
+}
+
+/* 8. The last look: on a wide screen the things in the box lie two by two. */
+@media (min-width: 1024px) {
+  .mk-review {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 2rem 1.75rem;
+  }
+  .mk-review-item {
+    width: 100%;
+  }
+}
+/* On a narrow screen the preview is left out; with nothing else beside it, so is its column. */
+@media (max-width: 1023.98px) {
+  .mk-media-side:has(> .mk-side-preview:only-child) {
+    display: none;
+  }
 }
