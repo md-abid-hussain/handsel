@@ -519,3 +519,21 @@
   font-variant-numeric: tabular-nums;
   color: rgb(27 26 23 / 0.6);
 }
+
+/* No WebGL: the flat parcel, in the hero only, scrolling away with it. */
+.land-stage:has(.parcel) {
+  --parcel-w: min(64vw, 38svh, 360px);
+  position: absolute;
+  bottom: auto;
+  height: 100svh;
+  align-items: flex-start;
+  padding-top: 13svh;
+}
+@media (min-width: 900px) {
+  .land-stage:has(.parcel) {
+    --parcel-w: min(30vw, 60svh, 420px);
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 11vw 0 0;
+  }
+}

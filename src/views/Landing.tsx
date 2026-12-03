@@ -51,10 +51,23 @@ export function Landing() {
 
   const onControl = useCallback((c: ParcelControl | null) => {
     control.current = c;
+    if (import.meta.env.DEV) (window as unknown as { __parcel?: unknown }).__parcel = c;
     setReady(c !== null);
   }, []);
 
   useStory({ control, sections, reduced, ready, onLive: setLive });
+
+  // Untying moves the camera in over the top; on this page it stays back a
+  // little, so the whole parcel and the tag sliding off stay in the picture.
+  // (Called before the scene starts to untie, so its move uses this.)
+  const onStage = useCallback((next: Stage) => {
+    setStage(next);
+    const scene = control.current?.scene;
+    if (scene && next !== "ribbon") {
+      const narrow = !window.matchMedia("(min-width: 900px)").matches;
+      scene.setFrame(narrow ? 0 : 0.17, narrow ? 0.2 : 0, narrow ? 1.3 : 1.32);
+    }
+  }, []);
 
   const at = (i: number) => (el: HTMLElement | null) => {
     sections.current[i] = el;
@@ -70,7 +83,7 @@ export function Landing() {
           tag={TAG}
           interactive
           keepContents
-          onStage={setStage}
+          onStage={onStage}
           onControl={onControl}
         />
       </div>

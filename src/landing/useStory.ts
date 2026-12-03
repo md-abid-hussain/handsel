@@ -42,6 +42,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     let held = false;
     let theirs: Pose | null = null;
     let heldCamera: CameraPose | null = null;
+    let framedFor: Layout | null = null;
 
     const measure = () => {
       layout = window.matchMedia("(min-width: 900px)").matches ? "wide" : "narrow";
@@ -60,10 +61,14 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
       if (!c) return;
       const beat = beatAt(window.scrollY + window.innerHeight / 2, centres);
       const moment = momentAt(storyBeat(beat), layout, reduced);
-      c.scene.setFrame(moment.frame.x, moment.frame.y, moment.frame.zoom);
-
       if (beat <= HERO_ZONE) {
+        // The visitor's: the page leaves the framing alone (opening it reframes it), unless the layout changed.
+        if (layout !== framedFor) {
+          framedFor = layout;
+          c.scene.setFrame(moment.frame.x, moment.frame.y, moment.frame.zoom);
+        }
         if (held) {
+          c.scene.setFrame(moment.frame.x, moment.frame.y, moment.frame.zoom);
           held = false;
           theirs = null;
           c.scene.setCamera({ ...moment.camera, radius: moment.camera.radius * moment.frame.zoom });
@@ -72,6 +77,8 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
         }
         return;
       }
+      c.scene.setFrame(moment.frame.x, moment.frame.y, moment.frame.zoom);
+      framedFor = null;
       if (!held) {
         held = true;
         const pose = c.scene.getPose();
@@ -104,6 +111,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     if (c) {
       const first = momentAt(0, layout, reduced);
       c.scene.setFrame(first.frame.x, first.frame.y, first.frame.zoom);
+      framedFor = layout;
       c.scene.setCamera({ ...first.camera, radius: first.camera.radius * first.frame.zoom });
       c.scene.setPose(WRAPPED);
     }
