@@ -1,6 +1,6 @@
 # Final check: Handsel against the Netlify Unwrapped rules
 
-Written Thu Dec 3 2026, evening, against `main` at `447350b` plus pull request 31 (README, licence, credits). The rules, landing page and submit page were read the same evening. Their pages say they were updated at 13:39 UTC on Dec 3; the rules' footer says "Last updated: December 1, 2026". `docs/requirements-audit.md` is the morning's reading, with exact quotes.
+Written Thu Dec 3 2026, evening, against `main` at `447350b` plus pull request 31 (README, licence, credits). The rules, landing page and submit page were read the same evening. Their pages say they were updated at 13:39 UTC on Dec 3; the rules' footer says "Last updated: December 1, 2026". `docs/requirements-audit.md` is the morning's reading, with exact quotes. Updated later the same evening: production was deployed from `main` at `da88317`, and the Netlify project was renamed `handsel-gift` (the rows on deploying, and "What remains", 1, 2 and 7).
 
 ## What changed on Netlify's pages since this morning
 
@@ -20,8 +20,8 @@ Written Thu Dec 3 2026, evening, against `main` at `447350b` plus pull request 3
 | Theme: gifting or holiday games (§3) | Met | The app is a gift: a box packed for one person, opened from a link (`README.md`, landing page) | None |
 | A featured primitive powers a core feature, not just in the code (§3, §7 pass/fail) | Met | One long-lived Netlify Server process (`netlify/server/index.ts`, `@netlify/server`, `config.path = "/api/*"`) holds a WebSocket room per gift, streams the draft, keeps ticket codes and answer checks, enforces delete, the time lock and the open limit, and stores sender codes. Without it nothing opens, nothing comes back to the sender, and no ticket reveals | Show it in the submission text and video (below) |
 | New, created on or after Dec 1 (§3) | Met | First commit `e589e8f`, 2026-12-03 12:18 +05:30; all 122 commits are dated Dec 3 | None |
-| Deployed on Netlify (§3) | **Not met yet** | `under-wraps-889` has no published production deploy (`published_deploy: null`; `https://under-wraps-889.netlify.app/` answers 404). A draft deploy at `https://handsel-preview--under-wraps-889.netlify.app` answers 200 and its `/api/health` answers `ok` | Production deploy before Mon Dec 7, 11:59pm PT (owner's go-ahead) |
-| Publicly accessible and free through Dec 31, no payment or install (§3) | Met by design, once deployed | No login or account for sender or recipient. The free credit plan is enough: the morning's estimate was 165 to 185 of 300 credits a month. A pause from running out of credits does not disqualify | Keep the site up; don't pay for anything |
+| Deployed on Netlify (§3) | Met | Production was deployed from `main` at `da88317` on the owner's word ("when all done deploy in prod", 2026-12-03). It is the published deploy of the project `handsel-gift` (renamed from `under-wraps-889`, same project id). Live at https://handsel-gift.netlify.app: the pages answer 200 and `/api/health` answers `ok`; the lead also checked the tunes and saving and reading a gift | Submit https://handsel-gift.netlify.app. Judges see its last production deploy before Mon Dec 7, 11:59pm PT; see "What remains", 1 and 2 |
+| Publicly accessible and free through Dec 31, no payment or install (§3) | Met | Live at https://handsel-gift.netlify.app. No login or account for sender or recipient. The free credit plan is enough: the morning's estimate was 165 to 185 of 300 credits a month. A pause from running out of credits does not disqualify | Keep the site up; don't pay for anything |
 | Login: give test credentials if needed (§3) | Not needed | No accounts anywhere (claim `no-accounts`) | None |
 | Netlify Terms of Use (§3) | Met as far as seen | Nothing in the app conflicts | None |
 | Personal data only with telling users how it's used (§3) | Partly | See the walk below. Every place a person types or uploads something says what happens to it. Two background uses are not told on a page: browser ids for the open limit (told to the sender, not the recipient), and IP addresses for rate limits (told only in the README) | Owner to decide whether to add one line (see "What remains", 6) |
@@ -32,7 +32,7 @@ Written Thu Dec 3 2026, evening, against `main` at `447350b` plus pull request 3
 | Entry in English (§4) | Met | All copy is English. Drafts follow the sender's language, which is their choice | None |
 | Code or history on request within 5 business days (§4) | Owner must be ready | Private repo `md-abid-hussain/tear-here`; `LICENSE`, `README.md` now in place | Owner: make the repo public, or be ready to add a collaborator |
 | One app per theme; separate project (§5) | Met | One entry, one project | None |
-| No production deploys after the deadline until Dec 18 (§6) | To observe | Nothing deployed yet | Last production deploy before Mon Dec 7, 11:59pm PT; none after until Dec 18 |
+| No production deploys after the deadline until Dec 18 (§6) | To observe | Production was deployed on Dec 3 from `da88317`. One more is needed once the drafting key is set (see "What remains", 2) | Any further production deploy before Mon Dec 7, 11:59pm PT; none after until Dec 18 |
 | Team of at most 2, each eligible and agreeing; one Netlify account each (§2) | **Owner must do** | Owner Md Abid Hussain, teammate "xemicron". The teammate's name, email and consent are not recorded anywhere in the repo. Age and country eligibility are not recorded either | Owner: confirm both are eligible, get the teammate's consent, and have the teammate's name and email ready for the form |
 | Judging: creativity, use of the primitive, polish (§7) | Ready to be judged | Creativity: a parcel you tear open with your finger, objects you hold. Primitive: the live room, streamed draft and server-held codes. Polish: 848 tests; checked on phone and desktop by the owner on the preview | A 60 to 90 second two-window video (another session is making it). A social preview image would help the link look right when shared |
 
@@ -56,13 +56,13 @@ Every number above is read from `GIFT_LIMITS.keepDays` on the page itself.
 
 ## What still stands between the project and a valid entry, in order
 
-1. **A production deploy before Mon Dec 7, 11:59pm PT** (Tue Dec 8, 07:59 UTC).
-   - None exists: `published_deploy` is null, and the production URL answers 404.
-   - Only the draft at `handsel-preview--under-wraps-889.netlify.app` is up.
-   - Needs the owner's go-ahead. A production deploy costs 15 of 300 monthly credits.
-2. **`TEAR_HERE_ANTHROPIC_KEY` set in the Netlify site's environment by the owner, before that deploy.**
-   - The site has no environment variables at all today.
-   - Without the key the app still works, but drafts come from the hand-written templates.
+1. **The production deploy: done.**
+   - On the owner's word ("when all done deploy in prod", 2026-12-03), production was deployed from `main` at `da88317`. It is the published deploy of `handsel-gift`, live at https://handsel-gift.netlify.app.
+   - The pages, the server's health, the tunes, and saving and reading a gift all answered.
+   - Judges see the site as it is at its last production deploy before Mon Dec 7, 11:59pm PT (Tue Dec 8, 07:59 UTC). Each production deploy costs 15 of 300 monthly credits.
+2. **`TEAR_HERE_ANTHROPIC_KEY` is not set in Netlify.** Still open.
+   - Until the owner sets it in the site's environment and the lead deploys to production again, drafting on the live site uses the hand-written templates (the built-in letters). The rest of the app works the same.
+   - Server environment variables are fixed at deploy time, so setting the key alone changes nothing. That production deploy must also be before Mon Dec 7, 11:59pm PT.
 3. **The name.**
    - A pending US trademark application for HANDSEL (class 35) and an existing online gifting business called Handsel turned up in one search.
    - **Decided:** the owner was shown both, and offered a switch to another name. He decided to keep the name, knowing of the other Handsel ("Keep Handsel", 2026-12-03). The USPTO record itself was not checked.
@@ -74,7 +74,7 @@ Every number above is read from `GIFT_LIMITS.keepDays` on the page itself.
 6. **Two background uses of data not told on a page**: browser ids (to the recipient) and IP addresses (rate limits).
    - One short line on the landing's "How it's kept safe" would cover both, for example: "Your browser gets a random id, used only to count opens on a limited gift; addresses are used only to stop abuse."
    - This is new wording, so it is for the owner to approve.
-7. **The Netlify project's name.** It is still `under-wraps-889`. Rename it, for example to `handsel` if free, before the production deploy so the submitted URL is final.
+7. **The Netlify project's name: done.** The owner asked for `handsel`, which is taken on Netlify by someone else, and chose `handsel-gift` ("Use handsel-gift", 2026-12-03). The live address is https://handsel-gift.netlify.app; the project id is unchanged. The old name `under-wraps-889` and its address no longer exist; draft deploys are at `https://handsel-preview--handsel-gift.netlify.app`.
 8. **The demo video** (another session) and the submission text below.
 9. **A social preview image** (`og:image`). Today a shared link shows a text card only. Optional.
 10. **The repository:** public or ready to share within 5 business days if asked.
@@ -82,7 +82,11 @@ Every number above is read from `GIFT_LIMITS.keepDays` on the page itself.
 
 ## Submission text, drafted
 
-Both are kept true to the registered claims (`one-liner`, `hosted`, `who-opens`, `delete`, `sender-code`, `ticket-hidden`).
+**Live Netlify site URL:**
+
+> https://handsel-gift.netlify.app
+
+The answers here are kept true to the registered claims (`one-liner`, `hosted`, `who-opens`, `delete`, `sender-code`, `ticket-hidden`).
 
 **One-line description** (146 characters):
 
