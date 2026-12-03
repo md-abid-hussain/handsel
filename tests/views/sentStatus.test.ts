@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { API } from "../../shared/protocol";
 import { GIFT_API } from "../../shared/gift";
 import type { FetchLike } from "../../src/gift/api";
-import { checkSent } from "../../src/views/sentStatus";
+import { checkSent, deleteSent } from "../../src/views/sentStatus";
 import { GIFT } from "./fixtures";
 
 const ID = "abcdefghjk";
@@ -58,5 +58,51 @@ describe("checkSent", () => {
   it("can't say when the server is away", async () => {
     expect(await checkSent(ID, { fetch: server({}) })).toEqual({ kind: "unknown" });
     expect(await checkSent(ID, { fetch: server({ [GIFT_API.gift(ID)]: loaded() }) })).toEqual({ kind: "unknown" });
+  });
+
+  it("asks as the gift's sender when this browser has the key, so no place is taken", async () => {
+    const seen: (string | null)[] = [];
+    const fetch: FetchLike = async (url, init) => {
+      if (url === GIFT_API.gift(ID)) {
+        seen.push(new Headers(init?.headers).get("authorization"));
+        return new Response(JSON.stringify(loaded().body), { status: 200 });
+      }
+      return new Response(JSON.stringify({ id: ID, phase: "wrapped", events: [] }), { status: 200 });
+    };
+    await checkSent(ID, { fetch, ownerKey: "k".repeat(43) });
+    await checkSent(ID, { fetch });
+    expect(seen).toEqual([`Bearer ${"k".repeat(43)}`, null]);
+  });
+
+  it("calls a time-locked gift shut when its sender is shown the whole of it", async () => {
+    const gift = { ...GIFT, openAt: "2030-01-01T00:00:00.000Z" };
+    const fetch = server({ [GIFT_API.gift(ID)]: { status: 200, body: { id: ID, gift, createdAt: 1, state: { redeemed: {}, unlocked: [] } } } });
+    expect(await checkSent(ID, { fetch, ownerKey: "k".repeat(43), now: Date.parse("2029-01-01") })).toEqual({
+      kind: "locked",
+      openAt: "2030-01-01T00:00:00.000Z",
+    });
+  });
+});
+
+describe("deleteSent", () => {
+  function answering(status: number, seen: RequestInit[] = []): FetchLike {
+    return async (_url, init) => {
+      if (init) seen.push(init);
+      return new Response(status === 204 ? null : "{}", { status });
+    };
+  }
+
+  it("sends the key as the sender's proof and calls 204 deleted", async () => {
+    const seen: RequestInit[] = [];
+    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(204, seen) })).toBe("deleted");
+    expect(seen[0]?.method).toBe("DELETE");
+    expect(new Headers(seen[0]?.headers).get("authorization")).toBe(`Bearer ${"k".repeat(43)}`);
+  });
+
+  it("tells a wrong key, too many tries and a failure apart", async () => {
+    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(403) })).toBe("wrong_key");
+    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(429) })).toBe("busy");
+    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(500) })).toBe("failed");
+    expect(await deleteSent(ID, "k".repeat(43), { fetch: async () => Promise.reject(new Error("offline")) })).toBe("failed");
   });
 });

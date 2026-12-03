@@ -52,6 +52,17 @@ describe("gifts you've sent", () => {
     expect(list.some((g) => g.to === "n0")).toBe(false);
   });
 
+  it("keeps the sender's key with the gift, and drops one that isn't a key", () => {
+    const storage = fakeStorage();
+    const key = "k".repeat(43);
+    rememberSent(storage, { id: "aaaaaaaaaa", to: "A", at: 1, key });
+    rememberSent(storage, { id: "bbbbbbbbbb", to: "B", at: 2, key: "not a key!" });
+    expect(readSent(storage)).toEqual([
+      { id: "bbbbbbbbbb", to: "B", at: 2 },
+      { id: "aaaaaaaaaa", to: "A", at: 1, key },
+    ]);
+  });
+
   it("refuses ids that are not gift ids", () => {
     const storage = fakeStorage();
     rememberSent(storage, { id: "../../etc", to: "x", at: 1 });

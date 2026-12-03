@@ -8,10 +8,10 @@ import type { StepProps } from "./Frame";
 import { NameTag } from "./NameTag";
 import { MiniParcel } from "./paper";
 import { SidePreview } from "./preview";
-import { TICKET_MAX, buildGift, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
+import { PROMISES_TITLE, TICKET_MAX, buildGift, canAddTicket, isDrafting, newObjectId, type Action, type Draft, type DraftTarget, type TicketDraft } from "./draft";
 import { Inked } from "./ink";
 import { navigate, paths } from "../lib/router";
-import { useSentGifts } from "./sent";
+import { useSentGifts } from "./useSent";
 import { CrossIcon, Field, PlusIcon } from "./ui";
 import { pickedPhrase, type Picked } from "./validate";
 
@@ -96,6 +96,10 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
       <div className="min-w-0">
         {writing ? (
           <article className="sheet mk-letter-sheet" data-lamplit aria-busy="true">
+            {draft.drafting?.letter ? null : (
+              // The first words take a few seconds to come; say so rather than show an empty page.
+              <p className="mk-letter-wait">Reading what you wrote about {draft.to.trim() || "them"}…</p>
+            )}
             <p className="mk-letter-text font-hand">
               <Inked text={draft.drafting?.letter ?? ""} shown={(draft.drafting?.letter ?? "").length} pen />
             </p>
@@ -123,7 +127,7 @@ export function LetterStep({ draft, dispatch, onDraft, onStopDraft }: Common & D
               max={GIFT_LIMITS.letterSignoff}
               onChange={(value) => dispatch({ type: "letter", field: "signoff", value })}
               inputClassName="mk-signoff-input font-hand"
-              placeholder="Love,"
+              placeholder="Sign-off (optional)"
               className="mt-1"
             />
             {nameAdded && (
@@ -281,7 +285,7 @@ export function PromisesStep({ draft, dispatch, errorFor, touch, onDraft, onStop
               onBlur={() => touch("promisesTitle")}
               error={errorFor("promisesTitle")}
               inputClassName="mk-coupons-title font-display"
-              placeholder="A few promises"
+              placeholder={PROMISES_TITLE}
               disabled={busy}
             />
           </div>

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { navigate, paths, useRoute } from "../lib/router";
-import { useSentGifts } from "../make/sent";
+import { useSentGifts } from "../make/useSent";
 import { toggleMuted, useMuted } from "../sound";
 
 /**

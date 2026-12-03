@@ -5,7 +5,7 @@
  * only, since a box being written may be briefly invalid.
  */
 import { z } from "zod";
-import { BACKDROP_IDS, MELODY_IDS, PAPER_IDS, RIBBON_IDS, Tune } from "../../shared/gift";
+import { BACKDROP_IDS, GIFT_LIMITS, MELODY_IDS, PAPER_IDS, RIBBON_IDS, Tune } from "../../shared/gift";
 import { STEPS, settleAfterLoad, type Draft } from "./draft";
 
 export const DRAFT_KEY = "tear-here:make-draft";
@@ -59,6 +59,7 @@ const StoredDraft = z.object({
   ribbonChosen: z.boolean().default(false),
   spareTune: Tune.nullable(),
   openAt: str,
+  openLimit: z.number().int().min(1).max(GIFT_LIMITS.openLimitMax).nullable().default(null),
   drafting: z
     .object({ target: z.enum(["letter", "promises"]), status: z.enum(["running", "error"]), letter: str, error: StreamError.nullable() })
     .nullable(),

@@ -2,16 +2,18 @@
  * Gifts you've sent: the gifts wrapped in this browser, each a tag that
  * leads back to its page. The list itself lives in this browser only (see
  * src/make/sent.ts); this page asks the server whether each gift has been
- * opened, and says so when one has been cleared away.
+ * opened, says so when one has been cleared away, and deletes a gift for
+ * good when its sender asks (with the key this browser kept for it).
  */
 import "./sent.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { navigate, paths } from "../lib/router";
-import { clearSent, forgetSent, localStore, useSentGifts, type SentGift } from "../make/sent";
+import { clearSent, forgetSent, localStore, type SentGift } from "../make/sent";
+import { useSentGifts } from "../make/useSent";
 import { Shell } from "../ui/Shell";
 import { formatOpenAt } from "./useGift";
-import { checkSent, type SentStatus } from "./sentStatus";
+import { checkSent, deleteSent, type DeleteResult, type SentStatus } from "./sentStatus";
 
 /** How many gifts are checked at once. */
 const AT_ONCE = 4;
@@ -23,13 +25,16 @@ function useStatuses(list: readonly SentGift[]): Checked {
   const [checked, setChecked] = useState<Checked>({});
   const answered = useRef(new Set<string>());
   const ids = list.map((g) => g.id).join(",");
+  const keys = useRef(new Map<string, string>());
+  keys.current = new Map(list.flatMap((g) => (g.key ? [[g.id, g.key] as const] : [])));
 
   useEffect(() => {
     const controller = new AbortController();
     const queue = ids.split(",").filter((id) => id && !answered.current.has(id));
     const work = async () => {
       for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-        const status = await checkSent(id, { signal: controller.signal });
+        // As the gift's sender where this browser has the key: a limited gift gives up no place to this check.
+        const status = await checkSent(id, { signal: controller.signal, ownerKey: keys.current.get(id) ?? null });
         if (controller.signal.aborted) return;
         answered.current.add(id);
         setChecked((was) => ({ ...was, [id]: status }));
@@ -122,10 +127,11 @@ export function SentView() {
   }, []);
 
 
-  function remove(gift: SentGift, index: number) {
+  function remove(gift: SentGift, index: number, deleted = false) {
     const next = list[index + 1] ?? list[index - 1];
     forgetSent(localStore(), gift.id);
-    setSaid(`${gift.to || "That gift"} removed from the list.`);
+    const name = gift.to.trim() || "them";
+    setSaid(deleted ? `The gift for ${name} is deleted.` : `The gift for ${name} is off the list.`);
     // Focus stays in the list: the tag that took its place, else the one before, else the heading.
     setFocusTo(() => () => (next ? document.getElementById(`sent-${next.id}`) : null));
   }
@@ -181,7 +187,13 @@ export function SentView() {
               </p>
               <ul className="sent-list" aria-labelledby="sent-count">
                 {list.map((gift, i) => (
-                  <SentTag key={gift.id} gift={gift} status={checked[gift.id]} onRemove={() => remove(gift, i)} />
+                  <SentTag
+                    key={gift.id}
+                    gift={gift}
+                    status={checked[gift.id]}
+                    onRemove={() => remove(gift, i)}
+                    onDeleted={() => remove(gift, i, true)}
+                  />
                 ))}
               </ul>
               <button type="button" className="btn btn-quiet sent-make" onClick={() => navigate(paths.make)}>
@@ -200,7 +212,12 @@ export function SentView() {
               This list lives in this browser on this device, and nowhere else. Anyone who uses this browser can see it. It holds who each
               gift was for and when you wrapped it; to show whether a gift has been opened, this page asks our server about each one.
             </p>
-            <p>Removing a gift from the list doesn't delete the gift or stop its link working.</p>
+            <p>
+              A gift can be deleted for good from here: the gift, its photos and voice note, and everything that came back. Only this
+              browser can do that, because it holds the gift's key. Gifts wrapped before that was possible can only be taken off the list;
+              they are deleted by themselves {GIFT_LIMITS.keepDays} days after they were made.
+            </p>
+            <p>Taking a gift off the list doesn't delete it or stop its link working.</p>
           </div>
 
           {count > 0 && (
@@ -247,11 +264,67 @@ export function SentView() {
   );
 }
 
-function SentTag({ gift, status, onRemove }: { gift: SentGift; status: SentStatus | undefined; onRemove(): void }) {
+const DELETE_PROBLEM: Record<Exclude<DeleteResult, "deleted">, string> = {
+  wrong_key: "The key kept in this browser doesn't match this gift, so it can't be deleted from here.",
+  busy: "Too many tries just now. Wait a few minutes, then try again.",
+  failed: "That didn't reach us. Check your connection and try again.",
+};
+
+interface SentTagProps {
+  gift: SentGift;
+  status: SentStatus | undefined;
+  onRemove(): void;
+  onDeleted(): void;
+}
+
+function SentTag({ gift, status, onRemove, onDeleted }: SentTagProps) {
   const name = gift.to.trim() || "Someone";
   const gone = status?.kind === "cleared";
   const page = paths.watch(gift.id);
   const detail = statusDetail(status);
+  const canDelete = Boolean(gift.key) && !gone;
+  const [asking, setAsking] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const keep = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const was = useRef(asking);
+
+  // The question replaces the buttons and back again; focus follows to what is there now.
+  useEffect(() => {
+    if (asking && !was.current) keep.current?.focus();
+    else if (!asking && was.current) deleteButton.current?.focus();
+    was.current = asking;
+  }, [asking]);
+
+  async function remove() {
+    if (!gift.key) return;
+    setDeleting(true);
+    setProblem(null);
+    const result = await deleteSent(gift.id, gift.key);
+    setDeleting(false);
+    if (result === "deleted") onDeleted();
+    else setProblem(DELETE_PROBLEM[result]);
+  }
+
+  let actions: ReactNode;
+  if (asking) {
+    actions = null;
+  } else {
+    actions = (
+      <div className="sent-actions">
+        {canDelete && (
+          <button ref={deleteButton} type="button" className="sent-action" onClick={() => setAsking(true)}>
+            Delete this gift
+          </button>
+        )}
+        <button type="button" className="sent-action" onClick={onRemove} aria-label={`Take the gift for ${name} off this list`}>
+          Remove from list
+        </button>
+      </div>
+    );
+  }
+
   return (
     <li className="sent-tag" data-status={status?.kind ?? "checking"}>
       <div className="sent-tag-words">
@@ -282,9 +355,37 @@ function SentTag({ gift, status, onRemove }: { gift: SentGift; status: SentStatu
         </span>
         {detail && <span className="sent-tag-detail">{detail}</span>}
       </p>
-      <button type="button" className="sent-remove" onClick={onRemove} aria-label={`Remove the gift for ${name} from this list`}>
-        Remove
-      </button>
+      {actions}
+      {asking && (
+        <div className="sent-ask" role="group" aria-label={`Delete the gift for ${name}?`}>
+          <p>
+            Delete the gift for {name} for good? The gift, its photos and voice note, and everything that came back are deleted, and its link
+            stops working. This can't be undone.
+          </p>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button type="button" className="btn sent-delete" onClick={() => void remove()} disabled={deleting} aria-busy={deleting || undefined}>
+              {deleting ? "Deleting it" : "Delete it for good"}
+            </button>
+            <button
+              ref={keep}
+              type="button"
+              className="sent-action"
+              disabled={deleting}
+              onClick={() => {
+                setAsking(false);
+                setProblem(null);
+              }}
+            >
+              Keep it
+            </button>
+          </div>
+          {problem && (
+            <p className="sent-problem" role="alert">
+              {problem}
+            </p>
+          )}
+        </div>
+      )}
     </li>
   );
 }
