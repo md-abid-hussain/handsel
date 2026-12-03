@@ -44,23 +44,38 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     let heldCamera: CameraPose | null = null;
     let framedFor: Layout | null = null;
 
+    // The part of the screen the story's words scroll through: all of it on a
+    // wide screen; below the pinned stage on a phone.
+    let viewTop = 0;
+    let viewHeight = window.innerHeight;
+    const middle = () => window.scrollY + viewTop + viewHeight / 2;
+
     const measure = () => {
       layout = window.matchMedia("(min-width: 900px)").matches ? "wide" : "narrow";
+      // Words count as in view from halfway down the fade under the picture.
+      const stage = document.querySelector(".land-stage");
+      const picture = stage?.querySelector(".parcel3d, .parcel");
+      if (layout === "narrow" && stage && picture) {
+        const end = picture.getBoundingClientRect().bottom;
+        viewTop = Math.max(0, end + (stage.getBoundingClientRect().bottom - end) / 2);
+      } else viewTop = 0;
+      viewHeight = Math.max(1, window.innerHeight - viewTop);
       const boxes = (sections.current ?? []).map((el) => {
         if (!el) return { top: 0, height: 0 };
         const rect = el.getBoundingClientRect();
         return { top: rect.top + window.scrollY, height: rect.height };
       });
-      spans = spansOf(boxes, window.innerHeight);
+      spans = spansOf(boxes, viewHeight);
       // The first beat is the top of the page, whatever the hero's height.
-      if (spans[0]) spans[0] = { start: window.innerHeight / 2, end: window.innerHeight / 2 };
+      const top = viewTop + viewHeight / 2;
+      if (spans[0]) spans[0] = { start: top, end: top };
     };
 
     const update = () => {
       frame = 0;
       const c = control.current;
       if (!c) return;
-      const beat = beatAt(window.scrollY + window.innerHeight / 2, spans);
+      const beat = beatAt(middle(), spans);
       const moment = momentAt(storyBeat(beat), layout, reduced);
       if (beat <= HERO_ZONE) {
         // The visitor's: the page leaves the framing alone (opening it reframes it), unless the layout changed.

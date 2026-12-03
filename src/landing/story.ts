@@ -54,10 +54,13 @@ const left: Frame = { x: -0.21, y: 0, zoom: 1.3 };
 const aside: Frame = { x: -0.31, y: 0.04, zoom: 1.9 };
 /** The end: the parcel above, the closing words beneath it. */
 const above: Frame = { x: 0, y: 0.2, zoom: 1.55 };
-/** On a phone the parcel sits in the top part of the screen, the paper below it. */
-const up: Frame = { x: 0, y: 0.2, zoom: 1.2 };
-const upFar: Frame = { x: 0, y: 0.24, zoom: 1.28 };
-const upEnd: Frame = { x: 0, y: 0.25, zoom: 1.45 };
+/**
+ * On a phone the stage is a band pinned at the top of the screen and the
+ * words scroll beneath it; the parcel is framed to fit the band.
+ */
+const up: Frame = { x: 0, y: 0, zoom: 1.1 };
+const upFar: Frame = { x: 0, y: 0, zoom: 1.12 };
+const upEnd: Frame = { x: 0, y: 0, zoom: 1.05 };
 
 const OPEN_EMPTY: Partial<Pose> = { ribbon: 1, paper: 1, lid: 1, items: 0 };
 

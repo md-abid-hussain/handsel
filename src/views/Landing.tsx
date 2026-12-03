@@ -21,12 +21,26 @@ const HINT: Record<Stage, string> = {
 const LOOK = lookOf(SAMPLE_GIFT.wrapping);
 const TAG = { to: SAMPLE_GIFT.to, from: SAMPLE_GIFT.from };
 
-function MakeButton({ className = "" }: { className?: string }) {
+function MakeButton({ className = "land-make", buttonRef }: { className?: string; buttonRef?: (el: HTMLButtonElement | null) => void }) {
   return (
-    <button type="button" className={`btn btn-primary land-make ${className}`} onClick={() => navigate(paths.make)}>
+    <button ref={buttonRef} type="button" className={`btn btn-primary ${className}`} onClick={() => navigate(paths.make)}>
       Make a gift
     </button>
   );
+}
+
+/** True while `el` is on screen below the fixed bar. */
+function useInView(el: HTMLElement | null): boolean {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    if (!el) return;
+    const observer = new IntersectionObserver((entries) => setInView(entries.some((e) => e.isIntersecting)), {
+      rootMargin: "-56px 0px 0px 0px",
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [el]);
+  return inView;
 }
 
 /**
@@ -42,6 +56,12 @@ export function Landing() {
   const [live, setLive] = useState(true);
   const reduced = Boolean(useReducedMotion());
   const muted = useMuted();
+  const [heroMake, setHeroMake] = useState<HTMLButtonElement | null>(null);
+  const heroMakeShowing = useInView(heroMake);
+  const [closeMake, setCloseMake] = useState<HTMLButtonElement | null>(null);
+  const closeMakeShowing = useInView(closeMake);
+  const [closeSeen, setCloseSeen] = useState(false);
+  useEffect(() => setCloseSeen(Boolean(closeMake)), [closeMake]);
   // Before the objects first render: the sample's coupon and ticket play afresh on every visit.
   useState(forgetSample);
 
@@ -65,7 +85,7 @@ export function Landing() {
     const scene = control.current?.scene;
     if (scene && next !== "ribbon") {
       const narrow = !window.matchMedia("(min-width: 900px)").matches;
-      scene.setFrame(narrow ? 0 : 0.17, narrow ? 0.2 : 0, narrow ? 1.3 : 1.32);
+      scene.setFrame(narrow ? 0 : 0.17, 0, narrow ? 1.12 : 1.32);
     }
   }, []);
 
@@ -74,7 +94,7 @@ export function Landing() {
   };
 
   return (
-    <div className="land">
+    <div className="land" data-make-in-bar={(!heroMakeShowing && !(closeSeen && closeMakeShowing)) || undefined}>
       <div className="land-stage scene" data-live={live} aria-hidden={!live || undefined}>
         <Parcel3D
           ref={parcel}
@@ -89,17 +109,29 @@ export function Landing() {
       </div>
 
       <header className="land-bar">
-        <a href="/" className="font-display text-xl leading-none text-cream no-underline" aria-current="page">
+        <a
+          href="/"
+          className="font-display text-xl leading-none text-cream no-underline"
+          aria-current="page"
+          onClick={(event) => {
+            event.preventDefault();
+            window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+          }}
+        >
           Tear Here
         </a>
-        <button
-          type="button"
-          onClick={toggleMuted}
-          aria-pressed={muted}
-          className="rounded-full bg-felt-deep/60 px-3 py-1.5 text-sm font-medium text-cream/85 ring-1 ring-cream/30 hover:text-cream"
-        >
-          {muted ? "Sound off" : "Sound on"}
-        </button>
+        <div className="land-bar-end">
+          {/* Once the hero's own button has gone by, a small one waits up here. */}
+          <MakeButton className="land-bar-make" />
+          <button
+            type="button"
+            onClick={toggleMuted}
+            aria-pressed={muted}
+            className="land-bar-sound rounded-full px-3 py-1.5 text-sm font-medium text-cream/85 ring-1 ring-cream/30 hover:text-cream"
+          >
+            {muted ? "Sound off" : "Sound on"}
+          </button>
+        </div>
       </header>
 
       <main className="land-story">
@@ -113,7 +145,7 @@ export function Landing() {
               It arrives on their screen wrapped and tied, and they open it with their own hands.
             </p>
             <div className="land-hero-actions">
-              <MakeButton />
+              <MakeButton buttonRef={setHeroMake} />
               <p className="land-hint" aria-live="polite">
                 {HINT[stage]}
               </p>
@@ -209,7 +241,7 @@ export function Landing() {
               Make one for someone
             </h2>
             <p>Say who it's for, fill the box, wrap it. It takes a few minutes.</p>
-            <MakeButton />
+            <MakeButton buttonRef={setCloseMake} />
           </div>
           <footer className="land-foot">Built for Netlify Unwrapped 2026. Runs on Netlify Server.</footer>
         </section>
