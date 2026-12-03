@@ -76,7 +76,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
       const c = control.current;
       if (!c) return;
       const beat = beatAt(middle(), spans);
-      const moment = momentAt(storyBeat(beat), layout, reduced);
+      const moment = momentAt(storyBeat(beat), layout, reduced, window.innerWidth);
       if (beat <= HERO_ZONE) {
         // The visitor's: the page leaves the framing alone (opening it reframes it), unless the layout changed.
         if (layout !== framedFor) {
@@ -125,7 +125,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     measure();
     const c = control.current;
     if (c) {
-      const first = momentAt(0, layout, reduced);
+      const first = momentAt(0, layout, reduced, window.innerWidth);
       c.scene.setFrame(first.frame.x, first.frame.y, first.frame.zoom);
       framedFor = layout;
       c.scene.setCamera({ ...first.camera, radius: first.camera.radius * first.frame.zoom });

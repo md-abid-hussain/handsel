@@ -20,7 +20,11 @@ if (!about) {
 const hasKey = Boolean(process.env.TEAR_HERE_ANTHROPIC_KEY?.trim());
 console.log(`key: ${hasKey ? "set" : "not set (templates only)"}; model: ${process.env.TEAR_HERE_MODEL?.trim() || DEFAULT_MODEL}`);
 
-const app = createGiftsApp({ clientIp: () => "dev-script" });
+const app = createGiftsApp({
+  clientIp: () => "dev-script",
+  // What the first call read from the description: language, relationship, tone, facts.
+  onBrief: (brief) => console.log(`\nbrief: ${JSON.stringify(brief)}`),
+});
 const started = Date.now();
 const response = await app.request("/generate", {
   method: "POST",

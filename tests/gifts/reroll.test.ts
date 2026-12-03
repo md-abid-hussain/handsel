@@ -58,9 +58,10 @@ describe("POST /reroll", () => {
     const { post, fake } = setup();
     const { events } = await readSse(await post("/reroll", reroll("letter")));
     expect(shape(events)).toEqual(["letter:started", "object:letter", "letter:done", "done"]);
-    expect(fake!.calls.map((c) => c.step)).toEqual(["letter"]);
+    // A fresh server has no brief kept for this gift, so it reads the description first.
+    expect(fake!.calls.map((c) => c.step)).toEqual(["brief", "letter"]);
     // The earlier letter is shown to the model so it writes a different one.
-    expect(fake!.calls[0]!.params.messages[0]!.content).toContain("<earlier>");
+    expect(fake!.callsFor("letter")[0]!.params.messages[0]!.content).toContain("<earlier>");
     const { gift, source } = doneGift(events);
     expect(source).toBe("model");
     expect(Gift.safeParse(gift).success).toBe(true);

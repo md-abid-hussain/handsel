@@ -6,7 +6,7 @@ import type { GenerateEvent, GenerateRequest, Gift } from "../../shared/gift.ts"
 
 export { MemoryBlobs };
 
-export type Step = "wrapping" | "letter" | "coupons" | "tune";
+export type Step = "brief" | "wrapping" | "letter" | "coupons" | "tune";
 
 /** What the fake model does for one call. */
 export type Behavior =
@@ -17,7 +17,15 @@ export type Behavior =
   | { kind: "hang" }
   | { kind: "delay"; ms: number; then: Behavior };
 
-export const GOOD_WRAPPING = { suitable: true, paper: "stars", ribbon: "navy", melody: "wistful" };
+/** What the first call reads from REQUEST's description. */
+export const GOOD_BRIEF = {
+  language: "English",
+  relationship: "",
+  tone: "warm and gentle",
+  facts: ["grows roses", "hums old film songs"],
+};
+export const GOOD_BRIEF_REPLY = { ...GOOD_BRIEF, suitable: true };
+export const GOOD_WRAPPING = { ...GOOD_BRIEF_REPLY, paper: "stars", ribbon: "navy", melody: "wistful" };
 
 export const GOOD_LETTER_CHUNKS = [
   "Dear Ammi,\n\nYour roses",
@@ -47,6 +55,7 @@ export const GOOD_TUNE = {
 };
 
 const DEFAULTS: Record<Step, Behavior> = {
+  brief: { kind: "json", value: GOOD_BRIEF_REPLY },
   wrapping: { kind: "json", value: GOOD_WRAPPING },
   letter: { kind: "text", chunks: GOOD_LETTER_CHUNKS },
   coupons: { kind: "json", value: GOOD_COUPONS },
@@ -56,10 +65,9 @@ const DEFAULTS: Record<Step, Behavior> = {
 function stepOf(params: { messages: Anthropic.MessageParam[] }): Step {
   const first = params.messages[0]?.content;
   const prompt = typeof first === "string" ? first : "";
-  if (prompt.includes("Step: choose the wrapping")) return "wrapping";
-  if (prompt.includes("Step: write the short letter")) return "letter";
-  if (prompt.includes("Step: write promise coupons")) return "coupons";
-  if (prompt.includes("Step: compose")) return "tune";
+  const part = /^Part: (.+)$/m.exec(prompt)?.[1];
+  if (part === "brief and wrapping") return "wrapping";
+  if (part === "brief" || part === "letter" || part === "coupons" || part === "tune") return part;
   throw new Error("fake model: unknown step");
 }
 
