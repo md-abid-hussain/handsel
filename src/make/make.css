@@ -162,10 +162,15 @@
 .mk-who-sent .mk-link {
   color: var(--color-cream);
 }
+/* After the fields on a phone, so they stay in view; beside them where there is room, large. */
 .mk-who-parcel {
-  display: none;
+  display: flex;
+  justify-content: center;
 }
-/* The names written on the parcel's tag, a little wider than usual so they are not cut short. */
+.mk-who-parcel .parcel-preview {
+  width: min(78vw, 18rem);
+}
+/* The flat stand-in's tag: the names a little wider than usual so they are not cut short. */
 .mk-who-parcel .tag {
   left: 50%;
   width: 56%;
@@ -178,9 +183,23 @@
     gap: 3rem;
   }
   .mk-who-parcel {
-    display: flex;
-    justify-content: center;
-    padding: 1rem 0 2rem;
+    padding: 0 0 1rem;
+  }
+  .mk-who-parcel .parcel-preview {
+    width: min(100%, 24rem);
+  }
+}
+@media (min-width: 1280px) {
+  .mk-who {
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 4rem;
+  }
+  /* As large as the window's height allows with the bar in view: no scrolling on this step. */
+  .mk-who-parcel {
+    padding: 0;
+  }
+  .mk-who-parcel .parcel-preview {
+    width: min(100%, 38rem, calc(100svh - 28rem));
   }
 }
 
@@ -1414,7 +1433,7 @@
  * the middle, centred on the same band. The parcel fades into the table at
  * its edges.
  */
-.mk-wrap-parcel .parcel-preview {
+.mk-live-parcel .parcel-preview {
   -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
   mask-image: radial-gradient(closest-side, #000 72%, transparent);
 }
@@ -1538,7 +1557,16 @@
   }
 }
 
-/* 8. The last look: given the width, the things in the box lie two by two. */
+/* 8. The last look: the parcel as it will arrive, at the head of the side column. */
+.mk-look-parcel {
+  display: flex;
+  justify-content: center;
+}
+.mk-look-parcel .parcel-preview {
+  width: min(78vw, 19rem);
+}
+
+/* Given the width, the things in the box lie two by two. */
 @media (min-width: 768px) {
   .mk-review {
     grid-template-columns: repeat(2, minmax(0, 1fr));
