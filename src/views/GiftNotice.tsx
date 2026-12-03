@@ -64,6 +64,22 @@ export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
   );
 }
 
+/** The gift was here and its sender deleted it: said the same to whoever is looking. */
+export function DeletedNotice() {
+  return (
+    <GiftNotice
+      title="This gift was deleted by the person who sent it"
+      action={
+        <button type="button" className="btn btn-primary" onClick={() => navigate("/")}>
+          Go to the start
+        </button>
+      }
+    >
+      Its letter, photos, voice note and everything sent back have gone with it.
+    </GiftNotice>
+  );
+}
+
 /** The reader of an address the app does not recognise, judged from the path: /w/ is the sender's page. */
 export function readerOfPath(pathname: string): NoGiftReader {
   return /^\/w(\/|$)/.test(pathname) ? "sender" : "recipient";

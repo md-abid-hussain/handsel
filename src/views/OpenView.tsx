@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import type { Gift, GiftState, Wrapping } from "../../shared/gift";
 import type { Phase, Reaction, RoomEvent } from "../../shared/protocol";
 import { lookOf } from "../gift/wrapping";
@@ -14,9 +14,9 @@ import { openingPalette } from "../ui/confetti";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { ReplyPanel } from "../ui/ReplyPanel";
 import { Shell } from "../ui/Shell";
-import { GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
+import { DeletedNotice, GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
 import { describeInside } from "./inside";
-import { formatOpenAt, useGift } from "./useGift";
+import { opensWhen, useDeleted, useGift } from "./useGift";
 
 const HINT: Record<Stage, string> = {
   ribbon: "Pull the ribbon",
@@ -30,7 +30,7 @@ const HINT: Record<Stage, string> = {
 export function OpenView({ id }: { id: string }) {
   const { result, retry } = useGift(id);
   const wrapping: Wrapping | null =
-    result.kind === "gift" ? result.gift.wrapping : result.kind === "locked" ? result.wrapping : null;
+    result.kind === "gift" ? result.gift.wrapping : result.kind === "locked" || result.kind === "limitReached" ? result.wrapping : null;
   useBackdrop(wrapping?.backdrop ?? null);
 
   switch (result.kind) {
@@ -38,10 +38,16 @@ export function OpenView({ id }: { id: string }) {
       return <GiftLoadingNotice />;
     case "missing":
       return <NoGiftNotice reader="recipient" />;
+    case "deleted":
+      return <DeletedNotice />;
     case "failed":
       return <LoadFailedNotice onRetry={retry} />;
     case "locked":
       return <Locked openAt={result.openAt} to={result.to} from={result.from} wrapping={result.wrapping} onDue={retry} />;
+    case "limitReached":
+      return <Wrapped to={result.to} from={result.from} wrapping={result.wrapping} hint="Already opened">
+        This gift has already been opened by as many people as {result.from} allowed, so it can't be opened here.
+      </Wrapped>;
     case "gift":
       return <Opening id={id} gift={result.gift} state={result.state} />;
   }
@@ -88,14 +94,72 @@ function boxMouth(scene: ParcelScene | null): { x: number; y: number; width: num
   return { x: frame.left + frame.width / 2, y: frame.top + frame.height * 0.4, width: Math.min(frame.width * 0.45, 320) };
 }
 
+/** Once the things have settled, how far down the page more must be waiting for the cue to show. */
+const MORE_BELOW_PX = 160;
+const MORE_BELOW_AFTER_MS = 1600;
+
+/**
+ * After the box opens, a wide window shows the first things on the table and
+ * nothing says more lies below: a small cue at the foot of the window, gone
+ * at the first scroll.
+ */
+function MoreBelow({ open }: { open: boolean }) {
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const hide = () => {
+      if (window.scrollY > 24) setShow(false);
+    };
+    const timer = window.setTimeout(() => {
+      const below = document.documentElement.scrollHeight - (window.scrollY + window.innerHeight);
+      if (below > MORE_BELOW_PX && window.scrollY <= 24) setShow(true);
+    }, MORE_BELOW_AFTER_MS);
+    window.addEventListener("scroll", hide, { passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", hide);
+    };
+  }, [open]);
+
+  if (!show) return null;
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <button
+      type="button"
+      className="btn fixed bottom-5 left-1/2 z-30 -translate-x-1/2 bg-cream/90 text-sm text-ink shadow-lg backdrop-blur-sm"
+      onClick={() => {
+        window.scrollBy({ top: window.innerHeight * 0.7, behavior: reduce ? "auto" : "smooth" });
+        setShow(false);
+      }}
+    >
+      More below
+      <svg aria-hidden="true" viewBox="0 0 12 12" className="size-3 motion-safe:animate-bounce">
+        <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </button>
+  );
+}
+
 /** Longest wait set as one timer; setTimeout cannot count further than about 24 days. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
 
-/** A time-locked gift: the wrapped parcel, when it opens, and no way in before then. */
-function Locked({ openAt, to, from, wrapping, onDue }: { openAt: string; to: string; from: string; wrapping: Wrapping; onDue(): void }) {
+/** The wrapped parcel on its own, not to be opened here, with a line under it saying why. */
+function Wrapped({ to, from, wrapping, hint, children }: { to: string; from: string; wrapping: Wrapping; hint: string; children: ReactNode }) {
   const look = useMemo(() => lookOf(wrapping), [wrapping]);
   const tag = useMemo(() => ({ to, from }), [to, from]);
+  return (
+    <Shell>
+      <ParcelStage stage="ribbon" hint={hint}>
+        <Parcel paper={look.paper} ribbonColor={look.ribbonColor} tag={tag} interactive={false} />
+      </ParcelStage>
+      <p className="mb-8 max-w-[34ch] text-center text-cream/80">{children}</p>
+    </Shell>
+  );
+}
 
+/** A time-locked gift: the wrapped parcel, when it opens, and no way in before then. */
+function Locked({ openAt, to, from, wrapping, onDue }: { openAt: string; to: string; from: string; wrapping: Wrapping; onDue(): void }) {
   // If the page is still open when the moment comes, fetch the gift again.
   useEffect(() => {
     const wait = new Date(openAt).getTime() - Date.now();
@@ -105,14 +169,9 @@ function Locked({ openAt, to, from, wrapping, onDue }: { openAt: string; to: str
   }, [openAt, onDue]);
 
   return (
-    <Shell>
-      <ParcelStage stage="ribbon" hint={`This opens on ${formatOpenAt(openAt)}`}>
-        <Parcel paper={look.paper} ribbonColor={look.ribbonColor} tag={tag} interactive={false} />
-      </ParcelStage>
-      <p className="mb-8 max-w-[34ch] text-center text-cream/80">
-        {from} chose when you can open it. Keep this link and come back then; it can't be opened before.
-      </p>
-    </Shell>
+    <Wrapped to={to} from={from} wrapping={wrapping} hint={`This opens ${opensWhen(openAt)}`}>
+      {from} chose when you can open it. Keep this link and come back then; it can't be opened before.
+    </Wrapped>
   );
 }
 
@@ -132,6 +191,7 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
   }, [gift]);
 
   const { room, status, error, phase } = useRoom({ roomId: id, role: "opener", name: gift.to });
+  const deleted = useDeleted(id, { status, error });
   const lastSync = useRef<{ events: RoomEvent[]; phase: Phase } | null>(null);
   const [syncs, setSyncs] = useState(0);
   // The server keeps the opener's seat for the first browser that opened the
@@ -214,6 +274,9 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
     sfx.pop();
   }
 
+  // The sender deleted it while this page was open: the room closes for good.
+  if (deleted) return <DeletedNotice />;
+
   if (elsewhere) {
     return (
       <GiftNotice
@@ -272,6 +335,8 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
           onOpen={() => room?.sendPhase("open")}
         />
       </ParcelStage>
+
+      <MoreBelow open={stage === "contents"} />
 
       {status === "reconnecting" && (
         <p role="status" className="mb-3 rounded-full bg-black/30 px-4 py-1.5 text-sm">
