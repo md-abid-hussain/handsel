@@ -55,6 +55,12 @@ const FEED_STEP = 0.012;
 const MIN_MOVE = 0.006;
 const FLAP_ROWS = 28;
 const SPARKS = 90;
+/** Rows of the top sheet, front to back, so it can bend as it comes away. */
+const TOP_ROWS = 10;
+/** Small bits of paper in the air at once while tearing. */
+const BITS = 28;
+/** Corners round each bit. */
+const FLAKE = 6;
 
 export interface SceneCallbacks {
   /** The bow was pulled far enough (or tapped) to untie. */
@@ -70,6 +76,11 @@ export interface SceneCallbacks {
 export interface PaperFace {
   map: HTMLCanvasElement;
   foil: HTMLCanvasElement | null;
+  /**
+   * For the top: the same print, never torn. A strip lifting off shows the
+   * print it had, which the torn `map` no longer holds.
+   */
+  whole?: HTMLCanvasElement;
 }
 
 /** One paper thing inside the box: its printed face and its size on the table. */
@@ -131,14 +142,128 @@ interface Stroke {
 }
 
 
-function texture(canvas: HTMLCanvasElement, color = true): THREE.CanvasTexture {
+/**
+ * A canvas as a texture. Printed paper is mipmapped: seen small (a phone) and
+ * slowly drifting, an unfiltered print crawls and shimmers along its stripes.
+ */
+function texture(canvas: HTMLCanvasElement, color = true, mipmaps = false): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(canvas);
   if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.generateMipmaps = mipmaps;
+  t.minFilter = mipmaps ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  t.anisotropy = mipmaps ? 8 : 4;
+  return t;
+}
+
+/** A soft rounded rectangle of shade: where the box stands on the felt, the light cannot get in. */
+function footprintTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  const inset = size * 0.16;
+  // Blur by shadow (every browser has it): the shape itself is drawn off the canvas.
+  const soft = (blur: number, alpha: number, shrink: number) => {
+    ctx.shadowColor = `rgba(0,0,0,${alpha})`;
+    ctx.shadowBlur = blur;
+    ctx.shadowOffsetX = size * 2;
+    ctx.fillStyle = "#000";
+    ctx.fillRect(inset + shrink - size * 2, inset + shrink, size - (inset + shrink) * 2, size - (inset + shrink) * 2);
+  };
+  soft(22, 0.85, 0);
+  soft(6, 0.55, 3);
+  return texture(canvas);
+}
+
+/**
+ * Kraft card: warm mottle, darker fibres and a few pale flecks, tiling.
+ * What shows through the torn paper, so it should look like card, not paint.
+ */
+function kraftTexture(): THREE.CanvasTexture {
+  const size = 256;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.fillStyle = "#c79a6b";
+  ctx.fillRect(0, 0, size, size);
+  // Mottle: soft blotches, drawn three times over so they wrap round the edges.
+  for (let i = 0; i < 30; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const r = 24 + Math.random() * 50;
+    const dark = Math.random() < 0.55;
+    for (let ox = -size; ox <= size; ox += size) for (let oy = -size; oy <= size; oy += size) {
+      const g = ctx.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      g.addColorStop(0, dark ? "rgba(120,78,40,0.075)" : "rgba(236,200,150,0.07)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+    }
+  }
+  // Fibres: short, mostly along one direction, as card is rolled.
+  ctx.lineCap = "round";
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * size;
+    const y = Math.random() * size;
+    const a = (Math.random() - 0.5) * 0.9;
+    const len = 2 + Math.random() * 7;
+    const pale = Math.random() < 0.25;
+    ctx.strokeStyle = pale ? "rgba(245,226,196,0.35)" : `rgba(92,58,28,${0.12 + Math.random() * 0.16})`;
+    ctx.lineWidth = pale ? 0.8 : 0.6 + Math.random() * 0.6;
+    ctx.beginPath();
+    for (let ox = -size; ox <= size; ox += size) for (let oy = -size; oy <= size; oy += size) {
+      ctx.moveTo(x + ox, y + oy);
+      ctx.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+    }
+    ctx.stroke();
+  }
+  const t = texture(canvas, true, true);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+/**
+ * Where a side of the wrapping parted from the top: solid paper, then a
+ * ragged edge in its last few percent (texture v near 1), used as an alpha
+ * map. While wrapped that end is tucked under the top sheet; it shows when
+ * the sides fall open.
+ */
+function raggedEndTexture(): THREE.CanvasTexture {
+  const w = 256;
+  const h = 256;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = "#000";
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  // Canvas top is v = 1 (textures are flipped on upload).
+  let y = h * 0.03;
+  for (let x = 0; x <= w; x += 2) {
+    y += (Math.random() - 0.5) * 2.2;
+    y = Math.min(h * 0.05, Math.max(h * 0.006, y));
+    ctx.lineTo(x, y + (Math.random() < 0.18 ? Math.random() * 2.2 : 0));
+  }
+  ctx.lineTo(w, 0);
+  ctx.closePath();
+  ctx.fill();
+  const t = new THREE.CanvasTexture(canvas);
   t.generateMipmaps = false;
   t.minFilter = THREE.LinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.anisotropy = 4;
   return t;
+}
+
+/**
+ * Shade a ribbon band throws on the paper around it, across its width: none
+ * at the outer edge, deepening to the band's own edge, flat beneath it.
+ */
+function bandShadeTexture(): THREE.CanvasTexture {
+  const [canvas, ctx] = makeCanvas(64, 4);
+  const g = ctx.createLinearGradient(0, 0, 64, 0);
+  g.addColorStop(0, "rgba(0,0,0,0)");
+  g.addColorStop(0.2, "rgba(0,0,0,0.42)");
+  g.addColorStop(0.8, "rgba(0,0,0,0.42)");
+  g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 4);
+  return texture(canvas);
 }
 
 function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -227,8 +352,9 @@ function curlGeometry(width: number, straight: number, r: number, flat: number, 
 }
 
 /**
- * Woven satin: darker selvedges near both edges, fine ridges along the
- * length. `along` says which texture axis runs down the ribbon.
+ * Woven satin: a smooth face (the sheen comes from the material, not from
+ * ridges painted in), a woven selvedge at both edges. `along` says which
+ * texture axis runs down the ribbon.
  */
 function satinTexture(along: "u" | "v"): THREE.CanvasTexture {
   const across = 128;
@@ -237,10 +363,10 @@ function satinTexture(along: "u" | "v"): THREE.CanvasTexture {
   for (let i = 0; i < across; i++) {
     const t = i / (across - 1);
     const edge = Math.min(t, 1 - t);
-    let shade = 240 + Math.sin(i * 0.31) * 3;
-    if (edge < 0.03) shade -= 46;
-    else if (edge < 0.05) shade += 8;
-    else if (edge < 0.065) shade -= 18;
+    let shade = 242;
+    if (edge < 0.022) shade -= 40;
+    else if (edge < 0.04) shade += 6;
+    else if (edge < 0.05) shade -= 10;
     const c = Math.max(0, Math.min(255, Math.round(shade)));
     ctx.fillStyle = `rgb(${c},${c},${c})`;
     if (along === "u") ctx.fillRect(0, i, length, 1);
@@ -251,6 +377,31 @@ function satinTexture(along: "u" | "v"): THREE.CanvasTexture {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.anisotropy = 4;
   return tex;
+}
+
+/**
+ * A handful of colours from a printed paper, to tint the bits torn off it:
+ * pixels picked across it, plus the paper's white core (a bit lands either
+ * way up). Falls back to the core alone when the canvas cannot be read.
+ */
+function sampleColors(canvas: HTMLCanvasElement): THREE.Color[] {
+  const core = new THREE.Color(CORE);
+  const colors = [core, core];
+  try {
+    const ctx = canvas.getContext("2d");
+    if (!ctx || !canvas.width || !canvas.height) return colors;
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < 14; i++) {
+      const x = Math.floor((0.1 + 0.8 * Math.random()) * canvas.width);
+      const y = Math.floor((0.1 + 0.8 * Math.random()) * canvas.height);
+      const o = (y * canvas.width + x) * 4;
+      if ((data[o + 3] ?? 0) < 200) continue;
+      colors.push(new THREE.Color().setRGB((data[o] ?? 0) / 255, (data[o + 1] ?? 0) / 255, (data[o + 2] ?? 0) / 255, THREE.SRGBColorSpace));
+    }
+  } catch {
+    // A canvas that cannot be read back: white bits only.
+  }
+  return colors;
 }
 
 function ribbonGeometry(
@@ -307,6 +458,23 @@ export class ParcelScene {
 
   private readonly paperTexture: THREE.CanvasTexture;
   private readonly paperTop: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+  /** The top sheet's vertex positions lying flat, to bend from. */
+  private readonly topFlat: Float32Array;
+  private readonly edgeShade: THREE.Group;
+  private readonly tagString: THREE.Mesh;
+  private readonly backdropWatch: MutationObserver;
+  private stringKey = "";
+  /** Small torn bits, one mesh; their state is position, velocity, spin, age (-1 = free). */
+  private readonly bits: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  /** The outline every bit is cut to, flat in x–z, unit size. */
+  private readonly flakeShape: number[] = [0, 0, 0];
+  private readonly bitState = new Float32Array(BITS * 10);
+  private bitsLive = 0;
+  private nextBit = 0;
+  /** Torn length still to go before the tear flicks up another bit. */
+  private untilBit = 0.02;
+  /** Colours a bit can be: the paper's own, sampled from its print, and the white of its core. */
+  private bitColors: THREE.Color[] = [];
   private readonly sideHinges: THREE.Group[] = [];
   private readonly lid = new THREE.Group();
   private readonly ribbon = new THREE.Group();
@@ -428,6 +596,18 @@ export class ParcelScene {
       true,
     );
     pool.position.set(-0.25, 0.002, 0.15);
+    // Warm lamplight added to a cold cloth turns grey: on a blue table the
+    // pool is kept faint. Follows the page's backdrop as it changes.
+    const poolMaterial = pool.material as THREE.MeshBasicMaterial;
+    const tintPool = () => {
+      const felt = getComputedStyle(container).getPropertyValue("--color-felt").trim();
+      const hex = /^#([0-9a-f]{6})$/i.exec(felt)?.[1];
+      const [r, , b] = hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [0, 0, 0];
+      poolMaterial.opacity = (b ?? 0) > (r ?? 0) + 16 ? 0.2 : 0.5;
+    };
+    tintPool();
+    this.backdropWatch = new MutationObserver(tintPool);
+    this.backdropWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-backdrop"] });
     // Where the box meets the table, the light cannot reach.
     const contact = flat(
       radialTexture([
@@ -440,6 +620,9 @@ export class ParcelScene {
       false,
     );
     contact.position.set(0.04, 0.004, 0.03);
+    // And right at its foot, a tight dark line: the box stands on the felt, it does not hover.
+    const foot = flat(footprintTexture(), [(W + 0.02) / 0.68, (D + 0.02) / 0.68], 0.78, false);
+    foot.position.set(0.006, 0.005, -0.004);
 
     // A string of lights lying on the table behind, far out of focus.
     const disc = radialTexture([
@@ -517,9 +700,11 @@ export class ParcelScene {
 
     /* ----- The box ----- */
 
-    const kraft = new THREE.MeshStandardMaterial({ color: KRAFT, roughness: 0.93, bumpMap: grain, bumpScale: 0.7 });
-    const kraftInside = new THREE.MeshStandardMaterial({ color: 0x8a6642, roughness: 0.96, bumpMap: grain, bumpScale: 0.7 });
-    this.disposables.push(kraft, kraftInside);
+    const card = kraftTexture();
+    card.repeat.set(2, 2);
+    const kraft = new THREE.MeshStandardMaterial({ color: 0xffffff, map: card, roughness: 0.9, bumpMap: grain, bumpScale: 0.7 });
+    const kraftInside = new THREE.MeshStandardMaterial({ color: 0xb08a66, map: card, roughness: 0.96, bumpMap: grain, bumpScale: 0.7 });
+    this.disposables.push(card, kraft, kraftInside);
 
     const wall = 0.018;
     const bodyH = H - 0.03;
@@ -637,10 +822,22 @@ export class ParcelScene {
 
     /* ----- Wrapping paper ----- */
 
-    const core = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.95, side: THREE.BackSide });
-    this.disposables.push(core);
+    // The sides' paper ends raggedly where it parted from the top (only seen once they fall open).
+    const ragged = raggedEndTexture();
+    const core = new THREE.MeshStandardMaterial({
+      color: CORE,
+      roughness: 0.95,
+      side: THREE.BackSide,
+      alphaMap: ragged,
+      alphaTest: 0.5,
+      bumpMap: grain,
+      bumpScale: 0.35,
+    });
+    this.disposables.push(ragged, core);
+    // Coated wrapping paper: a soft sheen that slides over it as the view drifts,
+    // broken up by the fibres of the stock.
     const paperMaterial = (face: PaperFace, map: THREE.Texture) => {
-      const material = new THREE.MeshStandardMaterial({ map, roughness: 0.72, bumpMap: grain, bumpScale: 0.3 });
+      const material = new THREE.MeshStandardMaterial({ map, roughness: 0.52, bumpMap: grain, bumpScale: 0.55 });
       if (face.foil) {
         // Foil ink: metallic and smooth where the mask says so, plain paper elsewhere.
         const orm = texture(face.foil, false);
@@ -655,15 +852,44 @@ export class ParcelScene {
       return material;
     };
 
-    this.paperTexture = texture(options.top.map);
+    this.paperTexture = texture(options.top.map, true, true);
     this.disposables.push(this.paperTexture);
     const topMaterial = paperMaterial(options.top, this.paperTexture);
-    topMaterial.alphaTest = 0.5;
-    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(TOP_W, TOP_D), topMaterial);
+    // Torn edges antialiased by coverage (the canvas is multisampled), not cut at a hard threshold.
+    topMaterial.alphaTest = 0.04;
+    topMaterial.alphaToCoverage = true;
+    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(TOP_W, TOP_D, 1, TOP_ROWS), topMaterial);
+    this.topFlat = Float32Array.from((this.paperTop.geometry.attributes.position as THREE.BufferAttribute).array);
     this.paperTop.rotation.x = -Math.PI / 2;
     this.paperTop.position.y = H + 0.003;
     this.paperTop.receiveShadow = true;
     this.scene.add(this.paperTop);
+
+    // The paper's own thickness, as the shade its torn edge throws on the card
+    // below: the same picture, black, shifted away from the lamp, in two
+    // steps so it softens. Moves with the sheet; hidden once it comes away.
+    this.edgeShade = new THREE.Group();
+    for (const [shift, opacity] of [
+      [0.0045, 0.34],
+      [0.011, 0.16],
+    ] as const) {
+      const geometry = new THREE.PlaneGeometry(TOP_W, TOP_D);
+      const uv = geometry.attributes.uv as THREE.BufferAttribute;
+      // Towards the lamp is -x and +z (paper u down, v up): sample the paper from there.
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) - shift / TOP_W, uv.getY(i) - (shift * 0.8) / TOP_D);
+      const material = new THREE.MeshBasicMaterial({
+        color: 0x000000,
+        map: this.paperTexture,
+        transparent: true,
+        opacity,
+        depthWrite: false,
+      });
+      this.disposables.push(material);
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.z = -0.0017;
+      this.edgeShade.add(mesh);
+    }
+    this.paperTop.add(this.edgeShade);
 
     const sides: Array<[PaperFace, number, number, number, number]> = [
       [options.sides.front, W + 0.006, 0, 0, D / 2 + 0.003],
@@ -672,11 +898,14 @@ export class ParcelScene {
       [options.sides.left, D + 0.006, -Math.PI / 2, -W / 2 - 0.003, 0],
     ];
     for (const [face, width, yaw, x, z] of sides) {
-      const map = texture(face.map);
+      const map = texture(face.map, true, true);
       this.disposables.push(map);
       // Up the side, round the edge, and tucked under the top sheet.
       const geometry = curlGeometry(width, H - 0.004 - CURL, CURL, 0.022);
-      const outer = new THREE.Mesh(geometry, paperMaterial(face, map));
+      const outerMaterial = paperMaterial(face, map);
+      outerMaterial.alphaMap = ragged;
+      outerMaterial.alphaTest = 0.5;
+      const outer = new THREE.Mesh(geometry, outerMaterial);
       outer.castShadow = outer.receiveShadow = true;
       const inner = new THREE.Mesh(geometry, core);
       inner.receiveShadow = true;
@@ -700,9 +929,7 @@ export class ParcelScene {
       const material = new THREE.MeshPhysicalMaterial({
         color: ribbonColor.clone().multiplyScalar(0.9),
         map: weave,
-        bumpMap: weave,
-        bumpScale: 0.12,
-        roughness: 0.32,
+        roughness: 0.34,
         anisotropy: 0.8,
         anisotropyRotation: along === "u" ? 0 : Math.PI / 2,
         sheen: 0.35,
@@ -719,6 +946,20 @@ export class ParcelScene {
     const satin = satinFor("u");
     const satinV = satinFor("v");
     const lift = 0.007;
+    // The soft shade each band throws on the paper either side of it, so the
+    // ribbon lies on the paper instead of looking printed on it.
+    const shadeMap = bandShadeTexture();
+    const shade = new THREE.MeshBasicMaterial({
+      map: shadeMap,
+      color: 0x000000,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    this.disposables.push(shadeMap, shade);
+    const SHADE_W = RIBBON_W * 1.55;
     const add = (geometry: THREE.BufferGeometry, material: THREE.Material, axis: "x" | "y") => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -726,16 +967,40 @@ export class ParcelScene {
       this.ribbonParts.push({ mesh, axis });
       return mesh;
     };
+    /** A band's shade, as a child of the band so it goes wherever the band goes. */
+    const underlay = (band: THREE.Mesh, geometry: THREE.BufferGeometry, depth: number) => {
+      const mesh = new THREE.Mesh(geometry, shade);
+      mesh.position.z = -depth;
+      mesh.renderOrder = -1;
+      band.add(mesh);
+    };
     /** Flat along the top, anchored at one end so it can be whisked away from it. */
     const flatStrip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
       const geometry = new THREE.PlaneGeometry(w, h);
       if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
       else geometry.translate(0, (sign * h) / 2, 0);
-      return add(geometry, anchor === "x" ? satin : satinV, anchor);
+      const band = add(geometry, anchor === "x" ? satin : satinV, anchor);
+      // Across the band is the shade texture's u, whichever way the band runs.
+      const under = new THREE.PlaneGeometry(anchor === "x" ? w : SHADE_W, anchor === "x" ? SHADE_W : h);
+      if (anchor === "x") {
+        under.translate((sign * w) / 2, 0, 0);
+        const uv = under.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i), uv.getX(i));
+      } else under.translate(0, (sign * h) / 2, 0);
+      // Away from the lamp: towards +x, and -z (local +y of a band lying on the top).
+      under.translate(0.004, 0.003, 0);
+      underlay(band, under, lift - 0.0035);
+      return band;
     };
     /** Up a side from the table and round the edge to meet the top run at `top`. */
     const r = CURL + lift - 0.003;
-    const sideStrip = (top: number) => add(curlGeometry(RIBBON_W, top - r, r, 0), satinV, "y");
+    const sideStrip = (top: number) => {
+      const band = add(curlGeometry(RIBBON_W, top - r, r, 0), satinV, "y");
+      const under = new THREE.PlaneGeometry(SHADE_W, top - r);
+      under.translate(0, (top - r) / 2, 0);
+      underlay(band, under, lift - 0.0035);
+      return band;
+    };
     const runZ = D + 2 * lift - 2 * r;
     const runX = W + 2 * lift - 2 * r;
     const topZ = flatStrip(RIBBON_W, runZ, "y", -1);
@@ -788,14 +1053,29 @@ export class ParcelScene {
       tailMesh.castShadow = tailMesh.receiveShadow = true;
       this.bow.add(tailMesh);
     }
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), satin);
-    knot.scale.set(0.05, 0.036, 0.056);
-    knot.position.y = 0.05;
+    // The knot: a short turn of ribbon pulled tight round the middle of the
+    // loops, fuller in the middle and pinched at its edges.
+    const knotPath: THREE.Vector3[] = [];
+    for (let i = 0; i <= 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      knotPath.push(new THREE.Vector3(0, Math.sin(a) * 0.034, Math.cos(a) * 0.043));
+    }
+    // Cupped outwards, so the middle of the turn stands proud of its edges.
+    const knot = new THREE.Mesh(ribbonGeometry(knotPath, new THREE.Vector3(1, 0, 0), () => RIBBON_W * 0.8, -0.012), satin);
+    knot.rotation.x = 0.32;
+    knot.position.y = 0.046;
     knot.castShadow = true;
     this.bow.add(knot);
     this.bow.position.set(0, H + lift, BOW_Z);
     this.bow.userData.home = this.bow.position.clone();
     this.ribbon.add(this.bow);
+    // Satin's long highlight needs real tangents: without them they are worked
+    // out per triangle and the sheen breaks into hatching across every loop.
+    this.ribbon.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshPhysicalMaterial)) return;
+      const g = object.geometry as THREE.BufferGeometry;
+      if (g.index && g.attributes.normal && g.attributes.uv && !g.attributes.tangent) g.computeTangents();
+    });
     this.scene.add(this.ribbon);
 
     const [tagCanvas] = makeCanvas(640, 352);
@@ -827,7 +1107,12 @@ export class ParcelScene {
       ctx.lineTo(w * 0.14, h);
       ctx.lineTo(0, h / 2);
       ctx.closePath();
-      ctx.fillStyle = "#C39766";
+      ctx.fillStyle = "#C9A27A";
+      ctx.fill();
+      // A paper ring round the hole, as luggage tags have.
+      ctx.fillStyle = "#E9D9BC";
+      ctx.beginPath();
+      ctx.arc(w * 0.1, h / 2, h * 0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalCompositeOperation = "destination-out";
       ctx.beginPath();
@@ -849,6 +1134,13 @@ export class ParcelScene {
       if (!this.disposed) paintTag();
     });
 
+    // A length of twine from the tag's hole to the knot: the tag is tied on.
+    const twine = new THREE.MeshStandardMaterial({ color: 0xe8dcc4, roughness: 0.95, side: THREE.DoubleSide });
+    this.disposables.push(twine);
+    this.tagString = new THREE.Mesh(new THREE.BufferGeometry(), twine);
+    this.tagString.castShadow = true;
+    this.scene.add(this.tagString);
+
     /* ----- The strip of paper that lifts and curls behind the tear ----- */
 
     this.flapGeometry.setAttribute("position", new THREE.BufferAttribute(this.flapPositions, 3));
@@ -859,9 +1151,13 @@ export class ParcelScene {
       flapIndex.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
     this.flapGeometry.setIndex(flapIndex);
-    // Folded back, the strip shows its white reverse; the print is underneath.
-    const flapWhite = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.95, side: THREE.FrontSide, bumpMap: grain, bumpScale: 0.3 });
-    const flapPrint = new THREE.MeshStandardMaterial({ map: this.paperTexture, roughness: 0.75, side: THREE.BackSide });
+    // Folded back, the strip shows its white reverse uppermost (the strip's
+    // faces point down, so that is its back); its print faces the box, taken
+    // from an untorn copy, since the torn canvas has nothing left there.
+    const wholeMap = options.top.whole ? texture(options.top.whole, true, true) : this.paperTexture;
+    if (wholeMap !== this.paperTexture) this.disposables.push(wholeMap);
+    const flapWhite = new THREE.MeshStandardMaterial({ color: CORE, roughness: 0.9, side: THREE.BackSide, bumpMap: grain, bumpScale: 0.45 });
+    const flapPrint = new THREE.MeshStandardMaterial({ map: wholeMap, roughness: 0.55, side: THREE.FrontSide, bumpMap: grain, bumpScale: 0.4 });
     this.flapMaterials.push(flapWhite, flapPrint);
     this.disposables.push(this.flapGeometry, flapWhite, flapPrint);
     for (const material of this.flapMaterials) {
@@ -872,6 +1168,34 @@ export class ParcelScene {
     }
     this.flap.visible = false;
     this.scene.add(this.flap);
+
+    // Bits of paper the tear throws up: little irregular flakes, each one
+    // colour of the paper (or its white core), all in one mesh whose corners
+    // are moved on the CPU: one draw call, nothing to set up per bit.
+    for (let i = 0; i < FLAKE; i++) {
+      const a = (i / FLAKE) * Math.PI * 2;
+      const r = 0.6 + Math.random() * 0.4;
+      this.flakeShape.push(Math.cos(a) * r, 0, Math.sin(a) * r * 0.7);
+    }
+    const flakeIndex: number[] = [];
+    for (let b = 0; b < BITS; b++) {
+      const o = b * (FLAKE + 1);
+      for (let i = 1; i <= FLAKE; i++) flakeIndex.push(o, o + (i % FLAKE) + 1, o + i);
+    }
+    const flakes = new THREE.BufferGeometry();
+    flakes.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BITS * (FLAKE + 1) * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    flakes.setAttribute("color", new THREE.BufferAttribute(new Float32Array(BITS * (FLAKE + 1) * 3), 3));
+    flakes.setIndex(flakeIndex);
+    const flakeMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
+    this.disposables.push(flakeMaterial);
+    this.bits = new THREE.Mesh(flakes, flakeMaterial);
+    this.bits.frustumCulled = false;
+    this.bits.castShadow = true;
+    this.bits.visible = false;
+    this.bitState.fill(0);
+    for (let i = 0; i < BITS; i++) this.bitState[i * 10 + 9] = -1;
+    this.bitColors = sampleColors(options.top.whole ?? options.top.map);
+    this.scene.add(this.bits);
 
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
@@ -899,9 +1223,9 @@ export class ParcelScene {
     if (mode !== "paper" && this.stroke) this.endStroke();
   }
 
-  /** The tear engine drew on the paper canvas; upload it for the next few frames. */
+  /** The tear engine drew on the paper canvas: upload it once, on the next frame (it is drawn in full by then). */
   markPaperDirty() {
-    this.paperDirtyFrames = 3;
+    this.paperDirtyFrames = 1;
   }
 
   /** Moves the camera to one of the staged viewpoints. */
@@ -1029,6 +1353,15 @@ export class ParcelScene {
   async removePaper(instant = false): Promise<void> {
     const d = this.speed(instant);
     if (this.stroke) this.endStroke();
+    // The last of it gives way with a little flurry of bits along the edges.
+    if (d && this.pose.paper === 0) {
+      for (let i = 0; i < 14; i++) {
+        const along = Math.random() - 0.5;
+        const [x, z, dx, dz] =
+          i % 4 === 0 ? [along * W, D / 2, 0, 1] : i % 4 === 1 ? [along * W, -D / 2, 0, -1] : i % 4 === 2 ? [W / 2, along * D, 1, 0] : [-W / 2, along * D, -1, 0];
+        this.spawnBit(x * 0.96, z * 0.96, dx, dz, 1.3);
+      }
+    }
     await this.animatePose("paper", 1, PAPER_SECONDS * d);
   }
 
@@ -1077,6 +1410,7 @@ export class ParcelScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.visibility.disconnect();
+    this.backdropWatch.disconnect();
     document.removeEventListener("visibilitychange", this.wake);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("pointerdown", this.onPointerDown);
@@ -1129,6 +1463,54 @@ export class ParcelScene {
     return promise;
   }
 
+  /** Curls the top sheet up from its front edge by `k` (0 flat, 1 well curled). */
+  private bendTop(k: number) {
+    const geometry = this.paperTop.geometry;
+    const position = geometry.attributes.position as THREE.BufferAttribute;
+    const flat = this.topFlat;
+    const bent = k > 0;
+    if (!bent && geometry.userData.bent === false) return;
+    for (let i = 0; i < position.count; i++) {
+      const y = flat[i * 3 + 1]!;
+      // 0 at the back edge, 1 at the front (local -y faces the viewer).
+      const f = 0.5 - y / TOP_D;
+      const curl = k * f * f;
+      position.setXYZ(i, flat[i * 3]!, y + curl * 0.16, curl * 0.42);
+    }
+    position.needsUpdate = true;
+    geometry.computeVertexNormals();
+    geometry.computeBoundingSphere();
+    geometry.userData.bent = bent;
+  }
+
+  /** Lays the twine from the tag's hole to the knot, if either has moved since last time. */
+  private placeString() {
+    if (!this.tagString.visible) return;
+    const tag = this.tagMesh;
+    const bow = this.bow;
+    const key = `${tag.position.x.toFixed(4)},${tag.position.z.toFixed(4)},${bow.position.x.toFixed(4)},${bow.position.y.toFixed(4)},${bow.position.z.toFixed(4)},${bow.scale.x.toFixed(3)}`;
+    if (key === this.stringKey) return;
+    this.stringKey = key;
+    tag.updateMatrixWorld();
+    bow.updateMatrixWorld();
+    const hole = tag.localToWorld(new THREE.Vector3(-0.184, 0, 0));
+    hole.y = H + 0.02;
+    const knot = bow.localToWorld(new THREE.Vector3(0, 0.03, 0.03));
+    // From the hole it lies along the paper, then rises to the knot.
+    const mid = hole.clone().lerp(knot, 0.45);
+    mid.y = H + 0.012;
+    mid.x -= 0.04;
+    const near = hole.clone().lerp(knot, 0.82);
+    near.y = H + 0.018;
+    const path = new THREE.CatmullRomCurve3([hole, mid, near, knot]).getPoints(24);
+    // Across the twine: level, square to its run from hole to knot.
+    const run = knot.clone().sub(hole).setY(0).normalize();
+    const across = new THREE.Vector3(-run.z, 0, run.x);
+    const old = this.tagString.geometry;
+    this.tagString.geometry = ribbonGeometry(path, across, () => 0.0065, 0.0025);
+    old.dispose();
+  }
+
   private applyPose(pose: Pose) {
     this.pose = pose;
 
@@ -1150,17 +1532,39 @@ export class ParcelScene {
     const top = this.paperTop;
     top.position.set(0, H + 0.003 + paper.topLift, paper.topBack);
     top.rotation.x = -Math.PI / 2 + paper.topTilt;
-    top.material.transparent = paper.topOpacity < 1;
-    top.material.opacity = paper.topOpacity;
-    top.visible = paper.topVisible;
-    this.sideHinges.forEach((hinge, i) => (hinge.rotation.x = paper.sides[i] ?? 0));
+    // The sheet peels up from the front and curls back as it goes, and only
+    // thins away at the end of its flight, rather than fading as a flat card.
+    const away = Math.min(1, paper.topLift / 0.55);
+    this.bendTop(away);
+    const opacity = 1 - THREE.MathUtils.smoothstep(away, 0.5, 1);
+    const fading = opacity < 1;
+    if (top.material.alphaToCoverage === fading) {
+      // Coverage and blending do not mix (a fading sheet goes dark): plain alpha while it fades.
+      top.material.alphaToCoverage = !fading;
+      top.material.alphaTest = fading ? 0.5 : 0.04;
+      top.material.needsUpdate = true;
+    }
+    top.material.transparent = fading;
+    // A fading sheet must not hide the lamp's pool and the lights behind it.
+    top.material.depthWrite = !fading;
+    top.material.opacity = opacity;
+    top.visible = paper.topVisible && opacity > 0.02;
+    this.edgeShade.visible = pose.paper === 0;
+    // Each side falls a touch differently: paper never lands square.
+    this.sideHinges.forEach((hinge, i) => {
+      const fall = paper.sides[i] ?? 0;
+      hinge.rotation.x = fall * (1 - 0.035 * (i % 3));
+      hinge.rotation.z = (fall / (Math.PI / 2)) * (i % 2 ? 0.025 : -0.02);
+    });
 
     const lid = lidAt(pose.lid, H, D);
     this.lid.position.set(...lid.lid);
     this.lid.rotation.x = lid.lidTilt;
     this.tissue.forEach((hinge, i) => (hinge.rotation.z = (hinge.userData.side as number) * -2.7 * (lid.tissue[i] ?? 0)));
-    this.glow.intensity = 1.9 * lid.glow;
-    this.glowSprite.material.opacity = 0.5 * lid.glow;
+    // Warm light from inside, kept soft: a glow in the box, not a bulb.
+    this.glow.intensity = 1.35 * lid.glow;
+    this.glowSprite.material.opacity = 0.3 * lid.glow;
+    this.tagString.visible = pose.ribbon === 0;
 
     const count = this.items.length;
     this.items.forEach((item, i) => {
@@ -1192,6 +1596,100 @@ export class ParcelScene {
     return new Promise((resolve) => {
       this.tweens.push({ start: this.clock + delay, duration, ease, step, resolve });
     });
+  }
+
+  /**
+   * A small bit of paper flicked up where the paper is tearing, at (x, z) on
+   * the top, thrown roughly along (dx, dz).
+   */
+  private spawnBit(x: number, z: number, dx: number, dz: number, lift = 1) {
+    if (this.options.reducedMotion) return;
+    const i = this.nextBit;
+    this.nextBit = (this.nextBit + 1) % BITS;
+    const s = this.bitState;
+    const o = i * 10;
+    const side = Math.random() < 0.5 ? 1 : -1;
+    s[o] = x;
+    s[o + 1] = H + 0.01;
+    s[o + 2] = z;
+    s[o + 3] = dx * (0.25 + Math.random() * 0.35) - dz * side * (0.2 + Math.random() * 0.25);
+    s[o + 4] = (0.45 + Math.random() * 0.55) * lift;
+    s[o + 5] = dz * (0.25 + Math.random() * 0.35) + dx * side * (0.2 + Math.random() * 0.25);
+    s[o + 6] = (Math.random() - 0.5) * 16;
+    s[o + 7] = (Math.random() - 0.5) * 8;
+    s[o + 8] = (Math.random() - 0.5) * 16;
+    if (s[o + 9]! < 0) this.bitsLive++;
+    s[o + 9] = 0;
+    const colors = this.bitColors;
+    const color = colors[Math.floor(Math.random() * colors.length)] ?? new THREE.Color(CORE);
+    const attribute = this.bits.geometry.attributes.color as THREE.BufferAttribute;
+    for (let v = 0; v <= FLAKE; v++) attribute.setXYZ(i * (FLAKE + 1) + v, color.r, color.g, color.b);
+    attribute.needsUpdate = true;
+    this.bits.visible = true;
+  }
+
+  /** Writes one bit's corners into the shared mesh, placed by `m` (a zero scale hides it). */
+  private placeBit(i: number, m: THREE.Matrix4) {
+    const position = this.bits.geometry.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let c = 0; c <= FLAKE; c++) {
+      v.set(this.flakeShape[c * 3]!, this.flakeShape[c * 3 + 1]!, this.flakeShape[c * 3 + 2]!).applyMatrix4(m);
+      position.setXYZ(i * (FLAKE + 1) + c, v.x, v.y, v.z);
+    }
+  }
+
+  /** Bits flutter down (air slows them), settle on the box or the felt, and shrink away. */
+  private stepBits(dt: number) {
+    if (!this.bitsLive) return;
+    const s = this.bitState;
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const p = new THREE.Vector3();
+    const k = new THREE.Vector3();
+    const LIFE = 1.5;
+    for (let i = 0; i < BITS; i++) {
+      const o = i * 10;
+      let age = s[o + 9]!;
+      if (age < 0) continue;
+      age += dt;
+      if (age >= LIFE) {
+        s[o + 9] = -1;
+        this.bitsLive--;
+        this.placeBit(i, m.makeScale(0, 0, 0));
+        continue;
+      }
+      s[o + 9] = age;
+      const drag = Math.max(0, 1 - 2.6 * dt);
+      s[o + 3]! *= drag;
+      s[o + 5]! *= drag;
+      s[o + 4] = (s[o + 4]! - 3.2 * dt) * Math.max(0, 1 - 1.4 * dt);
+      s[o]! += s[o + 3]! * dt;
+      s[o + 1]! += s[o + 4]! * dt;
+      s[o + 2]! += s[o + 5]! * dt;
+      // Resting on whatever is below: the box top while it is wrapped, else the felt.
+      const over = Math.abs(s[o]!) < W / 2 && Math.abs(s[o + 2]!) < D / 2 && this.pose.paper === 0;
+      const floor = over ? H + 0.006 : 0.004;
+      let landed = false;
+      if (s[o + 1]! <= floor) {
+        s[o + 1] = floor;
+        s[o + 3] = s[o + 4] = s[o + 5] = 0;
+        landed = true;
+      }
+      // Tumbling in the air; lying flat once down.
+      if (landed) e.set(0, s[o + 7]!, 0);
+      else e.set(s[o + 6]! * age, s[o + 7]! * age, s[o + 8]! * age);
+      q.setFromEuler(e);
+      const size = 0.017 + ((i * 37) % 11) * 0.0017;
+      const shrink = Math.min(1, (LIFE - age) / 0.35);
+      p.set(s[o]!, s[o + 1]!, s[o + 2]!);
+      k.setScalar(size * shrink);
+      this.placeBit(i, m.compose(p, q, k));
+    }
+    const geometry = this.bits.geometry;
+    (geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    geometry.computeVertexNormals();
+    if (!this.bitsLive) this.bits.visible = false;
   }
 
   /** A puff of gold sparks from the mouth of the box. */
@@ -1236,15 +1734,26 @@ export class ParcelScene {
 
     if (this.scraps.length) {
       this.scraps = this.scraps.filter((scrap) => {
+        // A torn strip is light: it is thrown, the air catches it, it flutters
+        // down and lies on the felt for a moment before it goes.
         scrap.age += dt;
-        scrap.velocity.y -= 4.2 * dt;
+        const air = Math.max(0, 1 - 1.8 * dt);
+        scrap.velocity.x *= air;
+        scrap.velocity.z *= air;
+        scrap.velocity.y = (scrap.velocity.y - 3.4 * dt) * Math.max(0, 1 - 0.9 * dt);
+        scrap.spin.multiplyScalar(Math.max(0, 1 - 1.2 * dt));
         scrap.mesh.position.addScaledVector(scrap.velocity, dt);
+        if (scrap.mesh.position.y < 0.03) {
+          scrap.mesh.position.y = 0.03;
+          scrap.velocity.set(0, 0, 0);
+          scrap.spin.multiplyScalar(0.5);
+        }
         scrap.mesh.rotation.x += scrap.spin.x * dt;
         scrap.mesh.rotation.y += scrap.spin.y * dt;
         scrap.mesh.rotation.z += scrap.spin.z * dt;
-        const opacity = Math.max(0, 1 - Math.max(0, scrap.age - 0.5) / 0.5);
+        const opacity = Math.max(0, 1 - Math.max(0, scrap.age - 1.0) / 0.45);
         for (const material of scrap.materials) material.opacity = opacity;
-        if (scrap.age < 1) return true;
+        if (scrap.age < 1.45) return true;
         this.scene.remove(scrap.mesh);
         scrap.mesh.traverse((object) => {
           if (object instanceof THREE.Mesh) object.geometry.dispose();
@@ -1275,6 +1784,9 @@ export class ParcelScene {
         this.sparks.visible = false;
       }
     }
+
+    this.stepBits(dt);
+    this.placeString();
 
     if (this.paperDirtyFrames > 0) {
       this.paperTexture.needsUpdate = true;
@@ -1419,7 +1931,22 @@ export class ParcelScene {
       const p = this.pointAt(stroke, stroke.fed);
       fresh.push(p[0], p[1]);
     }
-    if (fresh.length) this.options.callbacks.onTearFront(stroke.id, fresh);
+    if (fresh.length) {
+      this.options.callbacks.onTearFront(stroke.id, fresh);
+      // Now and then the tear flicks a little bit of paper up from its edge.
+      this.untilBit -= (fresh.length / 2) * FEED_STEP;
+      if (this.untilBit <= 0) {
+        this.untilBit = 0.035 + Math.random() * 0.045;
+        const n = fresh.length;
+        const u = fresh[n - 2] ?? 0.5;
+        const v = fresh[n - 1] ?? 0.5;
+        const back = this.pointAt(stroke, Math.max(0, stroke.fed - 0.05));
+        const dx = (u - back[0]) * W;
+        const dz = (v - back[1]) * D;
+        const len = Math.hypot(dx, dz) || 1;
+        this.spawnBit((u - 0.5) * TOP_W, (v - 0.5) * TOP_D, dx / len, dz / len);
+      }
+    }
 
     const now = performance.now();
     const seconds = Math.max(0.001, (now - stroke.lastTime) / 1000);
@@ -1564,8 +2091,8 @@ export class ParcelScene {
     this.scraps.push({
       mesh: group,
       materials,
-      velocity: new THREE.Vector3(dir.x * 1.1, 1.5, dir.z * 1.1),
-      spin: new THREE.Vector3((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 9),
+      velocity: new THREE.Vector3(dir.x * 1.2, 1.15, dir.z * 1.2),
+      spin: new THREE.Vector3((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 3, (Math.random() - 0.5) * 6),
       age: 0,
     });
   }

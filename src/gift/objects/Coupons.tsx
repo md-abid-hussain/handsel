@@ -14,6 +14,7 @@ import { capturePointer } from "./dom";
 import { browserMarks, redeemKey } from "./logic/marks";
 import { tearProgress } from "./logic/paper";
 import { type RedeemView, type Redeemer, createRedeemer } from "./logic/redeem";
+import { getClientId } from "../../live";
 import { browserFetch } from "./logic/server";
 import type { GiftObjectEventHandler, ObjectProps } from "./types";
 
@@ -48,6 +49,8 @@ function failureMessage(failed: RedeemView["failed"]): string {
       return "This gift isn't ready to open yet, so that coupon is back in the booklet.";
     case "not_found":
       return "This gift can't be found any more, so that coupon couldn't be redeemed.";
+    case "limit_reached":
+      return "This gift has been opened by as many people as it allows, so coupons can't be redeemed here.";
   }
 }
 
@@ -75,6 +78,7 @@ function useRedemptions(
           giftId,
           objectId: object.id,
           confirmed: state?.redeemed[object.id] ?? [],
+          clientId: getClientId(),
           onConfirmed: (index) => {
             setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
             report.current?.({ objectId: object.id, kind: "redeem", index });
@@ -109,12 +113,14 @@ function useRedemptions(
     report.current?.({ objectId: object.id, kind: "redeem", index });
   }
 
-  return { redeemed, redeem, said, problem: failureMessage(server.failed) };
+  // Every place in a limited gift is taken by others: asking again would only be refused again.
+  const shut = server.failed?.reason === "limit_reached";
+  return { redeemed, redeem, said, shut, problem: failureMessage(server.failed) };
 }
 
 export function Coupons({ object, preview, held, giftId, state, onEvent }: ObjectProps<CouponsObject>) {
   const titleId = useId();
-  const { redeemed, redeem, said, problem } = useRedemptions(object, preview, giftId, state, onEvent);
+  const { redeemed, redeem, said, shut, problem } = useRedemptions(object, preview, giftId, state, onEvent);
 
   const left = object.promises.length - redeemed.filter(Boolean).length;
   const bookRef = useRef<HTMLElement>(null);
@@ -142,7 +148,7 @@ export function Coupons({ object, preview, held, giftId, state, onEvent }: Objec
         <h2 id={titleId} className="font-display">
           {object.title}
         </h2>
-        {!preview && <p>{left === 0 ? "All redeemed. Every one of them." : "Tear one off when you want it."}</p>}
+        {!preview && <p>{left === 0 ? "All redeemed. Every one of them." : "Tear one off, or press Redeem, when you want it."}</p>}
         {!preview && <span className="gobj-sheen" aria-hidden />}
       </header>
       <ol className="gobj-coupons-leaves">
@@ -154,7 +160,7 @@ export function Coupons({ object, preview, held, giftId, state, onEvent }: Objec
             redeemed={redeemed[i] ?? false}
             preview={preview}
             // Lying on the table it is only looked at: no buttons until it is picked up.
-            live={!preview && held !== false}
+            live={!preview && held !== false && !shut}
             onRedeem={() => redeem(i)}
             onFocusLost={() => keepFocus(i)}
           />

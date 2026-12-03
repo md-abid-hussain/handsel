@@ -355,10 +355,6 @@
 .gobj-coupon[data-torn] .gobj-coupon-leaf {
   cursor: default;
 }
-/* Keep the words clear of the stamp, where the button used to be. */
-.gobj-coupon[data-torn] .gobj-coupon-promise {
-  padding-right: 6.6rem;
-}
 .gobj-coupon-promise {
   flex: 1 1 10rem;
   margin: 0;
@@ -366,11 +362,14 @@
   line-height: 1.1;
   overflow-wrap: break-word;
 }
+/*
+ * Inked where the Redeem button was, in the line: the words wrap around it
+ * rather than under it, and on a narrow coupon it drops below them.
+ */
 .gobj-stamp {
-  position: absolute;
-  right: 0.7rem;
-  top: 50%;
-  margin-top: -1.05rem;
+  position: relative;
+  flex: none;
+  margin: 0.25rem 0.35rem 0.25rem auto;
   padding: 0.1rem 0.55rem 0.18rem;
   border: 2.5px solid var(--o-cranberry);
   border-radius: 6px;

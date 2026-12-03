@@ -4,6 +4,7 @@ import type { TearEngine, TearInfo } from "../../src/tear/contract";
 import { CoverageGrid } from "../../src/tear/coverage";
 import { createTearEngine, PAPERS } from "../../src/tear";
 import { tearStroke } from "../../src/tear/geometry";
+import { SURFACE } from "../../src/tear/tuning";
 import { asCanvas, mockStage, type MockCanvas, type Op } from "./mock-canvas";
 
 const style = PAPERS[2]!;
@@ -50,7 +51,7 @@ describe("tear engine", () => {
     const big = mockStage(1000, 1200);
     big.win.devicePixelRatio = 2;
     engineOn(big.canvas);
-    expect(Math.max(big.canvas.width, big.canvas.height)).toBe(1400);
+    expect(Math.max(big.canvas.width, big.canvas.height)).toBe(SURFACE.maxSide);
   });
 
   it("draws the same picture however the points of a stroke are split", () => {

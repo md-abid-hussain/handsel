@@ -15,8 +15,8 @@ export type UnlockView =
   | { phase: "wait" }
   /** No network, or the server failed: the same request can be tried again. */
   | { phase: "failed"; reason: "offline" | "server" }
-  /** The gift is time-locked or the ticket is gone: retrying will not help. */
-  | { phase: "closed"; reason: "locked" | "not_found" }
+  /** The gift is time-locked, the ticket is gone, or every place in a limited gift is taken: retrying will not help. */
+  | { phase: "closed"; reason: "locked" | "not_found" | "limit_reached" }
   | { phase: "open"; code: string; url: string };
 
 /** What a server answer means for the ticket on screen. */
@@ -31,6 +31,7 @@ export function viewFor(result: UnlockResult): UnlockView {
       return { phase: "needs_answer" };
     case "locked":
     case "not_found":
+    case "limit_reached":
       return { phase: "closed", reason: result.reason };
     case "offline":
     case "server":
@@ -52,11 +53,13 @@ export interface UnlockerOptions {
   giftId: string;
   objectId: string;
   memory: RevealMemory;
+  /** This browser's id, sent so a gift limited to a number of browsers knows it. */
+  clientId?: string;
   /** Called once, when the server hands the code and link over. */
   onOpen?: (revealed: Revealed) => void;
 }
 
-export function createUnlocker({ fetch, giftId, objectId, memory, onOpen }: UnlockerOptions): Unlocker {
+export function createUnlocker({ fetch, giftId, objectId, memory, clientId, onOpen }: UnlockerOptions): Unlocker {
   const remembered = memory.get(giftId, objectId);
   let view: UnlockView = remembered ? { phase: "open", ...remembered } : { phase: "sealed" };
   let lastAnswer: string | undefined;
@@ -71,7 +74,7 @@ export function createUnlocker({ fetch, giftId, objectId, memory, onOpen }: Unlo
     if (view.phase === "asking" || view.phase === "open") return view;
     lastAnswer = answer;
     set({ phase: "asking" });
-    const result = await requestUnlock(fetch, giftId, objectId, answer);
+    const result = await requestUnlock(fetch, giftId, objectId, answer, clientId);
     const next = viewFor(result);
     if (next.phase === "open") {
       const revealed = { code: next.code, url: next.url };

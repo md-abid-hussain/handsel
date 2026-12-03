@@ -27,9 +27,10 @@ const TICK_MS = 5000;
 /**
  * `RoomState.error` values: the server's error codes it reports, plus
  * "replaced" (this room was opened in another tab with the same browser
- * identity, so this one stopped) and "invalid_room".
+ * identity, so this one stopped), "gone" (the sender deleted the gift and
+ * its room; this one stopped) and "invalid_room".
  */
-export type RoomError = "opener_taken" | "room_full" | "not_opener" | "replaced" | "invalid_room";
+export type RoomError = "opener_taken" | "room_full" | "not_opener" | "replaced" | "gone" | "invalid_room";
 
 export interface LiveEnv {
   /** Full ws:// or wss:// URL of the room socket. */
@@ -270,7 +271,8 @@ class LiveRoomConnection implements RoomConnection {
     if (delay === null) {
       this.closed = true;
       this.unwatch();
-      this.setState({ status: "closed", error: "replaced" satisfies RoomError });
+      const error: RoomError = code === CLOSE_CODES.gone ? "gone" : "replaced";
+      this.setState({ status: "closed", error });
       return;
     }
     this.setState({ status: "reconnecting" });

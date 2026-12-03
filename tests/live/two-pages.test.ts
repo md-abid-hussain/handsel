@@ -75,6 +75,25 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe("a gift its sender deletes", () => {
+  it("stops both pages of the browser for good, with error gone", async () => {
+    const hub = new RoomHub();
+    const sender = page(hub, "watcher");
+    const recipient = page(hub, "opener");
+    open.push(sender.room, recipient.room);
+    await settle();
+    expect(hub.stats().sockets).toBe(2);
+
+    await hub.deleteRoom(ROOM);
+    await settle();
+    await vi.advanceTimersByTimeAsync(60_000);
+    for (const p of [sender, recipient]) expect(p.room.getState()).toMatchObject({ status: "closed", error: "gone" });
+    // Neither came back to sit in an empty room.
+    expect(hub.stats().sockets).toBe(0);
+    expect(hub.info(ROOM).exists).toBe(false);
+  });
+});
+
 describe("both pages of one browser in one room", () => {
   it("stay connected and see each other live", async () => {
     const hub = new RoomHub();

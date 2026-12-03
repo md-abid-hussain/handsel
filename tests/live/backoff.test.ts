@@ -35,6 +35,11 @@ describe("reconnectDelay", () => {
     expect(reconnectDelay(CLOSE_CODES.replaced, 0)).toBeNull();
   });
 
+  it("does not reconnect to a gift its sender deleted", () => {
+    expect(reconnectDelay(CLOSE_CODES.gone, 0)).toBeNull();
+    expect(reconnectDelay(CLOSE_CODES.gone, 5)).toBeNull();
+  });
+
   it("backs off for anything else", () => {
     expect(reconnectDelay(1006, 0, () => 0.5)).toBe(300);
     expect(reconnectDelay(CLOSE_CODES.roomFull, 4, () => 1)).toBe(6400);
