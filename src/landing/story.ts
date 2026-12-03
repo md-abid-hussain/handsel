@@ -86,8 +86,11 @@ const KEYS: Key[] = [
   { at: 5, pose: OPENED, camera: INSIDE, wide: left, narrow: up },
   { at: 6, pose: OPENED, camera: OPEN_HIGH, wide: aside, narrow: upFar },
   // Your turn: packed again by the end.
+  // In order, as before: the lid goes on, then the paper wraps round, then the ribbon ties.
   { at: 7, pose: OPEN_EMPTY, camera: INSIDE, wide: right, narrow: up },
-  { at: 7.5, pose: { ribbon: 1 }, camera: VIEWS.hero, wide: right, narrow: up },
+  { at: 7.3, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: right, narrow: up },
+  { at: 7.55, pose: { ribbon: 1 }, camera: VIEWS.hero, wide: right, narrow: up },
+  { at: 7.8, pose: WRAPPED, camera: VIEWS.hero, wide: right, narrow: up },
   { at: 8, pose: WRAPPED, camera: VIEWS.hero, wide: above, narrow: upEnd },
 ];
 

@@ -126,3 +126,17 @@ describe("screen size", () => {
     expect(momentAt(1, "wide", false, 1024).frame.zoom).toBeGreaterThan(momentAt(1, "wide", false, 1440).frame.zoom);
   });
 });
+
+describe("the order of packing and opening", () => {
+  it("never wraps paper round an open box, nor ties a ribbon round loose paper, anywhere in the scroll", () => {
+    for (const layout of ["wide", "narrow"] as const) {
+      for (let b = 0; b <= 8; b += 0.005) {
+        const { pose } = momentAt(b, layout);
+        // Paper is round the box (not fully off) only once the lid is fully on.
+        if (pose.paper < 1) expect(pose.lid, `lid at beat ${b.toFixed(3)}`).toBe(0);
+        // The ribbon is on (not fully off) only once the paper is fully on.
+        if (pose.ribbon < 1) expect(pose.paper, `paper at beat ${b.toFixed(3)}`).toBe(0);
+      }
+    }
+  });
+});
