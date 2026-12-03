@@ -1,0 +1,38 @@
+{
+  "id": "hosted",
+  "desc": "Handsel is built for Netlify Unwrapped 2026 and runs on Netlify, with Netlify Server (one long-lived process under /api) as its featured primitive.",
+  "keywords": [
+    "netlify server",
+    "netlify unwrapped",
+    "runs on"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Handsel is built for Netlify Unwrapped 2026 and runs on Netlify, with Netlify Server (one long-lived process under /api) as its featured primitive.",
+      "at": "2026-12-03T13:05:46.700Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "anchor": "Built for Netlify Unwrapped 2026. Runs on Netlify Server.",
+      "line": 252,
+      "note": "landing footer"
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "One long-lived Node process (`netlify/server/index.ts`, Hono) serves everything under `/api`.",
+      "line": 151
+    }
+  ],
+  "next": 3,
+  "noCode": "2026 is the hackathon year in its name, not a setting"
+}

@@ -1,0 +1,66 @@
+{
+  "id": "ticket-hidden",
+  "desc": "A ticket's code or link stays on the server until the recipient scratches the foil or answers the sender's question; the answer is kept apart from the gift and never shown.",
+  "keywords": [
+    "foil",
+    "scratch",
+    "question",
+    "code hidden",
+    "stays on our server"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A ticket's code or link stays on the server until the recipient scratches the foil or answers the sender's question; the answer is kept apart from the gift and never shown.",
+      "at": "2026-12-03T13:05:36.634Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "note": "landing: the code stays hidden",
+      "anchor": "A gift card code or booking link stays on our server until they",
+      "line": 231
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "src/landing/sections.tsx",
+      "rev": 1,
+      "note": "landing: what goes in the box",
+      "anchor": "under foil, or behind a question only they can answer.",
+      "line": 120
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "src/make/StepsWriting.tsx",
+      "rev": 1,
+      "note": "present step preview",
+      "anchor": "with its code hidden until it is scratched or answered.",
+      "line": 427
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "src/make/StepsWriting.tsx",
+      "rev": 1,
+      "note": "answer hint",
+      "anchor": "Capitals, spaces and punctuation don't matter. It is kept apart from the gift and never shown.",
+      "line": 515
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Ticket codes and links held back until scratched or answered; answers stored as salted hashes; 5 wrong tries per 10 minutes, 40 a day.",
+      "line": 139
+    }
+  ],
+  "next": 6
+}

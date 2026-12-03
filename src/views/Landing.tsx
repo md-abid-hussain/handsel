@@ -232,10 +232,10 @@ export function Landing() {
                 scratch the foil or answer your question. It never sits in the page waiting to be found.
               </li>
               <li>
-                <strong>Gone after {GIFT_LIMITS.keepDays} days.</strong> The gift, its photos and the voice note are deleted.
+                <strong>Gone after {GIFT_LIMITS.keepDays} days.</strong> The gift, its photos, voice note and replies are deleted, or sooner if you delete them.
               </li>
               <li>
-                <strong>One honest limit.</strong> Anyone who has the link can open the gift, so send it only to them.
+                <strong>One honest limit.</strong> Anyone with the link can open the gift, unless you let in only the first few. Send it only to them.
               </li>
             </ul>
           </article>

@@ -1,0 +1,112 @@
+{
+  "id": "box-limits",
+  "desc": "A box holds up to six things: one letter, up to four photos, a voice note of up to 45 seconds, two to four promises and up to two tickets.",
+  "keywords": [
+    "up to",
+    "photos",
+    "seconds",
+    "promises",
+    "things",
+    "tickets"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A box holds up to six things: one letter, up to four photos, a voice note of up to 45 seconds, two to four promises and up to two tickets.",
+      "at": "2026-12-03T13:06:01.916Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  objectsMax: 6,",
+      "line": 60,
+      "block": "cd4920ea2c99"
+    },
+    {
+      "id": "m2",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  photosMax: 4,",
+      "line": 52,
+      "block": "9e0c8e5c80b6"
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  voiceSeconds: 45,",
+      "line": 56,
+      "block": "f7b73a4b30b1"
+    },
+    {
+      "id": "m4",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  promisesMax: 4,",
+      "line": 42,
+      "block": "0157f0ec7e15"
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  ticketsMax: 2,",
+      "line": 48,
+      "block": "e6370133458f"
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "src/landing/sections.tsx",
+      "rev": 1,
+      "anchor": "Up to {countWord(GIFT_LIMITS.objectsMax)} things, each one something they can hold for a moment",
+      "line": 104,
+      "note": "landing: what goes in the box"
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "src/landing/sections.tsx",
+      "rev": 1,
+      "anchor": "Up to {countWord(GIFT_LIMITS.photosMax)} photos of moments you shared, each with a line written under it.",
+      "line": 112,
+      "note": "landing: photos"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "src/landing/sections.tsx",
+      "rev": 1,
+      "anchor": "Your voice, up to {GIFT_LIMITS.voiceSeconds} seconds, recorded right there in the browser.",
+      "line": 115,
+      "note": "landing: voice"
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "src/make/StepsMedia.tsx",
+      "rev": 1,
+      "anchor": "Up to {GIFT_LIMITS.voiceSeconds} seconds. You can listen back and record again before anything goes in the box.",
+      "line": 476,
+      "note": "voice step"
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "Up to six things in a box. Handsel never sells anything and never handles money",
+      "line": 44
+    }
+  ],
+  "next": 11
+}

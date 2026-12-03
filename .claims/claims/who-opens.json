@@ -1,0 +1,186 @@
+{
+  "id": "who-opens",
+  "desc": "Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place.",
+  "keywords": [
+    "anyone with the link",
+    "first few people",
+    "open limit",
+    "as many people as",
+    "browser counts as one person"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place.",
+      "at": "2026-12-03T13:05:01.970Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "shared/gift.ts",
+      "rev": 1,
+      "anchor": "  openLimitMax: 20,",
+      "line": 68,
+      "block": "eb0399e6f606",
+      "note": "GIFT_LIMITS.openLimitMax"
+    },
+    {
+      "id": "m2",
+      "kind": "code",
+      "path": "src/make/draft.ts",
+      "rev": 0,
+      "anchor": "export const OPEN_LIMITS = [1, 2, 3, 5, 10] as const;",
+      "line": 126,
+      "block": "f74c26386ad0",
+      "note": "CONFLICT: the picker offers 1, 2, 3, 5 or 10; the owner's decision and the server allow 1 to 20 (owner to decide whether to offer more) | choices offered on the wrapping step",
+      "ack": {
+        "sig": "901a3d876186",
+        "note": "conflict registered, awaiting the user's decision: the picker offers 1, 2, 3, 5 or 10; the owner's decision and the server allow 1 to 20 (owner to decide whether to offer more)",
+        "at": "2026-12-03T13:05:02.070Z"
+      }
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "anchor": "<span>Anyone with the link</span>",
+      "line": 279,
+      "block": "585b16df1969",
+      "note": "wrapping step: default"
+    },
+    {
+      "id": "m4",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "anchor": "<small>Anyone after them sees only the wrapped parcel.</small>",
+      "line": 290,
+      "block": "1941f99b10aa",
+      "note": "wrapping step: limited"
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "anchor": "{draft.openLimit === null ? \"Anyone with the link can open it.\" : \"Anyone with the link can see the wrapped parcel.\"}",
+      "line": 482,
+      "block": "05253124ef5a",
+      "note": "last step"
+    },
+    {
+      "id": "m6",
+      "kind": "code",
+      "path": "src/make/copy.ts",
+      "rev": 1,
+      "anchor": ": `Only the first ${limit} people who open the link can see inside.`;",
+      "line": 55,
+      "block": "63813fb39f51",
+      "note": "openLimitLine"
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "src/views/OpenView.tsx",
+      "rev": 1,
+      "anchor": "This gift has already been opened by as many people as {result.from} allowed, so it can't be opened here.",
+      "line": 49,
+      "note": "recipient past the limit"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "anchor": "Anyone with the link can open the gift, unless you let in only the first few. Send it only to them.",
+      "line": 238,
+      "note": "landing: one honest limit"
+    },
+    {
+      "id": "m11",
+      "kind": "text",
+      "path": "src/make/StepsMedia.tsx",
+      "rev": 1,
+      "anchor": "days; whoever opens the gift can see them.",
+      "line": 219,
+      "note": "photos step"
+    },
+    {
+      "id": "m12",
+      "kind": "text",
+      "path": "src/make/StepsMedia.tsx",
+      "rev": 1,
+      "anchor": "days; whoever opens the gift can play it.",
+      "line": 479,
+      "note": "voice step"
+    },
+    {
+      "id": "m13",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- **Optional open limit:** `openLimit`, 1 to 20 (`GIFT_LIMITS.openLimitMax`), off by default.",
+      "line": 57
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "- Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers (optional, off by default).",
+      "line": 152
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: anyone with the link can open a gift unless the sender limits it to the first 1 to 20 browsers (optional, off by default).",
+      "line": 355
+    },
+    {
+      "id": "m16",
+      "kind": "code",
+      "path": "src/views/GiverView.tsx",
+      "rev": 1,
+      "anchor": "? `${openLimitLine(openLimit)} Anyone with this link can see this page.`",
+      "line": 251,
+      "block": "79a7046d2610",
+      "note": "sender page share text, limited"
+    },
+    {
+      "id": "m17",
+      "kind": "code",
+      "path": "src/views/GiverView.tsx",
+      "rev": 1,
+      "anchor": ": \"Anyone with this link can open the gift and see this page.\";",
+      "line": 252,
+      "block": "9e0bbf643269",
+      "note": "sender page share text"
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "wrapping step: limited",
+      "anchor": "Only the first few people who open it",
+      "line": 289
+    },
+    {
+      "id": "m19",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "open limit note",
+      "anchor": ": \"Each browser counts as one person, so a second device takes a second place.\"}",
+      "line": 315,
+      "block": "41767f3aa6c3"
+    }
+  ],
+  "next": 20
+}

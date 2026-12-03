@@ -1,0 +1,57 @@
+{
+  "id": "time-lock",
+  "desc": "A sender can keep a gift shut until a date and time within the next year; until then the link shows only the wrapped parcel and the server serves nothing inside.",
+  "keywords": [
+    "not before",
+    "keep it shut",
+    "until a date",
+    "opens on"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "A sender can keep a gift shut until a date and time within the next year; until then the link shows only the wrapped parcel and the server serves nothing inside.",
+      "at": "2026-12-03T13:05:50.638Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "wrapping step",
+      "anchor": "<small>Until then the link shows only the wrapped parcel.</small>",
+      "line": 238,
+      "block": "a16fec82d29e"
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "note": "landing: packed, wrapped, tied",
+      "anchor": "You can also keep it shut until a date, so it opens on the birthday",
+      "line": 178
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "src/make/validate.ts",
+      "rev": 1,
+      "anchor": "put(\"openAt\", \"Choose a time within the next year\");",
+      "line": 67,
+      "block": "cc08c3216b92"
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- **Optional time lock:** `openAt`, at most a year ahead; the server serves nothing before it.",
+      "line": 56
+    }
+  ],
+  "next": 5
+}

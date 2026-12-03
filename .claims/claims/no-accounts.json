@@ -1,0 +1,65 @@
+{
+  "id": "no-accounts",
+  "desc": "There are no accounts or logins for anyone: the link is the key for the recipient, and a sender's list lives in their browser (and, under their code, on the server).",
+  "keywords": [
+    "no accounts",
+    "sign up",
+    "log in",
+    "the link is the key",
+    "account to make"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "There are no accounts or logins for anyone: the link is the key for the recipient, and a sender's list lives in their browser (and, under their code, on the server).",
+      "at": "2026-12-03T13:05:38.654Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "note": "landing: how it's kept safe",
+      "anchor": "<strong>No accounts.</strong> You don't sign up, and neither do they. The link is the key.",
+      "line": 228,
+      "block": "40f2dd73433a"
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "note": "landing: one link to send",
+      "anchor": "them to install and no account to make.",
+      "line": 195
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "No accounts, no passwords. A sender's gifts are listed in their own browser, and a four-word code brings that list back on another device.",
+      "line": 135
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: no accounts or login. A \"gifts you've sent\" list in the browser, and a four-word code, made on the first gift, that brings the list back on another device.",
+      "line": 352
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "- No login or accounts. The link is the key. A sender's gifts are listed in their browser (`/sent`), and a four-word code made on the first gift brings the list back on another device.",
+      "line": 149
+    }
+  ],
+  "next": 6
+}

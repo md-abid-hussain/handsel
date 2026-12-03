@@ -1,0 +1,102 @@
+{
+  "id": "tagline",
+  "desc": "Handsel's tagline is \"a little something\"; the title reads \"Handsel: a little something\" and share text speaks of wrapping a little something.",
+  "keywords": [
+    "a little something",
+    "tagline"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Handsel's tagline is \"a little something\"; the title reads \"Handsel: a little something\" and share text speaks of wrapping a little something.",
+      "at": "2026-12-03T13:03:54.310Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "index.html",
+      "rev": 1,
+      "note": "tab title",
+      "anchor": "<title>Handsel: a little something</title>",
+      "line": 21,
+      "block": "227f9fe9531e"
+    },
+    {
+      "id": "m2",
+      "kind": "code",
+      "path": "index.html",
+      "rev": 1,
+      "anchor": "<meta property=\"og:title\" content=\"Handsel: a little something\" />",
+      "line": 14,
+      "block": "6ebca119a58b"
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "src/ui/Logo.tsx",
+      "rev": 1,
+      "note": "landing header tagline",
+      "anchor": "{tagline && <span className=\"hs-tag\">a little something</span>}",
+      "line": 136,
+      "block": "1c80a30f9652"
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "src/views/Landing.tsx",
+      "rev": 1,
+      "note": "landing footer",
+      "anchor": "Handsel: a little something. Built for Netlify Unwrapped 2026. Runs on Netlify Server.",
+      "line": 252
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "src/views/SentView.tsx",
+      "rev": 1,
+      "anchor": "document.title = \"Handsel: a little something\";",
+      "line": 132,
+      "block": "568590128d2b"
+    },
+    {
+      "id": "m6",
+      "kind": "code",
+      "path": "src/ui/shareMessage.ts",
+      "rev": 1,
+      "note": "share text",
+      "anchor": "\"I've wrapped a little something for you. Open it when you have a quiet moment.\"",
+      "line": 39,
+      "block": "1b1ce08a6201"
+    },
+    {
+      "id": "m7",
+      "kind": "code",
+      "path": "src/ui/shareMessage.ts",
+      "rev": 1,
+      "note": "email subject",
+      "anchor": "subject: again ? \"The link to your gift\" : \"I wrapped a little something for you\",",
+      "line": 46,
+      "block": "eea6e4fa996e"
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "The app is now called **Handsel**, tagline \"a little something\" (owner, Dec 3).",
+      "line": 14
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: the app is called Handsel, tagline \"a little something\".",
+      "line": 358
+    }
+  ],
+  "next": 10
+}

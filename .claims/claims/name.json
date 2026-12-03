@@ -1,0 +1,93 @@
+{
+  "id": "name",
+  "desc": "The app is called Handsel (renamed from Tear Here on Dec 3 2026; internal keys, headers, env vars, repo and Netlify project keep the old name on purpose).",
+  "keywords": [
+    "handsel",
+    "tear here"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The app is called Handsel (renamed from Tear Here on Dec 3 2026; internal keys, headers, env vars, repo and Netlify project keep the old name on purpose).",
+      "at": "2026-12-03T13:03:52.237Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "index.html",
+      "rev": 1,
+      "note": "og site name",
+      "anchor": "<meta property=\"og:site_name\" content=\"Handsel\" />",
+      "line": 12,
+      "block": "05b0f5c712bc"
+    },
+    {
+      "id": "m2",
+      "kind": "code",
+      "path": "src/ui/Logo.tsx",
+      "rev": 1,
+      "note": "header wordmark",
+      "anchor": "<span className=\"hs-name\">Handsel</span>",
+      "line": 135,
+      "block": "c53c09f01170"
+    },
+    {
+      "id": "m3",
+      "kind": "code",
+      "path": "src/views/SentView.tsx",
+      "rev": 1,
+      "note": "sent page tab title",
+      "anchor": "document.title = \"Gifts you've sent · Handsel\";",
+      "line": 130,
+      "block": "62979ab660d8"
+    },
+    {
+      "id": "m4",
+      "kind": "code",
+      "path": "src/gift/sample.ts",
+      "rev": 1,
+      "note": "landing sample gift",
+      "anchor": "signoff: \"From the people who made Handsel\",",
+      "line": 18,
+      "block": "6d1b76f34ca3"
+    },
+    {
+      "id": "m5",
+      "kind": "code",
+      "path": "package.json",
+      "rev": 1,
+      "anchor": "\"name\": \"handsel\",",
+      "line": 2,
+      "block": "463de059e033"
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "# Handsel — plan and source of truth",
+      "line": 1
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "# Handoff — Handsel (formerly Tear Here)",
+      "line": 1
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "public/audio/CREDITS.md",
+      "rev": 1,
+      "note": "old name kept on purpose: says where it went",
+      "anchor": "Every file in this folder was generated for Handsel (then called Tear Here)",
+      "line": 3
+    }
+  ],
+  "next": 9
+}
