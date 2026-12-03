@@ -14,6 +14,26 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import {
+  HANDOFF_PAUSE,
+  ITEMS_DELAY,
+  LID_SECONDS,
+  PAPER_SECONDS,
+  UNTIE_SECONDS,
+  VIEWS,
+  WRAPPED,
+  easeInOut,
+  easeOutBack,
+  handoffSeconds,
+  itemAt,
+  itemsSeconds,
+  lidAt,
+  paperAt,
+  ribbonAt,
+  type CameraPose,
+  type Pose,
+  type View,
+} from "./pose";
 
 const W = 1;
 const D = 1.2;
@@ -21,6 +41,11 @@ const H = 0.4;
 const RIBBON_W = 0.13;
 /** Where the ribbons cross, measured along z (38% of the way down the top). */
 const BOW_Z = (0.38 - 0.5) * D;
+/** The paper rounds over the top edges with this radius, then tucks under the top sheet. */
+const CURL = 0.012;
+/** The top sheet: inside the rounded edges, overlapping the tucked lips. */
+const TOP_W = W - 0.012;
+const TOP_D = D - 0.012;
 const KRAFT = 0xb98b5e;
 const CORE = 0xfbf7f0;
 
@@ -71,7 +96,7 @@ export interface SceneOptions {
 }
 
 export type PointerMode = "none" | "bow" | "paper";
-export type View = "hero" | "tear" | "open";
+export type { View };
 
 interface Tween {
   start: number;
@@ -79,6 +104,8 @@ interface Tween {
   ease: (t: number) => number;
   step: (k: number) => void;
   resolve: () => void;
+  /** Moves the camera, rather than the parcel. */
+  camera?: boolean;
 }
 
 interface Scrap {
@@ -101,22 +128,6 @@ interface Stroke {
   lastTime: number;
 }
 
-const VIEWS: Record<View, { elevation: number; radius: number; target: [number, number, number] }> = {
-  // A three-quarter beauty angle while it is still wrapped.
-  hero: { elevation: 47, radius: 0.92, target: [0, 0.2, 0.02] },
-  // Higher and closer, so the top is easy to reach with a finger.
-  tear: { elevation: 62, radius: 0.84, target: [0, 0.16, 0.05] },
-  // Looking down into the open box.
-  open: { elevation: 64, radius: 1.1, target: [0, 0.32, -0.06] },
-};
-
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
-const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-const easeIn = (t: number) => t * t * t;
-const easeOutBack = (t: number) => {
-  const c = 1.4;
-  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
-};
 
 function texture(canvas: HTMLCanvasElement, color = true): THREE.CanvasTexture {
   const t = new THREE.CanvasTexture(canvas);
@@ -170,6 +181,76 @@ function radialTexture(stops: Array<[number, string]>): THREE.CanvasTexture {
  * cupped so it catches a highlight down its middle like satin under tension.
  * `notch` cuts a V into the far end.
  */
+/**
+ * A sheet that stands up in its own x–y plane, facing +z, then rounds over
+ * backwards (towards -z) with radius `r` and runs on flat for `flat`: paper
+ * or ribbon turning over the top edge of the box. The texture runs on round
+ * the bend.
+ */
+function curlGeometry(width: number, straight: number, r: number, flat: number, segments = 7): THREE.BufferGeometry {
+  const rows: Array<[number, number]> = [
+    [0, 0],
+    [straight, 0],
+  ];
+  for (let i = 1; i <= segments; i++) {
+    const a = (i / segments) * (Math.PI / 2);
+    rows.push([straight + r * Math.sin(a), -r + r * Math.cos(a)]);
+  }
+  if (flat > 0) rows.push([straight + r, -r - flat]);
+  const lengths = [0];
+  for (let i = 1; i < rows.length; i++) {
+    const [y0, z0] = rows[i - 1] as [number, number];
+    const [y1, z1] = rows[i] as [number, number];
+    lengths.push((lengths[i - 1] as number) + Math.hypot(y1 - y0, z1 - z0));
+  }
+  const total = lengths[lengths.length - 1] as number;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  rows.forEach(([y, z], i) => {
+    const v = (lengths[i] as number) / total;
+    positions.push(-width / 2, y, z, width / 2, y, z);
+    uvs.push(0, v, 1, v);
+    if (i < rows.length - 1) {
+      const a = i * 2;
+      index.push(a, a + 1, a + 3, a, a + 3, a + 2);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Woven satin: darker selvedges near both edges, fine ridges along the
+ * length. `along` says which texture axis runs down the ribbon.
+ */
+function satinTexture(along: "u" | "v"): THREE.CanvasTexture {
+  const across = 128;
+  const length = 8;
+  const [canvas, ctx] = along === "u" ? makeCanvas(length, across) : makeCanvas(across, length);
+  for (let i = 0; i < across; i++) {
+    const t = i / (across - 1);
+    const edge = Math.min(t, 1 - t);
+    let shade = 240 + Math.sin(i * 0.31) * 3;
+    if (edge < 0.03) shade -= 46;
+    else if (edge < 0.05) shade += 8;
+    else if (edge < 0.065) shade -= 18;
+    const c = Math.max(0, Math.min(255, Math.round(shade)));
+    ctx.fillStyle = `rgb(${c},${c},${c})`;
+    if (along === "u") ctx.fillRect(0, i, length, 1);
+    else ctx.fillRect(i, 0, 1, length);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function ribbonGeometry(
   path: THREE.Vector3[],
   across: THREE.Vector3,
@@ -260,6 +341,11 @@ export class ParcelScene {
   private focusRadius = VIEWS.hero.radius;
   private target = new THREE.Vector3(...VIEWS.hero.target);
   private disposed = false;
+  private pose: Pose = { ...WRAPPED };
+  private frameShift: [number, number] = [0, 0];
+  private viewZoom = 1;
+  private onScreen = true;
+  private readonly visibility: IntersectionObserver;
 
   constructor(options: SceneOptions) {
     this.options = options;
@@ -566,7 +652,7 @@ export class ParcelScene {
     this.disposables.push(this.paperTexture);
     const topMaterial = paperMaterial(options.top, this.paperTexture);
     topMaterial.alphaTest = 0.5;
-    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.006, D + 0.006), topMaterial);
+    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(TOP_W, TOP_D), topMaterial);
     this.paperTop.rotation.x = -Math.PI / 2;
     this.paperTop.position.y = H + 0.003;
     this.paperTop.receiveShadow = true;
@@ -581,8 +667,8 @@ export class ParcelScene {
     for (const [face, width, yaw, x, z] of sides) {
       const map = texture(face.map);
       this.disposables.push(map);
-      const geometry = new THREE.PlaneGeometry(width, H + 0.003);
-      geometry.translate(0, (H + 0.003) / 2, 0);
+      // Up the side, round the edge, and tucked under the top sheet.
+      const geometry = curlGeometry(width, H - 0.004 - CURL, CURL, 0.022);
       const outer = new THREE.Mesh(geometry, paperMaterial(face, map));
       outer.castShadow = outer.receiveShadow = true;
       const inner = new THREE.Mesh(geometry, core);
@@ -600,50 +686,69 @@ export class ParcelScene {
     /* ----- Ribbon, bow and tag ----- */
 
     const ribbonColor = new THREE.Color(options.ribbonColor);
-    const satin = new THREE.MeshPhysicalMaterial({
-      color: ribbonColor.clone().multiplyScalar(0.86),
-      roughness: 0.42,
-      sheen: 0.22,
-      sheenRoughness: 0.55,
-      sheenColor: ribbonColor.clone().lerp(new THREE.Color(0xffffff), 0.25),
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.5,
-      envMapIntensity: 1.1,
-      side: THREE.DoubleSide,
-    });
-    this.disposables.push(satin);
+    // Satin: a long, soft highlight running down the ribbon (anisotropic),
+    // woven selvedges, and a pale sheen at grazing angles.
+    const satinFor = (along: "u" | "v") => {
+      const weave = satinTexture(along);
+      const material = new THREE.MeshPhysicalMaterial({
+        color: ribbonColor.clone().multiplyScalar(0.9),
+        map: weave,
+        bumpMap: weave,
+        bumpScale: 0.12,
+        roughness: 0.32,
+        anisotropy: 0.8,
+        anisotropyRotation: along === "u" ? 0 : Math.PI / 2,
+        sheen: 0.35,
+        sheenRoughness: 0.4,
+        sheenColor: ribbonColor.clone().lerp(new THREE.Color(0xffffff), 0.35),
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.45,
+        envMapIntensity: 1.25,
+        side: THREE.DoubleSide,
+      });
+      this.disposables.push(weave, material);
+      return material;
+    };
+    const satin = satinFor("u");
+    const satinV = satinFor("v");
     const lift = 0.007;
-    const strip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
-      const geometry = new THREE.PlaneGeometry(w, h);
-      // Anchor one end at the origin so the strip can be whisked away from it.
-      if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
-      else geometry.translate(0, (sign * h) / 2, 0);
-      const mesh = new THREE.Mesh(geometry, satin);
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, axis: "x" | "y") => {
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
       this.ribbon.add(mesh);
-      this.ribbonParts.push({ mesh, axis: anchor });
+      this.ribbonParts.push({ mesh, axis });
       return mesh;
     };
-    const topZ = strip(RIBBON_W, D + 0.02, "y", -1);
+    /** Flat along the top, anchored at one end so it can be whisked away from it. */
+    const flatStrip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
+      const geometry = new THREE.PlaneGeometry(w, h);
+      if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
+      else geometry.translate(0, (sign * h) / 2, 0);
+      return add(geometry, anchor === "x" ? satin : satinV, anchor);
+    };
+    /** Up a side from the table and round the edge to meet the top run at `top`. */
+    const r = CURL + lift - 0.003;
+    const sideStrip = (top: number) => add(curlGeometry(RIBBON_W, top - r, r, 0), satinV, "y");
+    const runZ = D + 2 * lift - 2 * r;
+    const runX = W + 2 * lift - 2 * r;
+    const topZ = flatStrip(RIBBON_W, runZ, "y", -1);
     topZ.rotation.x = -Math.PI / 2;
-    topZ.position.set(0, H + lift, -(D + 0.02) / 2);
-    const frontZ = strip(RIBBON_W, H, "y", 1);
+    topZ.position.set(0, H + lift, -runZ / 2);
+    const frontZ = sideStrip(H + lift);
     frontZ.position.set(0, 0, D / 2 + lift);
-    const backZ = strip(RIBBON_W, H, "y", 1);
+    const backZ = sideStrip(H + lift);
     backZ.rotation.y = Math.PI;
     backZ.position.set(0, 0, -D / 2 - lift);
-    const topX = strip(W + 0.02, RIBBON_W, "x", 1);
+    const topX = flatStrip(runX, RIBBON_W, "x", 1);
     topX.rotation.x = -Math.PI / 2;
-    topX.position.set(-(W + 0.02) / 2, H + lift + 0.002, BOW_Z);
-    const rightX = strip(RIBBON_W, H, "y", 1);
+    topX.position.set(-runX / 2, H + lift + 0.002, BOW_Z);
+    const rightX = sideStrip(H + lift + 0.002);
     rightX.rotation.y = Math.PI / 2;
     rightX.position.set(W / 2 + lift, 0, BOW_Z);
-    const leftX = strip(RIBBON_W, H, "y", 1);
+    const leftX = sideStrip(H + lift + 0.002);
     leftX.rotation.y = -Math.PI / 2;
     leftX.position.set(-W / 2 - lift, 0, BOW_Z);
 
-    // The bow: two full loops in a shallow V, two smaller ones behind, two
-    // notched tails and a knot.
     const zAxis = new THREE.Vector3(0, 0, 1);
     const addLoop = (side: number, size: number, yaw: number, pitch: number, lower: number) => {
       const path: THREE.Vector3[] = [];
@@ -769,8 +874,14 @@ export class ParcelScene {
     this.observer = new ResizeObserver(() => this.fit());
     this.observer.observe(container);
     this.fit();
-    this.lastFrame = performance.now();
-    this.frame = requestAnimationFrame(this.tick);
+    // Nothing is drawn while the tab is hidden or the canvas is scrolled away.
+    document.addEventListener("visibilitychange", this.wake);
+    this.visibility = new IntersectionObserver((entries) => {
+      this.onScreen = entries.some((entry) => entry.isIntersecting);
+      this.wake();
+    });
+    this.visibility.observe(container);
+    this.wake();
   }
 
   /* ---------- Public controls ---------- */
@@ -788,154 +899,114 @@ export class ParcelScene {
 
   /** Moves the camera to one of the staged viewpoints. */
   setView(view: View, instant = false): Promise<void> {
-    const to = VIEWS[view];
-    const from = { elevation: this.elevation, radius: this.focusRadius, target: this.target.clone() };
-    const goal = new THREE.Vector3(...to.target);
-    const d = instant || this.options.reducedMotion ? 0 : 1;
-    return this.tween(1.0 * d, easeInOut, (k) => {
-      this.elevation = from.elevation + (THREE.MathUtils.degToRad(to.elevation) - from.elevation) * k;
-      this.focusRadius = from.radius + (to.radius - from.radius) * k;
-      this.target.lerpVectors(from.target, goal, k);
-    });
+    return this.moveCamera(VIEWS[view], instant ? 0 : 1);
+  }
+
+  /** Puts the camera at a viewpoint at once: for scroll-driven pages. */
+  setCamera(to: CameraPose) {
+    this.tweens = this.tweens.filter((tween) => !tween.camera);
+    this.elevation = THREE.MathUtils.degToRad(to.elevation);
+    this.focusRadius = to.radius;
+    this.target.set(...to.target);
+  }
+
+  /**
+   * Slides the picture across the screen without changing the perspective,
+   * as fractions of its width and height (positive: right and up), so the
+   * parcel can sit beside the words on a wide screen and above them on a phone.
+   * `zoom` widens the staged views (`setView`) by that factor.
+   */
+  setFrame(x: number, y: number, zoom = 1) {
+    this.viewZoom = zoom;
+    if (x === this.frameShift[0] && y === this.frameShift[1]) return;
+    this.frameShift = [x, y];
+    this.fit();
+  }
+
+  /** Where the camera is now, without the slow drift. */
+  getCamera(): CameraPose {
+    return {
+      elevation: THREE.MathUtils.radToDeg(this.elevation),
+      radius: this.focusRadius,
+      target: [this.target.x, this.target.y, this.target.z],
+    };
+  }
+
+  /** The parcel's state as progress values; see `Pose`. */
+  getPose(): Pose {
+    return { ...this.pose };
+  }
+
+  /**
+   * Poses the parcel: any mix of ribbon, paper, lid, items and handoff,
+   * forwards or backwards. Running animations of the parcel stop first.
+   */
+  setPose(next: Partial<Pose>) {
+    this.halt();
+    this.applyPose({ ...this.pose, ...next });
+  }
+
+  /** Stops the parcel's running animations where they are. Their promises never settle. */
+  halt() {
+    this.tweens = this.tweens.filter((tween) => tween.camera);
   }
 
   /** The ribbon goes slack and is whisked off; the tag drops beside the box. */
   async untie(instant = false): Promise<void> {
-    const d = instant || this.options.reducedMotion ? 0 : 1;
-    const bowFrom = this.bow.scale.clone();
-    const first = this.tween(0.26 * d, easeIn, (k) => {
-      this.bow.scale.set(bowFrom.x * (1 - 0.86 * k), bowFrom.y * (1 - 0.92 * k), bowFrom.z * (1 - 0.6 * k));
-      this.bow.position.y = (this.bow.userData.home as THREE.Vector3).y + 0.05 * Math.sin(k * Math.PI);
-    });
-    const second = this.tween(
-      0.42 * d,
-      easeIn,
-      (k) => {
-        for (const part of this.ribbonParts) {
-          if (part.axis === "x") part.mesh.scale.x = 1 - k;
-          else part.mesh.scale.y = 1 - k;
-        }
-      },
-      0.14 * d,
-    );
-    const home = this.tagMesh.userData.home as THREE.Vector3;
-    const tag = this.tween(
-      0.6 * d,
-      easeOut,
-      (k) => {
-        // It slides off the side and comes to rest on the felt beside the box.
-        this.tagMesh.position.set(home.x + 0.62 * k, home.y - (H + 0.014) * easeIn(k), home.z - 0.2 * k);
-        this.tagMesh.rotation.z = -0.16 + 0.42 * k;
-      },
-      0.1 * d,
-    );
+    const d = this.speed(instant);
     void this.setView("tear", instant);
-    await Promise.all([first, second, tag]);
-    this.ribbon.visible = false;
+    await this.animatePose("ribbon", 1, UNTIE_SECONDS * d);
   }
 
   /** What is left of the paper comes away: the top lifts off, the sides fall open. */
   async removePaper(instant = false): Promise<void> {
-    const d = instant || this.options.reducedMotion ? 0 : 1;
+    const d = this.speed(instant);
     if (this.stroke) this.endStroke();
-    const top = this.paperTop;
-    top.material.transparent = true;
-    const lift = this.tween(0.55 * d, easeIn, (k) => {
-      top.position.y = H + 0.003 + 0.55 * k;
-      top.position.z = -0.9 * k;
-      top.rotation.x = -Math.PI / 2 + 0.7 * k;
-      top.material.opacity = 1 - k;
-    });
-    const fall = this.sideHinges.map((hinge, i) =>
-      this.tween(0.62 * d, easeOutBack, (k) => (hinge.rotation.x = (Math.PI / 2) * k), (0.08 + i * 0.07) * d),
-    );
-    await Promise.all([lift, ...fall]);
-    top.visible = false;
+    await this.animatePose("paper", 1, PAPER_SECONDS * d);
   }
 
   /**
    * The lid lifts away, the tissue folds back, light spills out, and what is
-   * inside rises, turns to face the viewer and is handed forward.
+   * inside rises, turns to face the viewer and is handed forward (unless
+   * `handOff` is false: then it stays risen above the box).
    */
-  async openBox(instant = false): Promise<void> {
-    const d = instant || this.options.reducedMotion ? 0 : 1;
-    await this.tween(0.34 * d, easeOut, (k) => {
-      this.lid.position.y = 0.34 * k;
-      this.lid.rotation.x = -0.12 * k;
-    });
-    if (d) this.burst();
-    const lidAway = this.tween(0.6 * d, easeInOut, (k) => {
-      this.lid.position.set(0, 0.34 - (0.34 + H - 0.03) * easeIn(k) + 0.25 * Math.sin(k * Math.PI), -(D + 0.16) * k);
-      this.lid.rotation.x = -0.12 * (1 - k);
-    });
-    const tissue = this.tissue.map((hinge, i) =>
-      this.tween(
-        0.6 * d,
-        easeOut,
-        (k) => (hinge.rotation.z = (hinge.userData.side as number) * -2.7 * k),
-        (0.22 + i * 0.09) * d,
-      ),
-    );
-    const glow = this.tween(
-      0.9 * d,
-      easeOut,
-      (k) => {
-        this.glow.intensity = 1.9 * k;
-        this.glowSprite.material.opacity = 0.5 * k;
-      },
-      0.15 * d,
-    );
-    const look = this.setView("open", instant);
+  async openBox(instant = false, handOff = true): Promise<void> {
+    const d = this.speed(instant);
     const count = this.items.length;
-    const rise = this.items.map((item, i) => {
-      const home = item.userData.home as THREE.Vector3;
-      const yaw = item.userData.yaw as number;
-      const spread = count > 1 ? i / (count - 1) - 0.5 : 0;
-      return this.tween(
-        0.95 * d,
-        easeOutBack,
-        (k) => {
-          // Up out of the box, fanned across, tilted to face the camera.
-          item.position.set(
-            home.x + (spread * 0.9 - home.x) * k,
-            home.y + (0.66 - Math.abs(spread) * 0.12) * k,
-            home.z + (0.12 - home.z) * k,
-          );
-          item.rotation.set(1.02 * k, yaw * (1 - k) - spread * 0.5 * k, -spread * 0.16 * k);
-          item.scale.setScalar(1 + 0.25 * k);
-        },
-        (0.5 + i * 0.13) * d,
-      );
-    });
-    await Promise.all([lidAway, glow, look, ...tissue, ...rise]);
-
+    const lid = this.animatePose("lid", 1, LID_SECONDS * d);
+    if (d) void this.wait(0.34).then(() => this.burst());
+    const look = this.wait(0.34 * d).then(() => this.setView("open", instant));
+    const rise = this.wait(ITEMS_DELAY * d).then(() => this.animatePose("items", 1, itemsSeconds(count) * d));
+    await Promise.all([lid, look, rise]);
+    if (!handOff) return;
     // Handed forward: each one comes towards the viewer and gives way to the
     // real thing on the page.
-    await this.tween(0.25 * d, (t) => t, () => {});
-    await Promise.all(
-      this.items.map((item, i) => {
-        const from = item.position.clone();
-        const materials = item.material as THREE.Material[];
-        return this.tween(
-          0.5 * d,
-          easeIn,
-          (k) => {
-            item.position.set(from.x * (1 + 0.5 * k), from.y + 0.25 * k, from.z + 1.5 * k);
-            item.scale.setScalar(1.25 + 0.9 * k);
-            for (const material of materials) material.opacity = 1 - k;
-            item.castShadow = k < 0.2;
-          },
-          i * 0.07 * d,
-        );
-      }),
-    );
-    for (const item of this.items) item.visible = false;
+    await this.wait(HANDOFF_PAUSE * d);
+    await this.animatePose("handoff", 1, handoffSeconds(count) * d);
+  }
+
+  /**
+   * Everything goes back in, the lid goes on, the paper wraps round and the
+   * ribbon ties: the opening run backwards. Resolves when it is tied.
+   */
+  async pack(instant = false): Promise<void> {
+    const d = this.speed(instant);
+    const count = this.items.length;
+    if (this.stroke) this.endStroke();
+    await this.animatePose("handoff", 0, handoffSeconds(count) * d * this.pose.handoff);
+    await this.animatePose("items", 0, itemsSeconds(count) * d * this.pose.items);
+    void this.setView("hero", instant);
+    await this.animatePose("lid", 0, LID_SECONDS * d * this.pose.lid);
+    await this.animatePose("paper", 0, PAPER_SECONDS * d * this.pose.paper);
+    await this.animatePose("ribbon", 0, UNTIE_SECONDS * 1.4 * d * this.pose.ribbon);
   }
 
   dispose() {
     this.disposed = true;
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
+    this.visibility.disconnect();
+    document.removeEventListener("visibilitychange", this.wake);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("pointerdown", this.onPointerDown);
     canvas.removeEventListener("pointermove", this.onPointerMove);
@@ -952,7 +1023,92 @@ export class ParcelScene {
     canvas.remove();
   }
 
+  /* ---------- Posing ---------- */
+
+  private speed(instant: boolean) {
+    return instant || this.options.reducedMotion ? 0 : 1;
+  }
+
+  /** Resolves after `seconds` of scene time. */
+  private wait(seconds: number): Promise<void> {
+    return this.tween(seconds, (t) => t, () => {});
+  }
+
+  /** Runs one pose value to `to` over `seconds`; the easing lives in the placements. */
+  private animatePose(key: keyof Pose, to: number, seconds: number): Promise<void> {
+    const from = this.pose[key];
+    if (from === to) return Promise.resolve();
+    return this.tween(seconds, (t) => t, (k) => this.applyPose({ ...this.pose, [key]: from + (to - from) * k }));
+  }
+
+  private moveCamera(to: CameraPose, d: number): Promise<void> {
+    this.tweens = this.tweens.filter((tween) => !tween.camera);
+    const from = { elevation: this.elevation, radius: this.focusRadius, target: this.target.clone() };
+    const goal = new THREE.Vector3(...to.target);
+    const promise = this.tween(1.0 * d * this.speed(false), easeInOut, (k) => {
+      this.elevation = from.elevation + (THREE.MathUtils.degToRad(to.elevation) - from.elevation) * k;
+      this.focusRadius = from.radius + (to.radius * this.viewZoom - from.radius) * k;
+      this.target.lerpVectors(from.target, goal, k);
+    });
+    const last = this.tweens[this.tweens.length - 1];
+    if (last) last.camera = true;
+    return promise;
+  }
+
+  private applyPose(pose: Pose) {
+    this.pose = pose;
+
+    const ribbon = ribbonAt(pose.ribbon, H);
+    const bowHome = this.bow.userData.home as THREE.Vector3;
+    this.bow.scale.set(...ribbon.bowScale);
+    this.bow.position.set(bowHome.x, bowHome.y + ribbon.bowLift, bowHome.z);
+    for (const part of this.ribbonParts) {
+      part.mesh.scale.x = part.axis === "x" ? ribbon.strips : 1;
+      part.mesh.scale.y = part.axis === "y" ? ribbon.strips : 1;
+    }
+    this.ribbon.visible = ribbon.visible;
+    const tagHome = this.tagMesh.userData.home as THREE.Vector3;
+    this.tagMesh.position.set(tagHome.x + ribbon.tag[0], tagHome.y + ribbon.tag[1], tagHome.z + ribbon.tag[2]);
+    this.tagMesh.rotation.z = -0.16 + ribbon.tagSpin;
+
+    const paper = paperAt(pose.paper);
+    if (pose.paper > 0 && this.stroke) this.endStroke();
+    const top = this.paperTop;
+    top.position.set(0, H + 0.003 + paper.topLift, paper.topBack);
+    top.rotation.x = -Math.PI / 2 + paper.topTilt;
+    top.material.transparent = paper.topOpacity < 1;
+    top.material.opacity = paper.topOpacity;
+    top.visible = paper.topVisible;
+    this.sideHinges.forEach((hinge, i) => (hinge.rotation.x = paper.sides[i] ?? 0));
+
+    const lid = lidAt(pose.lid, H, D);
+    this.lid.position.set(...lid.lid);
+    this.lid.rotation.x = lid.lidTilt;
+    this.tissue.forEach((hinge, i) => (hinge.rotation.z = (hinge.userData.side as number) * -2.7 * (lid.tissue[i] ?? 0)));
+    this.glow.intensity = 1.9 * lid.glow;
+    this.glowSprite.material.opacity = 0.5 * lid.glow;
+
+    const count = this.items.length;
+    this.items.forEach((item, i) => {
+      const home = item.userData.home as THREE.Vector3;
+      const place = itemAt(pose.items, pose.handoff, i, count, [home.x, home.y, home.z], item.userData.yaw as number);
+      item.position.set(...place.position);
+      item.rotation.set(...place.rotation);
+      item.scale.setScalar(place.scale);
+      for (const material of item.material as THREE.Material[]) material.opacity = place.opacity;
+      item.castShadow = place.opacity > 0.8;
+      item.visible = place.visible;
+    });
+  }
+
   /* ---------- Frame loop ---------- */
+
+  /** Starts the frame loop again if the page is showing and the canvas is on screen. */
+  private readonly wake = () => {
+    if (this.disposed || this.frame || document.hidden || !this.onScreen) return;
+    this.lastFrame = performance.now();
+    this.frame = requestAnimationFrame(this.tick);
+  };
 
   private tween(duration: number, ease: (t: number) => number, step: (k: number) => void, delay = 0): Promise<void> {
     if (duration <= 0) {
@@ -981,7 +1137,8 @@ export class ParcelScene {
   }
 
   private readonly tick = (now: number) => {
-    if (this.disposed) return;
+    this.frame = 0;
+    if (this.disposed || document.hidden || !this.onScreen) return;
     const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
     this.clock += dt;
@@ -1077,6 +1234,9 @@ export class ParcelScene {
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    const [x, y] = this.frameShift;
+    if (x || y) this.camera.setViewOffset(w, h, -x * w, y * h, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.placeCamera(0);
   }
@@ -1248,7 +1408,7 @@ export class ParcelScene {
       this.flap.visible = false;
       return;
     }
-    const half = this.options.stripHalfWidth * W;
+    const half = this.options.stripHalfWidth * TOP_W;
     const height = Math.min(0.15, Math.max(0.03, length * 0.45));
     const positions = this.flapPositions;
     const uvs = this.flapUvs;
@@ -1258,13 +1418,13 @@ export class ParcelScene {
       const here = this.pointAt(stroke, arc);
       const ahead = this.pointAt(stroke, front + length * Math.min(1, s + 0.04));
       const behind = this.pointAt(stroke, front + length * Math.max(0, s - 0.04));
-      let tx = (ahead[0] - behind[0]) * W;
-      let tz = (ahead[1] - behind[1]) * D;
+      let tx = (ahead[0] - behind[0]) * TOP_W;
+      let tz = (ahead[1] - behind[1]) * TOP_D;
       const norm = Math.hypot(tx, tz) || 1;
       tx /= norm;
       tz /= norm;
-      const x = (here[0] - 0.5) * W;
-      const z = (here[1] - 0.5) * D;
+      const x = (here[0] - 0.5) * TOP_W;
+      const z = (here[1] - 0.5) * TOP_D;
       const y = H + 0.006 + height * Math.sin(Math.PI * Math.pow(s, 0.55)) * (1 - 0.3 * s) + 0.03 * s;
       // Ragged where it tore: the width wanders with position along the path,
       // so the edge stays put as the strip grows instead of shimmering.
@@ -1281,10 +1441,10 @@ export class ParcelScene {
       // Print taken from the paper the strip came off.
       const source = this.pointAt(stroke, front * (1 - s));
       const q = row * 4;
-      uvs[q] = source[0] - (tz * w) / W;
-      uvs[q + 1] = 1 - (source[1] + (tx * w) / D);
-      uvs[q + 2] = source[0] + (tz * w) / W;
-      uvs[q + 3] = 1 - (source[1] - (tx * w) / D);
+      uvs[q] = source[0] - (tz * w) / TOP_W;
+      uvs[q + 1] = 1 - (source[1] + (tx * w) / TOP_D);
+      uvs[q + 2] = source[0] + (tz * w) / TOP_W;
+      uvs[q + 3] = 1 - (source[1] - (tx * w) / TOP_D);
     }
     (this.flapGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (this.flapGeometry.attributes.uv as THREE.BufferAttribute).needsUpdate = true;
