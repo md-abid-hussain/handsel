@@ -9,9 +9,24 @@ import { LabelCursor } from "../ui/effects";
 import { Parcel, type ParcelHandle, type Stage } from "../parcel/Parcel";
 import type { TagText } from "../parcel/Ribbon";
 import { sampleItems, sideFace, topFace } from "./faces";
+import { WRAPPED } from "./pose";
 import { ParcelScene } from "./scene";
 
 export type { ParcelHandle, Stage };
+
+/**
+ * Direct hold of the scene, for a page that poses the parcel itself (the
+ * front page scrolls it through the whole story).
+ */
+export interface ParcelControl {
+  scene: ParcelScene;
+  /** Takes the parcel out of the visitor's hands: animations stop where they are, input is off. */
+  hold(): void;
+  /** Gives it back wrapped, tied and with whole paper, ready to be opened again. */
+  rewrap(): void;
+  /** Mends the torn paper (best done while it is out of sight). */
+  freshPaper(): void;
+}
 
 interface Parcel3DProps {
   paper: PaperStyle;
@@ -23,6 +38,8 @@ interface Parcel3DProps {
   onTear?(strokeId: number, pts: number[]): void;
   onOpen?(): void;
   onStage?(stage: Stage): void;
+  /** Called with the scene once it is running, and with null when it goes. Never called for the flat parcel. */
+  onControl?(control: ParcelControl | null): void;
 }
 
 /** Fraction of the top paper that must be torn before the rest comes away. */
@@ -162,7 +179,35 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
     scene.markPaperDirty();
     scene.setMode(live.current.interactive && stageRef.current === "ribbon" ? "bow" : "none");
 
+    const owned = scene;
+    const clearTimers = () => {
+      for (const t of timers.current) window.clearTimeout(t);
+      timers.current = [];
+    };
+    const freshPaper = () => {
+      if (engine.progress <= 0) return;
+      engine.reset();
+      owned.markPaperDirty();
+    };
+    live.current.onControl?.({
+      scene: owned,
+      hold() {
+        clearTimers();
+        owned.halt();
+        owned.setMode("none");
+      },
+      rewrap() {
+        clearTimers();
+        freshPaper();
+        owned.setPose(WRAPPED);
+        setStage("ribbon");
+        owned.setMode(live.current.interactive ? "bow" : "none");
+      },
+      freshPaper,
+    });
+
     return () => {
+      live.current.onControl?.(null);
       for (const t of timers.current) window.clearTimeout(t);
       timers.current = [];
       scene?.dispose();
@@ -170,7 +215,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       sceneRef.current = null;
       engineRef.current = null;
     };
-  }, [paper, ribbonColor, tag.to, tag.from, reduced, flat, beginOpening, untie]);
+  }, [paper, ribbonColor, tag.to, tag.from, reduced, flat, beginOpening, untie, setStage]);
 
   useImperativeHandle(
     ref,
