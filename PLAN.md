@@ -1,5 +1,7 @@
 # Tear Here — plan and source of truth
 
+**Arriving fresh? Read `HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
+
 This file is written so that anyone (or any session) arriving with no memory of the conversation can carry on. If something here conflicts with a brief, this file wins; tell the lead.
 
 Last rewritten: Thu Dec 3 2026.
@@ -212,46 +214,85 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - The sessions that share the main folder are on the same files by definition; the lead commits their paths as they hand back, so nothing sits uncommitted between briefs.
 - One dev server per copy of the code: `localhost:5273` is the main folder. A worktree session runs its own on another port only while it works, and it should be stopped after its branch is merged.
 
-## 11. State of things (Dec 3, midday)
+## 11. State of things (Dec 3, afternoon)
 
-**Built and tested in isolation**
-- Server: rooms, gifts, uploads, locks, redemption, time lock (272 tests).
-- Draft generation on Haiku: one real run, about 8 s.
-- 3D parcel: wrapped view, ribbon pull and tearing seen working.
-- Recorded sounds and granular tearing (126 tests); **nobody has listened yet**.
-- Gift objects v1 (letter, coupons, ticket) and make flow v1 (single page), both against mocks.
-- Effects: backdrops, underline, label cursor.
+**Done and checked by the lead in a real browser against the local server**
+- Make a gift through all eight steps: a real drafted letter (Haiku), a photo upload, promises, a question-locked ticket, save.
+- Open a real gift: its own paper, ribbon and tag; the 3D opening through every stage; the real objects on the table.
+- Ticket: wrong answer refused with tries left, right answer reveals the code; scratch ticket reveals by button.
+- Coupon redeems and stays stamped.
+- Reaction and note go back; the sender's page shows everything live, also with both pages open in one browser, and after a reload.
+- Landing page merged (pull request 1): one parcel carried through the story by scrolling.
+- All on `main`; types clean; 637 tests pass.
 
-**Not yet verified**
-- The full opening after the latest scene rewrite (the preview was in the background).
-- Anything on a phone.
-- Anything on the real Netlify runtime beyond the first WebSocket echo: Blobs binary storage, edge caching of media, Safari audio.
+**Done and checked by a separate verification pass (Dec 3)**
+- Time lock: wrapped parcel with the opening time, no way in, API hides contents, unlock and redeem refused, opens by itself when the time arrives.
+- Voice note: upload, playback, pause, seek display (with an uploaded recording, not a microphone).
+- Refresh and back button in the make flow lose nothing, including uploaded photos.
+- Phone size (375 to 390 px): every make step, the gift page before and after opening, each object in hand, the reply panel, the sender's page. No sideways scrolling.
+- Edge cases: missing and invalid links, empty box, letter at its limit, http links refused, an 9 MB photo shrunk to about 290 KB.
 
-**Not built**
-- The join: make → save → open a real gift → reply → sender's page (in progress).
-- Photos, voice, question lock on the page (in progress).
-- Packing animation.
-- 3D items in the box showing the real gift (they are samples).
-- Privacy copy for photos and voice.
+**Known problems (from that pass), not yet fixed**
+1. "Wrap a gift back" opens an empty tag: the names are not carried over (`src/views/OpenView.tsx` passes nothing).
+2. Keyboard focus: the hidden "Pull the ribbon" button sits under the 3D canvas so focus is invisible there; focus falls to the page body after opening the parcel, after adding the fourth promise, after removing a promise, and after a refused recording; "Add a promise" does not focus the new line.
+3. Small tap targets on phones: "Open it for me" (about 90 by 20 px) and the logo link.
+4. Copy: the wrapping step promises a countdown the recipient never sees; "Draft it again" shows when nothing was drafted; the sign-off can repeat the sender's name; the "no gift here" page tells a sender to "ask whoever sent it".
+
+**In progress**
+- Landing session, round 2 (own worktree): landing composition fixes; items rising from the box drawn from the real gift; no empty moment before the contents; first objects brought up under the box; the packing animation on "Wrap and get the link"; frame sheets of the landing scroll, the opening and the packing at desktop and phone size.
+
+**Not yet verified by anyone**
+- Recording a voice note with a real microphone.
+- Any real phone.
+- The sounds, by ear.
+- The real Netlify environment (nothing deployed): Blobs storage of media, edge caching, Safari audio.
 
 **No longer needed**
 - Music-box object and its crank (retired; code stays for old gifts).
 - Live watching, cursors and the stroke log (strokes are not sent).
-- The single-page make flow (being replaced by steps).
-- The room-tone sound bed (`room.mp3` is only fetched if switched on; leave it off).
-- The scratch `POST /api/rooms` sample flow on the landing page.
+- The room-tone sound bed (leave off).
 
-## 12. Order of work to the deadline
+## 12. What is next
 
-| When | Goal |
-|---|---|
-| Thu Dec 3 | Join end to end with real gifts; photos, voice, locked tickets |
-| Fri Dec 4 | Owner tries the whole flow locally. Fix what breaks. Phone pass. First preview deploy and checks on the real runtime |
-| Sat Dec 5 | Packing animation; real items in the 3D box; paper and ribbon made more beautiful |
-| Sun Dec 6 | Polish every screen; sound mix by ear; privacy copy; rename the site; first production deploy |
-| Mon Dec 7 | Playtest on real phones; final deploy by midday PT; video; submit |
+The owner's instruction (Dec 3): commit first; let the running session finish; then work through this list. Sub-sessions build, the lead coordinates and verifies. Keep Netlify cost at zero if possible, and never above the 9 dollar plan.
 
-**Cut order if time runs short:** wrap a gift back, time lock, backdrops other than evergreen, question lock, voice note.
+**A. Fix what verification found** (section 11, problems 1 to 4).
+
+**B. Validate the whole workflow again with pictures**
+- Use real sample photos so the result shows properly. Skip audio for now.
+- A full manual screenshot check of every screen at desktop and phone size.
+
+**C. Opening and sharing**
+- Confetti when the box opens, with a proper flow around it.
+- Share buttons on the sender's page: WhatsApp, email, the phone's own share sheet, copy link.
+
+**D. Look and feel**
+- Use the screen properly on big and small windows; animation that feels right; more real without getting heavier.
+- A better background, better gift wrap, and the tearing animation needs another look.
+- Use the components the owner shared, where they fit and without breaking the flow. Status:
+  - Used: expandable card (pick an object up), 3D and comet card (tilt and foil sheen), draggable card (move things on the table), highlighter (hand-drawn underline), animated theme toggler (backdrop picker), pointer (label cursor), typewriter (pen caret while the letter drafts).
+  - To do or check: confetti, text animate (letter lines on first unfold), direction-aware selection in the pickers, pixel image for photos, card spotlight, meteors and particles in the midnight backdrop, the photo swap component for the photo stack.
+  - Skipped on purpose: smooth cursor, squiggly text.
+
+**E. More for the sender**
+- Light markup in the letter (for example bold and italic), kept safe.
+- More kinds of thing a sender might want to put in the box; decide which with the owner before building.
+
+**F. Before shipping**
+- Privacy wording complete for photos, voice and replies.
+- First free preview deploy and checks on the real Netlify environment (needs the owner's go-ahead).
+- Rename the Netlify project, production deploy, video, submit.
+
+**G. From the requirements audit** (`docs/requirements-audit.md`, Dec 3)
+- Drafting stays on the owner's Anthropic key. One featured primitive is enough and Netlify Server qualifies; Agent Runners are coding agents, not an inference service; AI Gateway is week 2's primitive, earns nothing in week 1, and would spend credits (about 0.19 per drafted gift) with no built-in cap.
+- A production deploy must exist before the deadline or the entry cannot qualify. Do the first one early (Dec 5 or 6) with `TEAR_HERE_ANTHROPIC_KEY` set in Netlify first, then check storage, media, sockets, drafting and Safari audio on the real site.
+- Show the primitive in the submission with a 60 to 90 second two-window video. The audit also suggested a live "opening now" signal with tear progress on the sender's page; the owner declined it (Dec 3): the sender's page shows only pending or opened, plus what comes back.
+- Drafting quality: the letter came back longer than its limit and was cut, and it invented a detail that was not in the description. Fix the prompt and test with several descriptions.
+- Expected cost of a plausible month on the free plan: about 165 to 185 of 300 credits (deploys, bandwidth, requests).
+
+**Cut order if time runs short:** more object types, letter markup, backdrops other than evergreen, question lock, voice note.
+
+**Login:** not planned. See section 15.
 
 ## 13. Running it
 
@@ -273,8 +314,13 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - Dec 3: drafts on Haiku at low effort; AI optional.
 - Dec 3: make flow becomes separate steps.
 - Dec 3: end to end first, polish after.
+- Dec 3: no live opening signal or tear progress on the sender's page; pending or opened, and replies, is enough.
+- Dec 3: landing page built as one 3D parcel carried through a scroll story; merged by pull request.
+- Dec 3: work from worktree sessions lands through pull requests; everyone starts from the latest `main`.
 
 ## 15. Open questions for the owner
+
+- **Login or accounts?** Lead's recommendation: no. The link is the key, a recipient should never meet a sign-in, and judges must be able to use everything without credentials. If senders need to find past gifts, keep a "gifts you've sent" list in the browser instead.
 
 - Does the ElevenLabs plan allow these sounds in a public project?
 - Public or private repo at submission (a code link is optional).
