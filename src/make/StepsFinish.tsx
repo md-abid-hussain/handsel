@@ -1,6 +1,6 @@
 /** The last two steps: wrapping the box, then looking it over and sending it. */
 import { useEffect, useMemo, useRef, useState, type Dispatch } from "react";
-import { flushSync } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { motion } from "motion/react";
 import { BACKDROP_IDS, GIFT_LIMITS, PAPER_IDS, RIBBONS, RIBBON_IDS, type GiftObject, type MelodyId } from "../../shared/gift";
 import { MELODIES } from "../audio";
@@ -8,8 +8,8 @@ import { GiftObjectView } from "../gift/objects";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
 import { STEP_NAME, describeContents } from "./copy";
-import type { StepProps } from "./Frame";
-import { buildGift, parseLocalTime, toLocalTime, type Action, type Draft, type Step } from "./draft";
+import { BAR_END, type StepProps } from "./Frame";
+import { buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
 import { MiniParcel, PaperCanvas, RIBBON_NAME, paperName } from "./paper";
 import { useTunePlayer } from "./tune";
 import { PlayIcon, StopIcon } from "./ui";
@@ -93,11 +93,20 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
 
         <fieldset>
           <legend className="mk-legend">
-            Ribbon <span className="mk-legend-value">{RIBBON_NAME[wrapping.ribbon]}</span>
+            Ribbon{" "}
+            <span className="mk-legend-value">
+              {RIBBON_NAME[wrapping.ribbon]}
+              {ribbonClashes(wrapping.paper, wrapping.ribbon) ? ", hard to see on this paper" : ""}
+            </span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2.5">
             {RIBBON_IDS.map((id) => (
-              <label key={id} className="mk-ribbon-swatch" data-checked={wrapping.ribbon === id || undefined}>
+              <label
+                key={id}
+                className="mk-ribbon-swatch"
+                data-checked={wrapping.ribbon === id || undefined}
+                data-clash={ribbonClashes(wrapping.paper, id) || undefined}
+              >
                 <input
                   type="radio"
                   name="ribbon"
@@ -108,7 +117,10 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                 />
                 <span className="mk-ribbon-chip" style={{ background: RIBBONS[id] }} />
                 {wrapping.ribbon === id && <Marker group="ribbon" className="mk-marker mk-marker-ribbon" />}
-                <span className="sr-only">{RIBBON_NAME[id]}</span>
+                <span className="sr-only">
+                  {RIBBON_NAME[id]}
+                  {ribbonClashes(wrapping.paper, id) ? ", a poor match: the same colour as this paper" : ""}
+                </span>
               </label>
             ))}
           </div>
@@ -146,7 +158,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
           <legend className="mk-legend">
             Tune <span className="mk-legend-value">{tuneName}</span>
           </legend>
-          <p className="mt-1 text-sm text-cream/70">A music box plays it as they tear the paper.</p>
+          <p className="mt-1 text-sm text-cream/70">A music box plays it when the lid lifts.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {[...(hasWritten ? [{ id: "written" as const, name: `Written for ${to}` }] : []), ...MELODIES.map((m) => ({ id: m.id, name: m.name }))].map(
               (option) => {
@@ -269,6 +281,10 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
 
   useEffect(() => () => controller.current?.abort(), []);
 
+  // The final action sits in the bottom bar, where Next is on every other step.
+  const [bar, setBar] = useState<HTMLElement | null>(null);
+  useEffect(() => setBar(document.getElementById(BAR_END)), []);
+
   async function wrap() {
     if (fix && fix !== "send") {
       onGo(fix);
@@ -368,15 +384,19 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
           </p>
         )}
 
-        <button
-          type="button"
-          className="btn btn-primary mk-btn-big mt-6 w-full"
-          onClick={() => void wrap()}
-          disabled={saving || empty || uploading > 0}
-          aria-busy={saving || undefined}
-        >
-          {saving ? "Wrapping it" : fix && fix !== "send" ? `Go to ${STEP_NAME[fix].toLowerCase()}` : problem ? "Try again" : "Wrap and get the link"}
-        </button>
+        {bar &&
+          createPortal(
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void wrap()}
+              disabled={saving || empty || uploading > 0}
+              aria-busy={saving || undefined}
+            >
+              {saving ? "Wrapping it" : fix && fix !== "send" ? `Go to ${STEP_NAME[fix].toLowerCase()}` : problem ? "Try again" : "Wrap and get the link"}
+            </button>,
+            bar,
+          )}
       </div>
     </div>
   );

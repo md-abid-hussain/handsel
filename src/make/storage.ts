@@ -56,6 +56,7 @@ const StoredDraft = z.object({
     backdrop: z.enum(BACKDROP_IDS).optional(),
   }),
   wrappingChosen: z.boolean(),
+  ribbonChosen: z.boolean().default(false),
   spareTune: Tune.nullable(),
   openAt: str,
   drafting: z

@@ -2,6 +2,9 @@
 import type { ReactNode } from "react";
 import { STEPS, stepNumber, type Step } from "./draft";
 
+/** Where a step without "Next" puts its final action, so it sits in the bar like Next does. */
+export const BAR_END = "mk-bar-end";
+
 /** Buttons that stay at the bottom of the screen while the page scrolls. */
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
@@ -52,10 +55,13 @@ export function StepFrame({ step, title, lead, optional, wide, children, onBack,
         ) : (
           <span />
         )}
-        {onNext && (
+        {onNext ? (
           <button type="button" className="btn btn-primary" onClick={onNext} disabled={nextDisabled}>
             {nextLabel}
           </button>
+        ) : (
+          // The last step puts its own way to finish here (see BAR_END).
+          <span id={BAR_END} className="contents" />
         )}
       </ActionBar>
     </section>

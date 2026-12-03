@@ -20,6 +20,8 @@ import {
   type Tune,
   type Wrapping,
 } from "../../shared/gift";
+import { RIBBONS } from "../../shared/gift";
+import { PAPERS } from "../tear/papers";
 
 /** The pages of the flow, in order. */
 export const STEPS = ["who", "letter", "photos", "voice", "promises", "present", "wrapping", "send"] as const;
@@ -99,6 +101,8 @@ export interface Draft {
   wrapping: Wrapping;
   /** True once the giver has picked paper, ribbon or tune themselves, so a draft no longer changes them. */
   wrappingChosen: boolean;
+  /** True once the giver has picked the ribbon themselves, so it is never moved for them. */
+  ribbonChosen: boolean;
   /** A drafted tune kept aside while a ready-made melody is tried. */
   spareTune: Tune | null;
   /** "" or a local date and time, "YYYY-MM-DDTHH:mm": the box stays shut until then. */
@@ -136,6 +140,7 @@ export function emptyDraft(from = ""): Draft {
     tickets: [],
     wrapping: { ...DEFAULT_WRAPPING },
     wrappingChosen: false,
+    ribbonChosen: false,
     spareTune: null,
     openAt: "",
     drafting: null,
@@ -259,6 +264,30 @@ export function parseLocalTime(value: string): Date | null {
 export function toLocalTime(date: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}T${two(date.getHours())}:${two(date.getMinutes())}`;
+}
+
+/* ---------- Ribbon against paper ---------- */
+
+/** True when the ribbon is the colour of the paper's ground, where it all but disappears. */
+export function ribbonClashes(paper: PaperId, ribbon: RibbonId): boolean {
+  const ground = PAPERS.find((p) => p.id === paper)?.base;
+  return ground !== undefined && ground.toLowerCase() === RIBBONS[ribbon].toLowerCase();
+}
+
+/** A ribbon that shows well on each paper. */
+const GOOD_RIBBON: Record<PaperId, RibbonId> = {
+  confetti: "cranberry",
+  stripes: "navy",
+  stars: "marigold",
+  dots: "navy",
+  boughs: "cranberry",
+};
+
+/** The ribbon to use on this paper: the one given, unless it clashes. */
+export function ribbonFor(paper: PaperId, ribbon: RibbonId): RibbonId {
+  if (!ribbonClashes(paper, ribbon)) return ribbon;
+  const good = GOOD_RIBBON[paper];
+  return ribbonClashes(paper, good) ? (RIBBON_IDS.find((id) => !ribbonClashes(paper, id)) ?? ribbon) : good;
 }
 
 /* ---------- From draft to gift ---------- */
@@ -415,11 +444,16 @@ export function reducer(state: Draft, action: Action): Draft {
 
     case "set-paper":
       if (!PAPER_IDS.includes(action.paper)) return state;
-      return { ...state, wrapping: { ...state.wrapping, paper: action.paper }, wrappingChosen: true };
+      return {
+        ...state,
+        // A ribbon the giver did not pick moves out of the way of a paper it would vanish on.
+        wrapping: { ...state.wrapping, paper: action.paper, ribbon: state.ribbonChosen ? state.wrapping.ribbon : ribbonFor(action.paper, state.wrapping.ribbon) },
+        wrappingChosen: true,
+      };
 
     case "set-ribbon":
       if (!RIBBON_IDS.includes(action.ribbon)) return state;
-      return { ...state, wrapping: { ...state.wrapping, ribbon: action.ribbon }, wrappingChosen: true };
+      return { ...state, wrapping: { ...state.wrapping, ribbon: action.ribbon }, wrappingChosen: true, ribbonChosen: true };
 
     case "set-backdrop":
       if (!BACKDROP_IDS.includes(action.backdrop)) return state;
@@ -513,7 +547,7 @@ function applyDraftEvent(state: Draft, event: GenerateEvent): Draft {
       // The wrapping is only a suggestion: it never overrides a choice already made.
       if (!state.wrappingChosen) {
         const { paper, ribbon, melody, tune } = event.gift.wrapping;
-        next = { ...next, wrapping: { ...state.wrapping, paper, ribbon, melody, tune }, spareTune: null };
+        next = { ...next, wrapping: { ...state.wrapping, paper, ribbon: ribbonFor(paper, ribbon), melody, tune }, spareTune: null };
       }
       return next;
     }

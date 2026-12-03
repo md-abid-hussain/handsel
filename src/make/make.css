@@ -1406,3 +1406,9 @@
     rotate: none;
   }
 }
+
+/* A ribbon the colour of the paper's ground: still allowed, marked as a poor match. */
+.mk-ribbon-swatch[data-clash] .mk-ribbon-chip {
+  opacity: 0.55;
+  background-image: linear-gradient(135deg, transparent 46%, rgb(27 26 23 / 0.75) 46% 54%, transparent 54%) !important;
+}

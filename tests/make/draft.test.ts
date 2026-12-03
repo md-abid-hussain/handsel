@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GIFT_LIMITS, Gift, SaveGiftRequest } from "../../shared/gift";
+import { GIFT_LIMITS, Gift, PAPER_IDS, SaveGiftRequest } from "../../shared/gift";
 import {
   DRAFTS_MAX,
   STEPS,
@@ -12,6 +12,8 @@ import {
   newObjectId,
   parseLocalTime,
   reducer,
+  ribbonClashes,
+  ribbonFor,
   settleAfterLoad,
   stepAfter,
   stepBefore,
@@ -151,6 +153,35 @@ describe("wrapping", () => {
     const plain = named();
     expect(reducer(plain, { type: "set-melody", melody: "written" })).toBe(plain);
     expect(reducer(plain, { type: "set-melody", melody: "lullaby" })).toBe(plain);
+  });
+});
+
+describe("ribbon against paper", () => {
+  it("knows when a ribbon is the colour of the paper's ground", () => {
+    expect(ribbonClashes("dots", "marigold")).toBe(true);
+    expect(ribbonClashes("stars", "navy")).toBe(true);
+    expect(ribbonClashes("dots", "navy")).toBe(false);
+    for (const paper of PAPER_IDS) expect(ribbonClashes(paper, ribbonFor(paper, "marigold"))).toBe(false);
+    expect(ribbonFor("stripes", "blush")).toBe("blush");
+  });
+
+  it("moves a ribbon nobody picked when the paper changes under it", () => {
+    const draft = reducer(named({ wrapping: { paper: "stars", ribbon: "marigold", melody: "lullaby", tune: null } }), { type: "set-paper", paper: "dots" });
+    expect(draft.wrapping).toMatchObject({ paper: "dots", ribbon: "navy" });
+  });
+
+  it("leaves a ribbon the giver picked alone, clash or not", () => {
+    let draft = reducer(named(), { type: "set-ribbon", ribbon: "marigold" });
+    draft = reducer(draft, { type: "set-paper", paper: "dots" });
+    expect(draft.wrapping).toMatchObject({ paper: "dots", ribbon: "marigold" });
+    expect(draft.ribbonChosen).toBe(true);
+  });
+
+  it("fixes a clashing suggestion from a draft", () => {
+    let draft = reducer(named({ about: "My sister" }), { type: "start-draft", target: "letter" });
+    const gift = drafted({ wrapping: { paper: "dots", ribbon: "marigold", melody: "wistful", tune: null } });
+    draft = reducer(draft, { type: "draft-event", event: { type: "done", gift, source: "model" } });
+    expect(draft.wrapping).toMatchObject({ paper: "dots", ribbon: "navy" });
   });
 });
 
