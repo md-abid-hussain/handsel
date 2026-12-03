@@ -305,10 +305,9 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                 ))}
               </select>
               <p id="open-limit-note" className="mt-1.5 text-sm text-cream/70">
-                Each browser that opens it counts as one person, and can come back to it.
                 {draft.openLimit === 1
-                  ? ` ${to === "them" ? "They" : to} can open it only on the phone or computer they use first.`
-                  : " A second phone or computer takes a second place."}
+                  ? `Each browser counts as one person, so ${to === "them" ? "they" : to} can open it only on the phone or computer they use first.`
+                  : "Each browser counts as one person, so a second phone or computer takes a second place."}
               </p>
             </div>
           )}
@@ -474,16 +473,9 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
             What happens to it
           </h2>
           <p className="mt-1.5 text-[0.95rem] leading-relaxed text-ink/80">
-            {draft.usedAi
-              ? "Your two names and the few words you wrote about them were sent to an outside AI writing service to make the draft. Nothing else was. "
-              : "Nothing you wrote was sent to an AI. "}
-            The words, photos and recording in the box are stored on Netlify, where this site is hosted, so the link works. They are
-            deleted after {GIFT_LIMITS.keepDays} days, or sooner if you delete the gift yourself: this browser keeps the key to do that, under
-            Gifts you've sent. {draft.openLimit === null ? "Anyone with the link can open it." : "Anyone with the link can see the wrapped parcel."}
-          </p>
-          <p className="mt-2 text-[0.95rem] leading-relaxed text-ink/80">
-            {draft.to.trim() || "The person it is for"} can send reactions and notes back. Those appear on the gift's page for you, where
-            anyone with the gift's link can see them.
+            Stored for {GIFT_LIMITS.keepDays} days so the link works, or delete it any time from Gifts you've sent.{" "}
+            {draft.openLimit === null ? "Anyone with the link can open it." : "Anyone with the link can see the wrapped parcel."}
+            {draft.usedAi ? " For the draft, your names and the words about them went to an outside AI writing service." : ""}
           </p>
         </aside>
 
