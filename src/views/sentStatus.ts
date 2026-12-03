@@ -3,8 +3,8 @@
  * opened or not, how much has come back, or gone (gifts are deleted after
  * 30 days (GIFT_LIMITS.keepDays), or by their sender). Two small reads per gift: the gift itself
  * and its room's log. With the sender's key the gift is read as its owner,
- * so checking never takes one of a limited gift's places. Also the sender's
- * delete. No DOM here: runs in tests.
+ * so checking never takes one of a limited gift's places. (Deleting is
+ * `deleteGift` in src/gift/api.ts.) No DOM here: runs in tests.
  */
 import { z } from "zod";
 import { GIFT_API, GIFT_HEADERS } from "../../shared/gift";
@@ -80,24 +80,5 @@ export async function checkSent(id: string, options: Options = {}): Promise<Sent
     // The gift loaded; only the room's log didn't. What the stored state says still counts.
     const activity = applySync(loaded.state, [], "wrapped");
     return isOpened(activity) ? { kind: "opened", notes: 0, reactions: 0 } : { kind: "unknown" };
-  }
-}
-
-export type DeleteResult = "deleted" | "wrong_key" | "busy" | "failed";
-
-/** Deletes a gift for good with its sender's key. A gift that is already gone counts as deleted. */
-export async function deleteSent(id: string, ownerKey: string, options: Omit<Options, "ownerKey"> = {}): Promise<DeleteResult> {
-  try {
-    const response = await fetcher(options)(GIFT_API.gift(id), {
-      method: "DELETE",
-      headers: { [GIFT_HEADERS.authorization]: `Bearer ${ownerKey}` },
-      signal: options.signal,
-    });
-    if (response.status === 204 || response.status === 404) return "deleted";
-    if (response.status === 401 || response.status === 403) return "wrong_key";
-    if (response.status === 429) return "busy";
-    return "failed";
-  } catch {
-    return "failed";
   }
 }

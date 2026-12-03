@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { API } from "../../shared/protocol";
 import { GIFT_API } from "../../shared/gift";
 import type { FetchLike } from "../../src/gift/api";
-import { checkSent, deleteSent } from "../../src/views/sentStatus";
+import { checkSent } from "../../src/views/sentStatus";
 import { GIFT } from "./fixtures";
 
 const ID = "abcdefghjk";
@@ -82,28 +82,5 @@ describe("checkSent", () => {
       kind: "locked",
       openAt: "2030-01-01T00:00:00.000Z",
     });
-  });
-});
-
-describe("deleteSent", () => {
-  function answering(status: number, seen: RequestInit[] = []): FetchLike {
-    return async (_url, init) => {
-      if (init) seen.push(init);
-      return new Response(status === 204 ? null : "{}", { status });
-    };
-  }
-
-  it("sends the key as the sender's proof and calls 204 deleted", async () => {
-    const seen: RequestInit[] = [];
-    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(204, seen) })).toBe("deleted");
-    expect(seen[0]?.method).toBe("DELETE");
-    expect(new Headers(seen[0]?.headers).get("authorization")).toBe(`Bearer ${"k".repeat(43)}`);
-  });
-
-  it("tells a wrong key, too many tries and a failure apart", async () => {
-    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(403) })).toBe("wrong_key");
-    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(429) })).toBe("busy");
-    expect(await deleteSent(ID, "k".repeat(43), { fetch: answering(500) })).toBe("failed");
-    expect(await deleteSent(ID, "k".repeat(43), { fetch: async () => Promise.reject(new Error("offline")) })).toBe("failed");
   });
 });

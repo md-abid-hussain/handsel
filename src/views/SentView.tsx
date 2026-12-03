@@ -8,13 +8,14 @@
 import "./sent.css";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
+import { deleteGift, type DeleteOutcome } from "../gift/api";
 import { navigate, paths } from "../lib/router";
 import { forgetSent, localStore, writeSentList, type SentGift } from "../make/sent";
 import { useSentGifts } from "../make/useSent";
 import { forgetSenderCodeRemote, getSenderCode, pullSentList, readCode, setSenderCode, type FetchListResult } from "../make/senders";
 import { Shell } from "../ui/Shell";
 import { formatOpenAt } from "./useGift";
-import { checkSent, deleteSent, type DeleteResult, type SentStatus } from "./sentStatus";
+import { checkSent, type SentStatus } from "./sentStatus";
 
 /** How many gifts are checked at once. */
 const AT_ONCE = 4;
@@ -152,7 +153,7 @@ export function SentView() {
     setWipeSaid(null);
     const left: SentGift[] = [];
     for (const gift of list) {
-      if (gift.key && (await deleteSent(gift.id, gift.key)) !== "deleted") left.push(gift);
+      if (gift.key && (await deleteGift(gift.id, { ownerKey: gift.key })) !== "deleted") left.push(gift);
     }
     const code = getSenderCode(localStore());
     const codeGone = code ? await forgetSenderCodeRemote(code) : true;
@@ -475,9 +476,9 @@ function SenderCode({ formOpen, onFormOpen, offerForm }: SenderCodeProps) {
   );
 }
 
-const DELETE_PROBLEM: Record<Exclude<DeleteResult, "deleted">, string> = {
+const DELETE_PROBLEM: Record<Exclude<DeleteOutcome, "deleted">, string> = {
   wrong_key: "The key kept in this browser doesn't match this gift, so it can't be deleted from here.",
-  busy: "Too many tries just now. Wait a few minutes, then try again.",
+  too_many_tries: "Too many tries just now. Wait a few minutes, then try again.",
   failed: "That didn't reach us. Check your connection and try again.",
 };
 
@@ -512,7 +513,7 @@ function SentTag({ gift, status, onRemove, onDeleted }: SentTagProps) {
     if (!gift.key) return;
     setDeleting(true);
     setProblem(null);
-    const result = await deleteSent(gift.id, gift.key);
+    const result = await deleteGift(gift.id, { ownerKey: gift.key });
     setDeleting(false);
     if (result === "deleted") onDeleted();
     else setProblem(DELETE_PROBLEM[result]);

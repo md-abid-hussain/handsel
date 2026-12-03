@@ -113,11 +113,6 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
-.mk-btn-big {
-  min-height: 3.25rem;
-  padding: 0.8rem 1.7rem;
-  font-size: 1.08rem;
-}
 .mk-btn-line {
   background: transparent;
   color: var(--color-ink);
@@ -261,9 +256,7 @@
   background: var(--color-navy);
   box-shadow: 0 2px 0 rgb(0 0 0 / 0.12);
 }
-.mk-notepad-input,
-.mk-placeholder,
-.mk-vanish {
+.mk-notepad-input {
   font-family: var(--font-hand);
   font-size: 1.55rem;
   line-height: var(--line);
@@ -300,159 +293,6 @@
 .mk-notepad .mk-count {
   opacity: 1;
 }
-.mk-placeholder,
-.mk-vanish {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-.mk-placeholder {
-  color: rgb(27 26 23 / 0.48);
-}
-.mk-placeholder p {
-  margin: 0;
-}
-.mk-vanish {
-  color: var(--color-ink);
-}
-
-/* ---------- Making: the progress list ---------- */
-.mk-steps {
-  display: grid;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.mk-steps li {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr);
-  align-items: center;
-  column-gap: 0.75rem;
-  color: rgb(245 235 221 / 0.5);
-  transition: color 0.3s;
-}
-.mk-steps li[data-status="started"],
-.mk-steps li[data-status="done"] {
-  color: var(--color-cream);
-}
-.mk-step-label {
-  font-size: 1.02rem;
-  font-weight: 600;
-}
-.mk-step-detail {
-  grid-column: 2;
-  margin-top: -0.1rem;
-  font-size: 0.875rem;
-  color: rgb(245 235 221 / 0.62);
-}
-.mk-step-dot {
-  justify-self: center;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.4);
-}
-.mk-step-dot[data-status="started"] {
-  background: var(--color-marigold);
-  box-shadow: none;
-  animation: mk-pulse 1.3s ease-in-out infinite;
-}
-.mk-step-dot[data-status="halted"] {
-  width: 0.75rem;
-  height: 0.2rem;
-  border-radius: 2px;
-  background: rgb(245 235 221 / 0.45);
-  box-shadow: none;
-}
-.mk-step-tick {
-  width: 1.5rem;
-  height: 1.5rem;
-  overflow: visible;
-}
-.mk-tick-path {
-  stroke: var(--color-marigold);
-  stroke-width: 2.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-dasharray: 40;
-  stroke-dashoffset: 40;
-  animation: mk-draw 0.45s 0.05s ease-out forwards;
-}
-
-/* ---------- Making: the table and the box ---------- */
-.mk-bench {
-  position: relative;
-  width: 100%;
-  max-width: 30rem;
-  margin-inline: auto;
-  aspect-ratio: 10 / 7.2;
-  container-type: inline-size;
-}
-.mk-bench-paper {
-  position: absolute;
-  left: 5%;
-  top: 4%;
-  width: 84%;
-  height: 86%;
-  overflow: hidden;
-  border-radius: 2px;
-  box-shadow: 0 2px 2px rgb(0 0 0 / 0.3), 0 16px 32px rgb(0 0 0 / 0.38);
-  transform-origin: 40% 60%;
-}
-.mk-bench-ribbon {
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 4% 50%);
-  position: absolute;
-  left: -1%;
-  bottom: 13%;
-  width: 62%;
-  height: 4.6cqw;
-  rotate: -21deg;
-  transform-origin: left center;
-  box-shadow: 0 2px 3px rgb(0 0 0 / 0.35), inset 0 -1px 0 rgb(0 0 0 / 0.18);
-}
-.mk-box {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 64%;
-  aspect-ratio: 4 / 3;
-  translate: -46% -48%;
-  border-radius: 4px;
-  background-color: var(--color-kraft);
-  background-image: var(--grain);
-  background-blend-mode: multiply;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.14),
-    0 3px 3px rgb(0 0 0 / 0.3),
-    0 20px 38px rgb(0 0 0 / 0.45);
-}
-.mk-box-floor {
-  position: absolute;
-  inset: 7%;
-  border-radius: 2px;
-  background: var(--color-kraft-deep);
-  box-shadow: inset 0 10px 22px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(0 0 0 / 0.2);
-}
-.mk-tissue {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 30%;
-  background: var(--color-core);
-  opacity: 0.94;
-}
-.mk-tissue-l {
-  left: 0;
-  clip-path: polygon(0 0, 100% 5%, 82% 100%, 0 100%);
-}
-.mk-tissue-r {
-  right: 0;
-  clip-path: polygon(0 4%, 100% 0, 100% 100%, 14% 100%);
-}
-.mk-slot {
-  position: absolute;
-}
 
 /* Miniatures in the box: the real objects, laid out at full size and drawn small. */
 .mk-mini {
@@ -480,12 +320,6 @@
   white-space: pre-wrap;
   overflow-wrap: break-word;
   color: var(--color-ink);
-}
-.mk-letter-signoff {
-  margin: 0.75rem 0 0;
-  text-align: right;
-  font-size: 1.55rem;
-  line-height: 1.2;
 }
 .mk-wet {
   animation: mk-dry 0.9s ease-out both;
@@ -546,26 +380,6 @@
 .mk-coupons-sheet[data-busy] ul,
 .mk-coupons-sheet[data-busy] .mk-add-promise {
   opacity: 0.45;
-}
-
-.mk-strip {
-  display: block;
-  width: 100%;
-  height: auto;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.35));
-}
-.mk-strip-paper {
-  fill: var(--color-core);
-}
-.mk-strip-line {
-  stroke: rgb(28 42 74 / 0.16);
-  stroke-width: 1;
-}
-.mk-strip-hole {
-  fill: var(--color-felt-deep);
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: mk-punch 0.22s ease-out both;
 }
 
 .mk-note {
@@ -647,8 +461,7 @@
   padding: 0;
   border: 0;
 }
-.mk-wrap-panel fieldset + fieldset,
-.mk-wrap-panel fieldset.mk-fieldset-apart {
+.mk-wrap-panel fieldset + fieldset {
   margin-top: 1.6rem;
 }
 .mk-legend {
@@ -1014,32 +827,6 @@
   text-align: left;
 }
 
-.mk-musicbox {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  padding: 1.1rem 1.25rem 0.9rem;
-  border-radius: 5px;
-  background: var(--color-spruce);
-  color: var(--color-cream);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 12px 28px rgb(0 0 0 / 0.35);
-}
-.mk-musicbox-art {
-  flex: none;
-  width: 5.2rem;
-}
-.mk-input.mk-musicbox-input {
-  min-height: 0;
-  padding: 0.15rem 0;
-  border: 0;
-  border-bottom: 1.5px dashed rgb(245 235 221 / 0.45);
-  border-radius: 0;
-  background: transparent;
-  color: var(--color-cream);
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-}
-
 .mk-ticket {
   display: flex;
   overflow: hidden;
@@ -1076,31 +863,6 @@
   overflow: hidden;
 }
 
-.mk-undo {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: calc(5.4rem + env(safe-area-inset-bottom));
-  z-index: 35;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  width: fit-content;
-  max-width: calc(100vw - 2rem);
-  margin-inline: auto;
-  padding: 0.75rem 1.15rem;
-  border-radius: 3px;
-  background-color: var(--color-kraft);
-  background-image: var(--grain);
-  background-blend-mode: multiply;
-  color: var(--color-ink);
-  box-shadow: 0 10px 26px rgb(0 0 0 / 0.5);
-}
-.mk-undo p {
-  margin: 0;
-  font-weight: 550;
-}
 .mk-actionbar {
   position: fixed;
   inset-inline: 0;
@@ -1152,11 +914,6 @@
     scale: 1.35;
   }
 }
-@keyframes mk-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
 @keyframes mk-dry {
   from {
     opacity: 0;
@@ -1181,28 +938,12 @@
     translate: calc(-50% + 0.07em) -0.09em;
   }
 }
-@keyframes mk-punch {
-  from {
-    scale: 1.9;
-    opacity: 0;
-  }
-  to {
-    scale: 1;
-    opacity: 1;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .mk-wet,
   .mk-pen::after,
-  .mk-step-dot,
-  .mk-busy-dot,
-  .mk-strip-hole {
+  .mk-busy-dot {
     animation: none;
-  }
-  .mk-tick-path {
-    animation: none;
-    stroke-dashoffset: 0;
   }
   .mk-swatch {
     transition: none;
@@ -1855,7 +1596,6 @@
 .mk-ribbon-chip {
   box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.15), 0 0 0 1.5px rgb(245 235 221 / 0.28), 0 2px 4px rgb(0 0 0 / 0.4);
 }
-
 
 /* Moving between steps: the new one slides a little in from the way the giver is going. */
 .mk-step-body[data-enter="forward"] {
