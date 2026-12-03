@@ -1,0 +1,69 @@
+/*
+ * The one quiet thing each table has of its own, drawn behind the parcel and
+ * the words, only where a parcel is on the table. In the lamp's colours,
+ * cream and warm gold, so the tables belong together and to the wrapping.
+ *
+ * - Evergreen: a fine grid of dots in the cloth, a few of them lit like
+ *   far-off lamps, slowly glowing and fading.
+ * - Cranberry: long curls of ribbon-light across the table, drawn once as
+ *   the page opens, then still.
+ * - Charcoal: a swirl of gold glitter round the parcel, in the 3D scene
+ *   (scene.ts), so it has real depth.
+ * - Midnight: its snow (backdrops.css).
+ *
+ * Ideas from Aceternity UI's Dotted Glow Background, Background Lines and
+ * Vortex; written here from scratch (see CREDITS.md).
+ */
+:root {
+  --fx-ribbons: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cstyle%3Epath{fill:none;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;animation:d 3.4s cubic-bezier(.3,0,.2,1) forwards}@keyframes d{to{stroke-dashoffset:0}}@media (prefers-reduced-motion:reduce){path{animation:none;stroke-dashoffset:0}}%3C/style%3E%3Cpath d='M-80 230.00219138339264 C 260 77.13338485319792, 520 313.1411718126112, 820 230.00219138339264 S 1380 146.86321095417404, 1700 291.1497139954705' pathLength='1' stroke='%23f5ebdd' stroke-opacity='0.13' stroke-width='2.0' style='animation-delay:0.00s'/%3E%3Cpath d='M-80 346.3085721718653 C 260 246.67046395673904, 520 466.47281361812395, 820 346.3085721718653 S 1380 226.1443307256067, 1700 386.1638154579158' pathLength='1' stroke='%23e8b25a' stroke-opacity='0.19' stroke-width='1.8' style='animation-delay:0.22s'/%3E%3Cpath d='M-80 447.38058169716066 C 260 320.1482672943493, 520 572.7211755200854, 820 447.38058169716066 S 1380 322.039987874236, 1700 498.2735074582852' pathLength='1' stroke='%23f5ebdd' stroke-opacity='0.13' stroke-width='1.5' style='animation-delay:0.44s'/%3E%3Cpath d='M-80 543.3160541338456 C 260 410.49194216518293, 520 607.6270384120882, 820 543.3160541338456 S 1380 479.005069855603, 1700 596.4456989213106' pathLength='1' stroke='%23e98a8a' stroke-opacity='0.18' stroke-width='1.7' style='animation-delay:0.66s'/%3E%3Cpath d='M-80 646.8960728481859 C 260 504.2292640610734, 520 716.7229928480102, 820 646.8960728481859 S 1380 577.0691528483616, 1700 703.9627963630309' pathLength='1' stroke='%23f5ebdd' stroke-opacity='0.16' stroke-width='2.3' style='animation-delay:0.88s'/%3E%3Cpath d='M-80 732.5400577241276 C 260 604.6021765468652, 520 838.7346766114862, 820 732.5400577241276 S 1380 626.345438836769, 1700 783.7152101950325' pathLength='1' stroke='%23e8b25a' stroke-opacity='0.21' stroke-width='2.3' style='animation-delay:1.10s'/%3E%3Cpath d='M-80 814.8898325371043 C 260 714.7050675352593, 520 941.8635089890396, 820 814.8898325371043 S 1380 687.9161560851691, 1700 854.9637385378423' pathLength='1' stroke='%23f5ebdd' stroke-opacity='0.14' stroke-width='1.2' style='animation-delay:1.32s'/%3E%3C/svg%3E");
+}
+
+:root:not([data-backdrop]) .scene:has(.parcel3d, .parcel, .packing-table)::before,
+:root:not([data-backdrop]) .scene:has(.parcel3d, .parcel, .packing-table)::after,
+[data-backdrop="cranberry"] .scene:has(.parcel3d, .parcel, .packing-table)::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* The scene's own ::before is the paper grain, blended soft; these are not. */
+  mix-blend-mode: normal;
+  opacity: 1;
+}
+
+/* Evergreen: the dot grid, faded out towards the edges of the room. */
+:root:not([data-backdrop]) .scene:has(.parcel3d, .parcel, .packing-table)::before {
+  background: radial-gradient(circle, rgb(245 235 221 / 0.34) 0 1.2px, transparent 1.9px) 0 0 / 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 56%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 56%, #000 30%, transparent 100%);
+}
+/* And the lit dots, on the same grid, glowing slowly up and down. */
+:root:not([data-backdrop]) .scene:has(.parcel3d, .parcel, .packing-table)::after {
+  background:
+    radial-gradient(circle at 10px 10px, rgb(255 226 168) 0 1.8px, rgb(255 200 120 / 0.45) 3px, transparent 10px) 0 0 / 260px 220px,
+    radial-gradient(circle at 10px 10px, rgb(255 240 210) 0 1.6px, rgb(255 210 140 / 0.4) 2.6px, transparent 9px) 140px 100px / 380px 300px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 56%, #000 25%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 62% at 50% 56%, #000 25%, transparent 100%);
+  animation: fx-glow 7s ease-in-out infinite alternate;
+}
+
+/* Cranberry: the ribbon lines. */
+[data-backdrop="cranberry"] .scene:has(.parcel3d, .parcel, .packing-table)::before {
+  background: var(--fx-ribbons) 50% 50% / cover no-repeat;
+}
+
+@keyframes fx-glow {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-backdrop]) .scene:has(.parcel3d, .parcel, .packing-table)::after {
+    animation: none;
+    opacity: 0.75;
+  }
+}

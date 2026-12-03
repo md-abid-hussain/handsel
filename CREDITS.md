@@ -31,7 +31,7 @@ All three are under the SIL Open Font License 1.1, served from the app through F
   - The label cursor (`src/ui/effects/LabelCursor.tsx`) is adapted from its Pointer component.
   - The circular backdrop reveal (`src/ui/effects/backdrop.ts`) follows the approach of its Animated Theme Toggler.
   - An earlier midnight backdrop took the idea of drifting particles and meteors from its Particles and Meteors. Both were since replaced by our own snowfall.
-- **Aceternity UI**: picking an object up, tilt and sheen, loose draggable objects, the sliding selection marker and the lamplight on paper are modelled on its components. They are written from scratch. No Aceternity source is included.
+- **Aceternity UI**: picking an object up, tilt and sheen, loose draggable objects, the sliding selection marker and the lamplight on paper are modelled on its components, and so are the tables' own touches: the dotted glow on evergreen (Dotted Glow Background), the ribbon lines on cranberry (Background Lines) and the gold swirl on charcoal (Vortex). They are written from scratch. No Aceternity source is included.
 
 ## Sounds
 
