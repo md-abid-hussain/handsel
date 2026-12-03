@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { beatAt, beatOf, keepOpened, momentAt } from "../../src/landing/story";
+import { beatAt, beatOf, keepOpened, momentAt, spansOf } from "../../src/landing/story";
 import { OPENED, WRAPPED, itemAt, lidAt, paperAt, ribbonAt } from "../../src/parcel3d/pose";
 
 describe("pose placements", () => {
@@ -36,15 +36,31 @@ describe("pose placements", () => {
 });
 
 describe("the story", () => {
-  const centres = [400, 1600, 2400, 3200];
+  const spans = [400, 1600, 2400, 3200].map((c) => ({ start: c, end: c }));
 
   it("maps the middle of the screen to beats between section middles", () => {
-    expect(beatAt(0, centres)).toBe(0);
-    expect(beatAt(400, centres)).toBe(0);
-    expect(beatAt(1000, centres)).toBeCloseTo(0.5);
-    expect(beatAt(2000, centres)).toBeCloseTo(1.5);
-    expect(beatAt(9000, centres)).toBe(3);
+    expect(beatAt(0, spans)).toBe(0);
+    expect(beatAt(400, spans)).toBe(0);
+    expect(beatAt(1000, spans)).toBeCloseTo(0.5);
+    expect(beatAt(2000, spans)).toBeCloseTo(1.5);
+    expect(beatAt(9000, spans)).toBe(3);
     expect(beatAt(100, [])).toBe(0);
+  });
+
+  it("holds a tall section's beat while it fills the screen", () => {
+    const held = spansOf(
+      [
+        { top: 0, height: 800 },
+        { top: 800, height: 3000 },
+        { top: 3800, height: 800 },
+      ],
+      800,
+    );
+    expect(held[1]).toEqual({ start: 1200, end: 3400 });
+    expect(beatAt(2000, held)).toBe(1);
+    expect(beatAt(3300, held)).toBe(1);
+    expect(beatAt(3800, held)).toBeCloseTo(1.5);
+    expect(beatAt(800, held)).toBeCloseTo(0.5);
   });
 
   it("starts wrapped, is open inside, packed again, and wrapped at the end", () => {

@@ -14,8 +14,8 @@ export const SAMPLE_GIFT: Gift = {
       type: "letter",
       id: "sampleltr",
       body:
-        "You just opened a gift.\n\nThis is what yours will feel like to the person you make one for: a letter in your words, a few promises they can tear off when they want them, and the real present tucked underneath.\n\nIt takes about a minute to make.",
-      signoff: "From all of us at Tear Here",
+        "You just opened a gift.\n\nThis is how yours will feel to the person you make one for: a letter in your words, a few promises they can tear off when they want them, and the real present tucked underneath.\n\nMaking one takes a few minutes. Opening it takes a little longer, because nobody rushes this part.",
+      signoff: "From the people who made Tear Here",
       underline: "a letter in your words",
     },
     {

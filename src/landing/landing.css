@@ -391,11 +391,12 @@
     padding: 12svh 3rem;
   }
   .land-beat[data-side="left"],
-  .land-hero {
+  .land-hero,
+  .land-inside {
     align-items: flex-start;
   }
   .land-beat[data-side="right"],
-  .land-inside {
+  .land-uses {
     align-items: flex-end;
   }
   .land-hero {
@@ -411,15 +412,24 @@
   .land-uses {
     padding-top: 30svh;
   }
+  /* Two columns of notes on the right; the open box keeps the left. */
+  .land-uses-inner {
+    width: min(100%, 37rem);
+  }
   .land-uses ul {
-    grid-template-columns: repeat(2, minmax(0, 22rem));
-    justify-content: space-between;
-    column-gap: 2rem;
-    row-gap: 2.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+    row-gap: 2rem;
+  }
+  .land-uses ul > :nth-child(even) {
+    margin-top: 2.5rem;
   }
   .land-close {
     justify-content: flex-end;
     padding-bottom: 2rem;
+  }
+  .land-close-words {
+    margin-top: 52svh;
   }
 }
 
@@ -536,4 +546,9 @@
     justify-content: flex-end;
     padding: 0 11vw 0 0;
   }
+}
+
+/* Room for the letter before it is put on the table, so nothing below jumps. */
+.land-thing-object[data-type="letter"] {
+  min-height: 15rem;
 }

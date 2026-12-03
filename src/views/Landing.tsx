@@ -159,7 +159,7 @@ export function Landing() {
           </article>
         </section>
 
-        <section ref={at(4)} className="land-beat" data-side="left" aria-labelledby="opened-title">
+        <section ref={at(4)} className="land-beat" data-side="right" aria-labelledby="opened-title">
           <article className="sheet land-note" style={{ rotate: "0.9deg" }}>
             <h2 id="opened-title" className="font-display">
               They tear it open

@@ -62,6 +62,10 @@ interface ThingProps {
 function Thing({ type, tilt, children, play, drawn }: ThingProps) {
   const object = objectOf(type);
   const [ref, seen] = useSeen<HTMLDivElement>();
+  // The folded letter is drawn as three copies of its page (one per fold), so
+  // it is put on the table only as it comes near, and opens as it arrives:
+  // the page then holds its words once.
+  const [nearRef, near] = useSeen<HTMLDivElement>("0px 0px 35% 0px");
   const playRef = useRef(play);
   playRef.current = play;
   useEffect(() => {
@@ -73,10 +77,11 @@ function Thing({ type, tilt, children, play, drawn }: ThingProps) {
   if (!object && !drawn) return null;
   return (
     <div ref={ref} className="land-thing">
-      <div className="land-thing-object" style={{ rotate: `${tilt}deg` }}>
+      <div ref={nearRef} className="land-thing-object" data-type={type} style={{ rotate: `${tilt}deg` }}>
         {drawn
           ? drawn(seen)
-          : object && (
+          : object &&
+            (type !== "letter" || near) && (
               // The letter is "picked up" as it comes into view, and unfolds in the hand.
               <GiftObjectView object={object} gift={SAMPLE_GIFT} held={type === "letter" ? seen : undefined} />
             )}

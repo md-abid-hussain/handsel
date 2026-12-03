@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { ParcelControl } from "../parcel3d/Parcel3D";
 import { WRAPPED, mixCamera, smooth, type CameraPose, type Pose } from "../parcel3d/pose";
-import { beatAt, keepOpened, momentAt, type Layout } from "./story";
+import { beatAt, keepOpened, momentAt, spansOf, type Layout, type Span } from "./story";
 
 /** How much of the first stretch the camera takes to come from where the visitor left it. */
 const HANDOVER = 0.3;
@@ -37,7 +37,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
   useEffect(() => {
     if (!ready) return;
     let frame = 0;
-    let centres: number[] = [];
+    let spans: Span[] = [];
     let layout: Layout = "wide";
     let held = false;
     let theirs: Pose | null = null;
@@ -46,20 +46,21 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
 
     const measure = () => {
       layout = window.matchMedia("(min-width: 900px)").matches ? "wide" : "narrow";
-      centres = (sections.current ?? []).map((el) => {
-        if (!el) return 0;
+      const boxes = (sections.current ?? []).map((el) => {
+        if (!el) return { top: 0, height: 0 };
         const rect = el.getBoundingClientRect();
-        return rect.top + window.scrollY + rect.height / 2;
+        return { top: rect.top + window.scrollY, height: rect.height };
       });
+      spans = spansOf(boxes, window.innerHeight);
       // The first beat is the top of the page, whatever the hero's height.
-      if (centres.length) centres[0] = window.innerHeight / 2;
+      if (spans[0]) spans[0] = { start: window.innerHeight / 2, end: window.innerHeight / 2 };
     };
 
     const update = () => {
       frame = 0;
       const c = control.current;
       if (!c) return;
-      const beat = beatAt(window.scrollY + window.innerHeight / 2, centres);
+      const beat = beatAt(window.scrollY + window.innerHeight / 2, spans);
       const moment = momentAt(storyBeat(beat), layout, reduced);
       if (beat <= HERO_ZONE) {
         // The visitor's: the page leaves the framing alone (opening it reframes it), unless the layout changed.
