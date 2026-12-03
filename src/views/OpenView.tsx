@@ -10,6 +10,7 @@ import { ParcelStage } from "../parcel/ParcelStage";
 import type { ParcelScene } from "../parcel3d/scene";
 import { musicBox, sfx } from "../sound";
 import { useBackdrop } from "../ui/effects";
+import { openingPalette } from "../ui/confetti";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { ReplyPanel } from "../ui/ReplyPanel";
 import { Shell } from "../ui/Shell";
@@ -57,6 +58,34 @@ function giftBack(gift: Gift) {
       // The make flow still opens, just with an empty tag.
     })
     .finally(() => navigate(paths.make));
+}
+
+/**
+ * How far the lid has come away when the confetti is thrown: it has lifted
+ * and is swinging back, so the mouth of the box is showing. Read from the
+ * scene, not a clock, so a slow device keeps the two together.
+ */
+const CONFETTI_AT_LID = 0.36;
+/** Without a 3D scene (the flat parcel), the same moment by the clock. */
+const CONFETTI_DELAY_MS = 480;
+/** Never later than this after the lid starts, whatever the scene says. */
+const CONFETTI_LATEST_MS = 2000;
+
+/**
+ * Where the mouth of the box is on screen, and how wide it looks: from the
+ * things still lying inside it, or else from the parcel's own frame.
+ */
+function boxMouth(scene: ParcelScene | null): { x: number; y: number; width: number } | null {
+  const rects = (scene?.itemRects() ?? []).filter((r): r is NonNullable<typeof r> => r !== null && r.width > 0);
+  if (rects.length) {
+    const left = Math.min(...rects.map((r) => r.left));
+    const right = Math.max(...rects.map((r) => r.left + r.width));
+    const top = Math.min(...rects.map((r) => r.top));
+    return { x: (left + right) / 2, y: top, width: right - left };
+  }
+  const frame = document.querySelector<HTMLElement>(".parcel-stage > div")?.getBoundingClientRect();
+  if (!frame || frame.width === 0) return null;
+  return { x: frame.left + frame.width / 2, y: frame.top + frame.height * 0.4, width: Math.min(frame.width * 0.45, 320) };
 }
 
 /** Longest wait set as one timer; setTimeout cannot count further than about 24 days. */
@@ -150,6 +179,34 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
     });
     return () => cancelAnimationFrame(frame);
   }, [stage]);
+
+  // Confetti as the lid comes off, only when the box is opened here and now:
+  // a page that catches up with an opened gift goes straight to the contents
+  // and never passes through the lid lifting.
+  const confettiWatch = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(confettiWatch.current), []);
+  useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (stage === "lifting") {
+      cancelAnimationFrame(confettiWatch.current);
+      const start = performance.now();
+      const watch = () => {
+        const live = scene.current;
+        const waited = performance.now() - start;
+        const due = live ? live.getPose().lid >= CONFETTI_AT_LID : reduce || waited >= CONFETTI_DELAY_MS;
+        if (!due && waited < CONFETTI_LATEST_MS) {
+          confettiWatch.current = requestAnimationFrame(watch);
+          return;
+        }
+        const mouth = boxMouth(live);
+        if (mouth) fx.current?.celebrate({ ...mouth, colors: openingPalette(look) });
+      };
+      watch();
+    } else if (stage === "contents" && !reduce) {
+      // The things are landing on the table: nothing may hang over them.
+      fx.current?.settle(0.35);
+    }
+  }, [stage, look]);
 
   function react(kind: Reaction) {
     room?.sendReact(kind);

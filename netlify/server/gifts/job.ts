@@ -20,6 +20,8 @@ import {
   type Wrapping,
 } from "../../../shared/gift.ts";
 import {
+  BRIEF_SCHEMA,
+  briefPrompt,
   COUPONS_SCHEMA,
   couponsPrompt,
   letterPrompt,
@@ -27,9 +29,19 @@ import {
   tunePrompt,
   WRAPPING_SCHEMA,
   wrappingPrompt,
+  type Brief,
 } from "./prompts.ts";
-import { callJson, classifyError, errorLabel, streamText, type ModelClient } from "./model.ts";
-import { checkCoupons, checkTune, checkWrapping, fixSignoff, LetterStream, type Checked } from "./sanitize.ts";
+import { callJson, classifyError, errorLabel, STEP_EFFORT, streamText, type ModelClient } from "./model.ts";
+import {
+  checkBrief,
+  checkCoupons,
+  checkTune,
+  checkWrapping,
+  fixSignoff,
+  LetterStream,
+  readBrief,
+  type Checked,
+} from "./sanitize.ts";
 import { pause, type EventSink } from "./sse.ts";
 import {
   chunkText,
@@ -54,6 +66,10 @@ export interface JobSettings {
   /** Pause between template letter pieces. */
   deltaPauseMs: number;
   newObjectId: () => string;
+  /** Briefs kept between a gift's first call and its re-rolls. */
+  briefs?: BriefCache;
+  /** Development only: sees each job's brief (try-generate prints it). */
+  onBrief?: (brief: Brief | null) => void;
 }
 
 export const DECLINED_MESSAGE = "We can't make a gift from that description, so please describe the person kindly and try again.";
@@ -143,28 +159,98 @@ function settle<T>(outcome: Outcome<T>): Exclude<Outcome<T>, { kind: "declined" 
 
 /* ---------- Steps ---------- */
 
-async function makeWrapping(run: Run, request: GenerateRequest, current?: WrappingChoice): Promise<WrappingChoice> {
+/**
+ * Briefs kept from each gift's first call, so re-rolling the letter or the
+ * coupons does not have to read the description again. In memory only: after
+ * a restart, a re-roll asks for the brief once more.
+ */
+export class BriefCache {
+  private readonly entries = new Map<string, Brief>();
+  private readonly max: number;
+
+  constructor(max = 500) {
+    this.max = max;
+  }
+
+  private static key(request: GenerateRequest): string {
+    return `${request.to}\n${request.from}\n${request.about.trim()}`;
+  }
+
+  get(request: GenerateRequest): Brief | undefined {
+    return this.entries.get(BriefCache.key(request));
+  }
+
+  set(request: GenerateRequest, brief: Brief): void {
+    const key = BriefCache.key(request);
+    this.entries.delete(key);
+    this.entries.set(key, brief);
+    for (const oldest of this.entries.keys()) {
+      if (this.entries.size <= this.max) break;
+      this.entries.delete(oldest);
+    }
+  }
+}
+
+function keepBrief(run: Run, request: GenerateRequest, brief: Brief | null): Brief | null {
+  if (brief) run.settings.briefs?.set(request, brief);
+  run.settings.onBrief?.(brief);
+  return brief;
+}
+
+/** The wrapping, and the brief read in the same call (null when the model was not used). */
+async function makeWrapping(
+  run: Run,
+  request: GenerateRequest,
+  current?: WrappingChoice,
+): Promise<{ choice: WrappingChoice; brief: Brief | null }> {
   const outcome = settle(
-    await run.withModel<WrappingChoice>("wrapping", async (client, signal) => {
-      const reply = await callJson(client, run.settings.model, wrappingPrompt(request, current), WRAPPING_SCHEMA, signal);
+    await run.withModel<{ choice: WrappingChoice; brief: Brief | null }>("wrapping", async (client, signal) => {
+      const prompt = wrappingPrompt(request, current);
+      const reply = await callJson(client, run.settings.model, prompt, WRAPPING_SCHEMA, signal, STEP_EFFORT.wrapping);
       if (reply.kind === "refused") return { kind: "declined" };
       if (reply.kind === "invalid") return reply;
       const checked = checkWrapping(reply.value);
-      if (checked.kind === "ok" && current && sameWrapping(checked.value, current)) return { kind: "invalid", reason: "unchanged" };
-      return checked;
+      if (checked.kind !== "ok") return checked;
+      if (current && sameWrapping(checked.value, current)) return { kind: "invalid", reason: "unchanged" };
+      return { kind: "ok", value: { choice: checked.value, brief: readBrief(reply.value) } };
     }),
   );
-  if (outcome.kind === "ok") return outcome.value;
+  if (outcome.kind === "ok") return { choice: outcome.value.choice, brief: keepBrief(run, request, outcome.value.brief) };
   run.usedTemplate = true;
   await run.templatePause();
-  return templateWrapping(request, current);
+  return { choice: templateWrapping(request, current), brief: keepBrief(run, request, null) };
+}
+
+/**
+ * The brief for a re-roll: kept from the first call, or read again. Its
+ * "suitable" judgement can decline like any step. Without one, the part is
+ * written from the description alone.
+ */
+async function makeBrief(run: Run, request: GenerateRequest): Promise<Brief | null> {
+  const kept = run.settings.briefs?.get(request);
+  if (kept) return keepBrief(run, request, kept);
+  const outcome = settle(
+    await run.withModel<Brief>("brief", async (client, signal) => {
+      const reply = await callJson(client, run.settings.model, briefPrompt(request), BRIEF_SCHEMA, signal, STEP_EFFORT.brief);
+      if (reply.kind === "refused") return { kind: "declined" };
+      if (reply.kind === "invalid") return reply;
+      return checkBrief(reply.value);
+    }),
+  );
+  return keepBrief(run, request, outcome.kind === "ok" ? outcome.value : null);
 }
 
 function sameWrapping(a: WrappingChoice, b: WrappingChoice): boolean {
   return a.paper === b.paper && a.ribbon === b.ribbon && a.melody === b.melody;
 }
 
-async function makeLetter(run: Run, request: GenerateRequest, id: string, previous?: LetterObject): Promise<LetterObject> {
+async function makeLetter(
+  run: Run,
+  request: GenerateRequest,
+  id: string,
+  brief: Brief | null,
+  previous?: LetterObject,
+): Promise<LetterObject> {
   const fallback = templateLetter(request, previous?.body);
   let streamed = false;
   const outcome = settle(
@@ -174,8 +260,8 @@ async function makeLetter(run: Run, request: GenerateRequest, id: string, previo
       streamed = false;
       const letter = new LetterStream();
       // The second try is asked for a shorter letter, in case the first ran long.
-      const prompt = letterPrompt(request, previous?.body, attempt > 0);
-      const reply = await streamText(client, run.settings.model, prompt, signal, (text) => {
+      const prompt = letterPrompt(request, { brief, avoid: previous?.body, tight: attempt > 0 });
+      const onText = (text: string) => {
         const delta = letter.push(text);
         if (delta && !run.gone) {
           run.send({ type: "letter-delta", text: delta });
@@ -183,7 +269,8 @@ async function makeLetter(run: Run, request: GenerateRequest, id: string, previo
         }
         // Stop as soon as it declines or turns out unusable (too long, repeats our tags).
         return !letter.declined && !letter.problem && !run.gone;
-      });
+      };
+      const reply = await streamText(client, run.settings.model, prompt, signal, onText, STEP_EFFORT.letter);
       if (reply.kind === "refused" || letter.declined) return { kind: "declined" };
       if (reply.kind === "invalid") return reply;
       if (letter.problem) return { kind: "invalid", reason: `letter ${letter.problem}` };
@@ -205,10 +292,17 @@ async function makeLetter(run: Run, request: GenerateRequest, id: string, previo
   return { type: "letter", id, ...fallback };
 }
 
-async function makeCoupons(run: Run, request: GenerateRequest, id: string, previous?: CouponsObject): Promise<CouponsObject> {
+async function makeCoupons(
+  run: Run,
+  request: GenerateRequest,
+  id: string,
+  brief: Brief | null,
+  previous?: CouponsObject,
+): Promise<CouponsObject> {
   const outcome = settle(
     await run.withModel<CouponsText>("coupons", async (client, signal) => {
-      const reply = await callJson(client, run.settings.model, couponsPrompt(request, previous?.promises), COUPONS_SCHEMA, signal);
+      const prompt = couponsPrompt(request, { brief, avoid: previous?.promises });
+      const reply = await callJson(client, run.settings.model, prompt, COUPONS_SCHEMA, signal, STEP_EFFORT.coupons);
       if (reply.kind === "refused") return { kind: "declined" };
       if (reply.kind === "invalid") return reply;
       return checkCoupons(reply.value);
@@ -224,7 +318,7 @@ async function makeCoupons(run: Run, request: GenerateRequest, id: string, previ
 async function makeTune(run: Run, request: GenerateRequest, fresh: boolean): Promise<Tune | null> {
   const outcome = settle(
     await run.withModel<Tune>("tune", async (client, signal) => {
-      const reply = await callJson(client, run.settings.model, tunePrompt(request, fresh), TUNE_SCHEMA, signal);
+      const reply = await callJson(client, run.settings.model, tunePrompt(request, fresh), TUNE_SCHEMA, signal, STEP_EFFORT.tune);
       if (reply.kind === "refused") return { kind: "declined" };
       if (reply.kind === "invalid") return reply;
       return checkTune(reply.value);
@@ -269,17 +363,19 @@ async function runJob(settings: JobSettings, sink: EventSink, signal: AbortSigna
 export function runGenerate(request: GenerateRequest, settings: JobSettings, sink: EventSink, signal: AbortSignal): Promise<void> {
   return runJob(settings, sink, signal, async (run) => {
     run.step("wrapping", "started");
-    let wrapping: Wrapping = { ...(await makeWrapping(run, request)), tune: null };
+    // The first call also reads the description into the brief the letter and coupons are written from.
+    const first = await makeWrapping(run, request);
+    let wrapping: Wrapping = { ...first.choice, tune: null };
     run.send({ type: "wrapping", wrapping });
     run.step("wrapping", "done");
 
     run.step("letter", "started");
-    const letter = await makeLetter(run, request, settings.newObjectId());
+    const letter = await makeLetter(run, request, settings.newObjectId(), first.brief);
     run.send({ type: "object", object: letter });
     run.step("letter", "done");
 
     run.step("coupons", "started");
-    const coupons = await makeCoupons(run, request, settings.newObjectId());
+    const coupons = await makeCoupons(run, request, settings.newObjectId(), first.brief);
     run.send({ type: "object", object: coupons });
     run.step("coupons", "done");
 
@@ -323,7 +419,7 @@ export function runReroll(request: RerollRequest, settings: JobSettings, sink: E
       case "wrapping": {
         run.step("wrapping", "started");
         const { paper, ribbon, melody } = gift.wrapping;
-        const choice = await makeWrapping(run, names, { paper, ribbon, melody });
+        const { choice } = await makeWrapping(run, names, { paper, ribbon, melody });
         // Keeps the tune and the backdrop.
         const wrapping: Wrapping = { ...gift.wrapping, ...choice };
         run.send({ type: "wrapping", wrapping });
@@ -333,7 +429,8 @@ export function runReroll(request: RerollRequest, settings: JobSettings, sink: E
       case "letter": {
         run.step("letter", "started");
         const previous = existing("letter");
-        const letter = await makeLetter(run, names, previous?.id ?? settings.newObjectId(), previous);
+        const brief = await makeBrief(run, names);
+        const letter = await makeLetter(run, names, previous?.id ?? settings.newObjectId(), brief, previous);
         run.send({ type: "object", object: letter });
         run.step("letter", "done");
         return { ...gift, objects: replaceOrAdd(gift.objects, letter) };
@@ -341,7 +438,8 @@ export function runReroll(request: RerollRequest, settings: JobSettings, sink: E
       case "coupons": {
         run.step("coupons", "started");
         const previous = existing("coupons");
-        const coupons = await makeCoupons(run, names, previous?.id ?? settings.newObjectId(), previous);
+        const brief = await makeBrief(run, names);
+        const coupons = await makeCoupons(run, names, previous?.id ?? settings.newObjectId(), brief, previous);
         run.send({ type: "object", object: coupons });
         run.step("coupons", "done");
         return { ...gift, objects: replaceOrAdd(gift.objects, coupons) };
