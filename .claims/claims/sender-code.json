@@ -84,7 +84,16 @@
       "rev": 1,
       "anchor": "stored encrypted under a key derived from their four-word code. The code itself is never stored.",
       "line": 41
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "It stores each sender's list encrypted under their four-word code.",
+      "line": 90
     }
   ],
-  "next": 9
+  "next": 10
 }

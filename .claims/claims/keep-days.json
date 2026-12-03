@@ -179,7 +179,16 @@
       "rev": 1,
       "anchor": "- Gifts, their photos and voice notes, and every reply are kept 30 days, or less if the sender deletes them.",
       "line": 90
+    },
+    {
+      "id": "m19",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "data walk",
+      "anchor": "Every number above is read from `GIFT_LIMITS.keepDays` on the page itself.",
+      "line": 55
     }
   ],
-  "next": 19
+  "next": 20
 }

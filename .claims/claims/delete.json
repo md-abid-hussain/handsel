@@ -165,7 +165,16 @@
       "rev": 1,
       "anchor": "- The sender can delete the gift there at any time.",
       "line": 26
+    },
+    {
+      "id": "m18",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "delete by the sender's key, which removes the gift, its photos, voice note and replies",
+      "line": 90
     }
   ],
-  "next": 18
+  "next": 19
 }
