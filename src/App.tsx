@@ -1,4 +1,4 @@
-import "./page-turn.css";
+import "./app.css";
 import { Component, Suspense, lazy, type ReactNode } from "react";
 import { useRoute } from "./lib/router";
 import { GiftNotice, NoGiftNotice, readerOfPath } from "./views/GiftNotice";

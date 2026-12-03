@@ -1106,7 +1106,7 @@
   inset-inline: 0;
   bottom: 0;
   z-index: 30;
-  padding: 0.75rem 1.25rem max(0.75rem, env(safe-area-inset-bottom));
+  padding: 0.75rem var(--page-gutter) max(0.75rem, env(safe-area-inset-bottom));
   border-top: 1px solid rgb(245 235 221 / 0.1);
   background: color-mix(in oklab, var(--color-felt-deep) 94%, transparent);
 }
@@ -1217,7 +1217,7 @@
  */
 .mk-step {
   width: 100%;
-  max-width: 62rem;
+  max-width: var(--page-wide);
   padding: 0.75rem 0 8.5rem;
 }
 @media (min-width: 1024px) {
@@ -1721,16 +1721,12 @@
  * side and when and by whom it opens on the other, all on one screen.
  */
 @media (min-width: 1280px) {
-  .mk-step[data-step="wrapping"],
-  .mk-step[data-step="wrapping"] .mk-actionbar > div {
-    max-width: 92rem;
-  }
   .mk-step[data-step="wrapping"] {
     padding-top: 1rem;
     padding-bottom: 4.1rem;
   }
   .mk-wrap-panel {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-columns: minmax(0, 21rem) minmax(0, 1fr) minmax(0, 23rem);
     grid-template-areas: "look parcel rules";
     gap: 3rem;
   }
@@ -1811,20 +1807,6 @@
   box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.15), 0 0 0 1.5px rgb(245 235 221 / 0.28), 0 2px 4px rgb(0 0 0 / 0.4);
 }
 
-/*
- * A very large window: everything in the make flow is drawn a little larger
- * (text, sheets, the parcel), so the steps fill the screen the way they fill
- * a laptop's, rather than sitting small in the middle of the felt.
- */
-@media (min-width: 1680px) and (min-height: 1000px) {
-  .mk-root {
-    zoom: 1.18;
-  }
-  /* The wrapping step already spreads across the whole window, and must fit it without scrolling. */
-  .mk-root:has(.mk-step[data-step="wrapping"]) {
-    zoom: 1;
-  }
-}
 
 /* Moving between steps: the new one slides a little in from the way the giver is going. */
 .mk-step-body[data-enter="forward"] {

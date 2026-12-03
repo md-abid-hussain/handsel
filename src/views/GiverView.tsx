@@ -256,7 +256,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
   return (
     <Shell>
       <Fx ref={fx} />
-      <div className="flex w-full max-w-md flex-1 flex-col gap-5 pt-8 pb-10">
+      <div className="flex w-full max-w-[var(--page-wide)] flex-1 flex-col gap-5 pt-8 pb-10 [&>*]:w-full [&>*]:max-w-[var(--page-read)]">
         <header aria-live="polite">
           <p className="text-sm text-cream/70">
             The gift you made for {to}

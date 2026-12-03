@@ -9,7 +9,7 @@ export const BAR_END = "mk-bar-end";
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
     <div className="mk-actionbar">
-      <div className="mx-auto flex w-full max-w-[62rem] items-center justify-between gap-3">{children}</div>
+      <div className="mx-auto flex w-full max-w-[var(--page-wide)] items-center justify-between gap-3">{children}</div>
     </div>
   );
 }

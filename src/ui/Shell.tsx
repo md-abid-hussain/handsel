@@ -23,7 +23,7 @@ export function Shell({ aside, children }: ShellProps) {
   const showSent = route.name !== "open" && route.name !== "sent";
   return (
     <div className="scene flex flex-col">
-      <header className="flex items-center justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))]">
+      <header className="mx-auto flex w-full max-w-[calc(var(--page-wide)+2*var(--page-gutter))] items-center justify-between gap-3 px-[var(--page-gutter)] pt-[max(1rem,env(safe-area-inset-top))]">
         <a
           href="/"
           onClick={(event) => {
@@ -61,7 +61,7 @@ export function Shell({ aside, children }: ShellProps) {
           </button>
         </div>
       </header>
-      <main className="flex flex-1 flex-col items-center px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+      <main className="flex flex-1 flex-col items-center px-[var(--page-gutter)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
         {children}
       </main>
     </div>
