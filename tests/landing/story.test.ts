@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { beatAt, beatOf, keepOpened, momentAt, spansOf } from "../../src/landing/story";
+import { beatAt, beatOf, keepOpened, momentAt, screenZoom, spansOf } from "../../src/landing/story";
+import { HERO_ZONE, storyBeat } from "../../src/landing/useStory";
 import { OPENED, WRAPPED, itemAt, lidAt, paperAt, ribbonAt } from "../../src/parcel3d/pose";
 
 describe("pose placements", () => {
@@ -107,8 +108,7 @@ describe("the story", () => {
 });
 
 describe("the hero zone", () => {
-  it("hands over to the story without a jump", async () => {
-    const { HERO_ZONE, storyBeat } = await import("../../src/landing/useStory");
+  it("hands over to the story without a jump", () => {
     expect(storyBeat(0)).toBe(0);
     expect(storyBeat(HERO_ZONE)).toBe(0);
     expect(storyBeat(1)).toBe(1);
@@ -118,8 +118,7 @@ describe("the hero zone", () => {
 });
 
 describe("screen size", () => {
-  it("stands the parcel further off beside the words on a tablet held sideways, not on a laptop or phone", async () => {
-    const { screenZoom } = await import("../../src/landing/story");
+  it("stands the parcel further off beside the words on a tablet held sideways, not on a laptop or phone", () => {
     expect(screenZoom("wide", 1024)).toBeGreaterThan(1);
     expect(screenZoom("wide", 1440)).toBe(1);
     expect(screenZoom("narrow", 768)).toBe(1);
