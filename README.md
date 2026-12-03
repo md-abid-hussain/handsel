@@ -51,7 +51,7 @@ cp .env.example .env    # optional: set TEAR_HERE_ANTHROPIC_KEY for real drafts
 netlify dev
 ```
 
-Open **http://localhost:5273**. Vite serves the pages there and forwards `/api`, including WebSockets, to the server process on port 8888. Don't open 8888 itself: locally it answers every path.
+Open **http://localhost:5273**. Vite serves the pages there and forwards `/api`, including WebSockets, to the server process on port 8898. Don't open 8898 itself: locally it answers every path.
 
 Without a key, drafts come from the hand-written templates, and the rest of the app works the same. `TEAR_HERE_MODEL` and `TEAR_HERE_DAILY_CAP` are optional overrides.
 
