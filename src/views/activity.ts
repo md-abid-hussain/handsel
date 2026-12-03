@@ -13,7 +13,12 @@ export type Entry =
   | { key: string; kind: "redeemed"; objectId: string; index: number }
   | { key: string; kind: "unlocked"; objectId: string }
   | { key: string; kind: "note"; text: string }
-  | { key: string; kind: "reacted"; reaction: Reaction };
+  /**
+   * Someone's reaction: one entry per person (per browser in the room), the
+   * one they have chosen now. Choosing another moves it to the end, under a
+   * new key, as something new that happened.
+   */
+  | { key: string; kind: "reacted"; reaction: Reaction; by: string };
 
 /** What came back from them: a note or a reaction, each a reply of its own. */
 export type Reply = Extract<Entry, { kind: "note" | "reacted" }>;
@@ -29,7 +34,7 @@ export type LiveEvent =
   | { k: "phase"; phase: Phase }
   | { k: "redeem"; objectId: string; index: number }
   | { k: "unlock"; objectId: string }
-  | { k: "react"; kind: Reaction }
+  | { k: "react"; kind: Reaction; by: string }
   | { k: "note"; text: string };
 
 const OPENED: Entry = { key: "opened", kind: "opened" };
@@ -43,16 +48,29 @@ function unlockKey(objectId: string): string {
 }
 
 /**
- * Notes and reactions are keyed by their place among their own kind, the
- * same whether they came in the full log or one at a time, so a key names
- * the same reply on every load of the page.
+ * Notes are keyed by their place among the notes, the same whether they came
+ * in the full log or one at a time, so a key names the same reply on every
+ * load of the page.
  */
 function noteKey(n: number): string {
   return `note:${n}`;
 }
 
-function reactKey(n: number): string {
-  return `react:${n}`;
+/** A person's reaction, by who and how many times they have changed it. */
+function reactKey(by: string, n: number): string {
+  return `react:${by}:${n}`;
+}
+
+/**
+ * A reaction arrives: it becomes that person's one reaction. The same one
+ * again changes nothing; a different one replaces theirs and moves to the end.
+ */
+function withReaction(entries: Entry[], by: string, reaction: Reaction): Entry[] {
+  const current = entries.find((e): e is Extract<Entry, { kind: "reacted" }> => e.kind === "reacted" && e.by === by);
+  if (current?.reaction === reaction) return entries;
+  const n = current ? Number(current.key.slice(current.key.lastIndexOf(":") + 1)) + 1 : 0;
+  const rest = current ? entries.filter((e) => e !== current) : entries;
+  return [...rest, { key: reactKey(by, n), kind: "reacted", reaction, by }];
 }
 
 function has(entries: readonly Entry[], key: string): boolean {
@@ -89,9 +107,8 @@ export function initialActivity(state: GiftState | null): Activity {
  * anything the log does not have.
  */
 export function applySync(state: GiftState | null, events: readonly RoomEvent[], phase: Phase): Activity {
-  const entries: Entry[] = [];
+  let entries: Entry[] = [];
   let notes = 0;
-  let reactions = 0;
   let opened = phase === "open";
   for (const event of events) {
     switch (event.k) {
@@ -112,7 +129,7 @@ export function applySync(state: GiftState | null, events: readonly RoomEvent[],
         entries.push({ key: noteKey(notes++), kind: "note", text: event.text });
         break;
       case "react":
-        entries.push({ key: reactKey(reactions++), kind: "reacted", reaction: event.kind });
+        entries = withReaction(entries, event.by, event.kind);
         break;
       case "tear":
         break;
@@ -145,9 +162,8 @@ export function applyLive(activity: Activity, event: LiveEvent): Activity {
       return { ...activity, entries: withOpened([...activity.entries, entry], activity.phase) };
     }
     case "react": {
-      const reactions = activity.entries.filter((e) => e.kind === "reacted").length;
-      const entry: Entry = { key: reactKey(reactions), kind: "reacted", reaction: event.kind };
-      return { ...activity, entries: withOpened([...activity.entries, entry], activity.phase) };
+      const entries = withReaction(activity.entries, event.by, event.kind);
+      return entries === activity.entries ? activity : { ...activity, entries: withOpened(entries, activity.phase) };
     }
   }
 }

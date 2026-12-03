@@ -101,7 +101,7 @@ function headline(to: string, phase: Phase, opened: boolean): string {
 }
 
 /**
- * Replies waiting when the page opens play one at a time, newest few only:
+ * Every time the page opens, the replies play again one at a time, newest few only:
  * more than this and the page would be busy for too long before it settles.
  */
 const MOST_ON_ARRIVAL = 5;
@@ -111,28 +111,6 @@ const FIRST_DELAY_MS = 700;
 const GAP_MS = 1500;
 /** How long a reply's line stays lit while its burst plays. */
 const HIGHLIGHT_MS = 1700;
-
-/** Which replies this browser has already shown, per gift. */
-function seenStore(id: string) {
-  const key = `tear-here:replies-seen:${id}`;
-  return {
-    read(): Set<string> {
-      try {
-        const list: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]");
-        return new Set(Array.isArray(list) ? list.filter((k): k is string => typeof k === "string") : []);
-      } catch {
-        return new Set();
-      }
-    },
-    write(seen: ReadonlySet<string>) {
-      try {
-        window.localStorage.setItem(key, JSON.stringify([...seen]));
-      } catch {
-        // Private mode or full: they may play again next time, nothing worse.
-      }
-    },
-  };
-}
 
 /** Where on screen, as fractions, a reply's line is: its burst comes from there when it is in view. */
 function burstPoint(key: string): [number, number] | undefined {
@@ -149,8 +127,9 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
   const { room, status, error } = useRoom({ roomId: id, role: "watcher", name: from });
 
   // Replies (reactions and notes) play one at a time, each lighting up its
-  // own line: the ones waiting when the page opens, then each as it comes.
-  const store = useMemo(() => seenStore(id), [id]);
+  // own line: the newest few each time the page opens, then each as it
+  // comes. What has played is remembered only while the page is open, so a
+  // reconnect does not play them again but the next visit does.
   const seen = useRef<Set<string>>(new Set());
   const queued = useRef(new Set<string>());
   const queue = useRef<Array<{ reply: Reply; live: boolean }>>([]);
@@ -159,22 +138,18 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
   const caughtUp = useRef(false);
   const [playing, setPlaying] = useState<string | null>(null);
 
-  useEffect(() => {
-    seen.current = store.read();
-    return () => {
+  useEffect(
+    () => () => {
       window.clearTimeout(playTimer.current);
       window.clearTimeout(lightTimer.current);
       playTimer.current = 0;
-    };
-  }, [store]);
-
-  const markSeen = useCallback(
-    (replies: readonly Reply[]) => {
-      for (const reply of replies) seen.current.add(reply.key);
-      store.write(seen.current);
     },
-    [store],
+    [],
   );
+
+  const markSeen = useCallback((replies: readonly Reply[]) => {
+    for (const reply of replies) seen.current.add(reply.key);
+  }, []);
 
   const playNext = useCallback(() => {
     const item = queue.current.shift();
@@ -196,8 +171,8 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
     playTimer.current = window.setTimeout(playNext, GAP_MS);
   }, [markSeen]);
 
-  // A full log (opening the page, or a reconnect) may bring several unseen
-  // replies: the newest few are played, the rest only marked as seen. After
+  // A full log (opening the page, or a reconnect) may bring several replies
+  // not yet played here: the newest few are played, the rest only marked. After
   // that, each live one joins the queue and plays when its turn comes, at
   // once if nothing else is playing.
   useEffect(() => {
@@ -230,7 +205,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
         setActivity((a) => applyLive(a, { k: "unlock", objectId }));
         fx.current?.burst("clap");
       },
-      onReact: (_, kind) => setActivity((a) => applyLive(a, { k: "react", kind })),
+      onReact: (by, kind) => setActivity((a) => applyLive(a, { k: "react", kind, by })),
       onNote: (_, text) => setActivity((a) => applyLive(a, { k: "note", text })),
     });
   }, [room]);

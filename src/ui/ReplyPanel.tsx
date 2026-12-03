@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { LIMITS, REACTIONS, type Reaction } from "../../shared/protocol";
 import { Unpacked } from "../parcel/ParcelStage";
@@ -10,10 +10,38 @@ export const REACTION_LABEL: Record<Reaction, string> = {
   wow: "Wow",
 };
 
+/** The reaction this browser chose for a gift, kept so a reload still shows it. */
+function chosenStore(giftId: string) {
+  const key = `tear-here:reaction:${giftId}`;
+  return {
+    read(): Reaction | null {
+      try {
+        const value = window.localStorage.getItem(key);
+        return (REACTIONS as readonly string[]).includes(value ?? "") ? (value as Reaction) : null;
+      } catch {
+        return null;
+      }
+    },
+    write(kind: Reaction) {
+      try {
+        window.localStorage.setItem(key, kind);
+      } catch {
+        // Private mode: it is remembered until the page closes.
+      }
+    },
+  };
+}
+
 interface ReplyPanelProps {
   /** Who the reply goes to, as written on the tag. */
   to: string;
-  onReact(kind: Reaction): void;
+  /** The gift's id: the chosen reaction is remembered for it. */
+  giftId: string;
+  /**
+   * A reaction pressed: always play it; `send` is false when it is already
+   * the chosen one, so nothing new goes to the sender.
+   */
+  onReact(kind: Reaction, send: boolean): void;
   onNote(text: string): void;
   onGiftBack(): void;
   /** False on a device other than the one the gift was opened on: the server takes notes only from there. */
@@ -21,7 +49,10 @@ interface ReplyPanelProps {
 }
 
 /** After opening: react, write a few words back, or wrap a gift in return. */
-export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }: ReplyPanelProps) {
+export function ReplyPanel({ to, giftId, onReact, onNote, onGiftBack, canWrite = true }: ReplyPanelProps) {
+  const chosenKept = useMemo(() => chosenStore(giftId), [giftId]);
+  // None until one is pressed; then the one pressed last, here and after a reload.
+  const [chosen, setChosen] = useState<Reaction | null>(() => chosenKept.read());
   const [text, setText] = useState("");
   const [sent, setSent] = useState<string[]>([]);
   const [said, setSaid] = useState("");
@@ -40,8 +71,16 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
   }
 
   function react(kind: Reaction) {
-    onReact(kind);
-    confirm(`${REACTION_LABEL[kind]} sent to ${to}.`);
+    const label = REACTION_LABEL[kind];
+    if (kind === chosen) {
+      onReact(kind, false);
+      confirm(`${label} is already your reaction.`);
+      return;
+    }
+    onReact(kind, true);
+    confirm(chosen ? `${label} sent to ${to}, in place of ${REACTION_LABEL[chosen]}.` : `${label} sent to ${to}.`);
+    setChosen(kind);
+    chosenKept.write(kind);
   }
 
   function send(event: FormEvent) {
@@ -67,16 +106,22 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }:
           Send something back to {to}
         </h2>
         <p className="mt-1 text-sm opacity-70">
-          Your reactions and notes go to {to}, on their page for this gift. They're kept with the gift and deleted with it
+          Your reaction and notes go to {to}, on their page for this gift. They're kept with the gift and deleted with it
           after {GIFT_LIMITS.keepDays} days, and anyone who has this gift's link can see them.
         </p>
 
-        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Send a reaction">
+        <p id="reaction-label" className="mt-3 text-sm font-semibold">
+          Your reaction
+        </p>
+        <div className="mt-1.5 flex flex-wrap gap-2" role="group" aria-labelledby="reaction-label">
           {REACTIONS.map((kind) => (
             <button
               key={kind}
               type="button"
-              className="btn min-h-11 px-4 py-1.5 text-sm ring-1 ring-ink/30"
+              aria-pressed={kind === chosen}
+              className={`btn min-h-11 px-4 py-1.5 text-sm focus-visible:outline-navy ${
+                kind === chosen ? "bg-navy text-cream ring-2 ring-navy" : "ring-1 ring-ink/30 hover:bg-ink/5"
+              }`}
               onClick={() => react(kind)}
             >
               {REACTION_LABEL[kind]}

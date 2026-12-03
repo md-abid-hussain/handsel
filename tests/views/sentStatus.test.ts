@@ -47,7 +47,8 @@ describe("checkSent", () => {
       { k: "note", at: 5, by: "x", text: "Thank you" },
     ];
     const fetch = server({ [GIFT_API.gift(ID)]: loaded(), [API.roomEvents(ID)]: { status: 200, body: { id: ID, phase: "open", events } } });
-    expect(await checkSent(ID, { fetch })).toEqual({ kind: "opened", notes: 1, reactions: 2 });
+    // One person's reaction is one reaction, however often it was pressed.
+    expect(await checkSent(ID, { fetch })).toEqual({ kind: "opened", notes: 1, reactions: 1 });
   });
 
   it("knows it was opened from the stored state when the room's log can't be read", async () => {
