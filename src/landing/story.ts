@@ -35,18 +35,32 @@ export type Beat = (typeof BEATS)[number];
 export const beatOf = (name: Beat) => BEATS.indexOf(name);
 
 const FAR: CameraPose = { elevation: 55, radius: 1.2, target: [0, 0.18, 0.02] };
-const OPEN_HIGH: CameraPose = { elevation: 72, radius: 1.35, target: [0, 0.3, -0.04] };
-/** Into the open box, far enough back that what rose out is in the picture too. */
+const OPEN_HIGH: CameraPose = { elevation: 70, radius: 1.3, target: [0, 0.3, -0.04] };
 /** Over the parcel as the paper comes away, back far enough that the lifting top stays in the picture. */
 const TEAR: CameraPose = { elevation: 62, radius: 1.2, target: [0, 0.2, 0.02] };
+/** Into the open box, far enough back that what rose out is in the picture too. */
 const INSIDE: CameraPose = { elevation: 58, radius: 1.3, target: [0, 0.34, 0] };
 
+/*
+ * On a wide screen the parcel keeps to one side while the words sit on the
+ * other, and only changes side between sections, where there is room:
+ * right for the hero, what goes in and the packing; left for the link, the
+ * opening, what they did and what it's for; right for safety; centred above
+ * the closing words.
+ */
 const right: Frame = { x: 0.2, y: 0, zoom: 1.3 };
 const left: Frame = { x: -0.21, y: 0, zoom: 1.3 };
-const centre: Frame = { x: 0, y: 0.04, zoom: 1.3 };
-/** On a phone the parcel sits in the top part of the screen, the paper below it. */
-const up: Frame = { x: 0, y: 0.2, zoom: 1.2 };
-const upFar: Frame = { x: 0, y: 0.24, zoom: 1.28 };
+/** What it's for: the box to the left, smaller, leaving the right for the notes. */
+const aside: Frame = { x: -0.31, y: 0.04, zoom: 1.9 };
+/** The end: the parcel above, the closing words beneath it. */
+const above: Frame = { x: 0, y: 0.2, zoom: 1.55 };
+/**
+ * On a phone the stage is a band pinned at the top of the screen and the
+ * words scroll beneath it; the parcel is framed to fit the band.
+ */
+const up: Frame = { x: 0, y: 0, zoom: 1.1 };
+const upFar: Frame = { x: 0, y: 0, zoom: 1.12 };
+const upEnd: Frame = { x: 0, y: 0, zoom: 1.05 };
 
 const OPEN_EMPTY: Partial<Pose> = { ribbon: 1, paper: 1, lid: 1, items: 0 };
 
@@ -54,26 +68,27 @@ const KEYS: Key[] = [
   { at: 0, pose: WRAPPED, camera: VIEWS.hero, wide: { ...right, zoom: 1.12 }, narrow: up },
   // Let's look inside: ribbon off, paper away, lid up, things rise.
   { at: 0.3, pose: { ribbon: 1 }, camera: TEAR, wide: right, narrow: up },
-  { at: 0.6, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: { ...left, x: 0 }, narrow: up },
-  { at: 1, pose: OPENED, camera: INSIDE, wide: left, narrow: up },
-  // Packed, wrapped, tied: the opening run backwards.
-  { at: 1.35, pose: OPEN_EMPTY, camera: INSIDE, wide: left, narrow: up },
-  { at: 1.6, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: { ...right, x: 0 }, narrow: up },
-  { at: 1.82, pose: { ribbon: 1 }, camera: VIEWS.hero, wide: right, narrow: up },
+  { at: 0.6, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: right, narrow: up },
+  { at: 1, pose: OPENED, camera: INSIDE, wide: right, narrow: up },
+  // Packed, wrapped, tied: the opening run backwards, tied (tag on top) before the words are read.
+  { at: 1.3, pose: OPEN_EMPTY, camera: INSIDE, wide: right, narrow: up },
+  { at: 1.5, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: right, narrow: up },
+  { at: 1.68, pose: { ribbon: 1 }, camera: VIEWS.hero, wide: right, narrow: up },
+  { at: 1.85, pose: WRAPPED, camera: VIEWS.hero, wide: right, narrow: up },
   { at: 2, pose: WRAPPED, camera: VIEWS.hero, wide: right, narrow: up },
   // One link: it sits there, wrapped, a little further off.
   { at: 3, pose: WRAPPED, camera: FAR, wide: left, narrow: upFar },
   // They open it.
-  { at: 3.35, pose: { ribbon: 1 }, camera: TEAR, wide: right, narrow: up },
-  { at: 3.7, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: right, narrow: up },
-  { at: 4, pose: OPEN_EMPTY, camera: INSIDE, wide: right, narrow: up },
+  { at: 3.35, pose: { ribbon: 1 }, camera: TEAR, wide: left, narrow: up },
+  { at: 3.7, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: left, narrow: up },
+  { at: 4, pose: OPEN_EMPTY, camera: INSIDE, wide: left, narrow: up },
   // What they did: everything out.
   { at: 5, pose: OPENED, camera: INSIDE, wide: left, narrow: up },
-  { at: 6, pose: OPENED, camera: OPEN_HIGH, wide: centre, narrow: upFar },
+  { at: 6, pose: OPENED, camera: OPEN_HIGH, wide: aside, narrow: upFar },
   // Your turn: packed again by the end.
   { at: 7, pose: OPEN_EMPTY, camera: INSIDE, wide: right, narrow: up },
   { at: 7.5, pose: { ribbon: 1 }, camera: VIEWS.hero, wide: right, narrow: up },
-  { at: 8, pose: WRAPPED, camera: VIEWS.hero, wide: { x: 0, y: 0.1, zoom: 1.25 }, narrow: up },
+  { at: 8, pose: WRAPPED, camera: VIEWS.hero, wide: above, narrow: upEnd },
 ];
 
 const full = (pose: Partial<Pose>): Pose => ({ ...WRAPPED, ...pose });
@@ -108,20 +123,39 @@ export function momentAt(beat: number, layout: Layout, stepped = false): Moment 
   };
 }
 
+/** Where a section holds its beat: from `start` to `end` of the middle of the screen, in page pixels. */
+export interface Span {
+  start: number;
+  end: number;
+}
+
+/**
+ * Where each section holds: a section no taller than the screen holds only
+ * when its middle is at the middle of the screen; a taller one holds while
+ * it fills the screen, so a long section shows one still state throughout.
+ */
+export function spansOf(sections: ReadonlyArray<{ top: number; height: number }>, screen: number): Span[] {
+  return sections.map(({ top, height }) => {
+    const half = Math.min(height, screen) / 2;
+    return { start: top + half, end: Math.max(top + half, top + height - half) };
+  });
+}
+
 /**
  * The beat for a scroll position: `mid` is the middle of the screen, in
- * page pixels; `centres` the middle of each section, in order. Beat i is
- * when section i's middle is at the middle of the screen.
+ * page pixels. Beat i holds over section i's span; between spans it moves
+ * on evenly to the next.
  */
-export function beatAt(mid: number, centres: readonly number[]): number {
-  const first = centres[0];
-  if (first === undefined || mid <= first) return 0;
-  for (let i = 0; i < centres.length - 1; i++) {
-    const a = centres[i] as number;
-    const b = centres[i + 1] as number;
-    if (mid < b) return i + (b > a ? (mid - a) / (b - a) : 1);
+export function beatAt(mid: number, spans: readonly Span[]): number {
+  const first = spans[0];
+  if (!first || mid <= first.end) return 0;
+  for (let i = 0; i < spans.length - 1; i++) {
+    const here = spans[i] as Span;
+    const next = spans[i + 1] as Span;
+    if (mid <= here.end) return i;
+    if (mid < next.start) return i + (next.start > here.end ? (mid - here.end) / (next.start - here.end) : 1);
   }
-  return centres.length - 1;
+  return spans.length - 1;
 }
 
 /** The visitor opened the hero parcel themselves: keep what they did until the story catches up. */

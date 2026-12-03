@@ -35,19 +35,57 @@
   touch-action: auto;
 }
 
+/* A slim bar that stays: the wordmark (back to the top), and once the hero's
+   own button has gone by, a small "Make a gift"; the sound switch. Clear of
+   the phone's status area. */
+.land {
+  --bar: calc(3.25rem + env(safe-area-inset-top));
+}
 .land-bar {
-  position: absolute;
+  position: fixed;
   inset: 0 0 auto 0;
   z-index: 3;
+  height: var(--bar);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: max(1rem, env(safe-area-inset-top)) 1.25rem 0.75rem;
+  padding: env(safe-area-inset-top) max(1rem, env(safe-area-inset-right)) 0 max(1rem, env(safe-area-inset-left));
+  /* Soft, never a hard edge: the felt darkens under the bar and fades out below it. */
+  background: linear-gradient(to bottom, rgb(8 39 36 / 0.9), rgb(8 39 36 / 0.55) 60%, rgb(8 39 36 / 0));
   pointer-events: none;
 }
 .land-bar > * {
   pointer-events: auto;
+}
+.land-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.land-bar-make {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.95rem;
+  font-size: 0.92rem;
+  visibility: hidden;
+  opacity: 0;
+  translate: 0 -4px;
+  transition:
+    opacity 0.25s var(--ease-paper),
+    translate 0.25s var(--ease-paper),
+    visibility 0s linear 0.25s;
+}
+.land[data-make-in-bar] .land-bar-make {
+  visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  transition:
+    opacity 0.25s var(--ease-paper),
+    translate 0.25s var(--ease-paper);
+}
+.land-bar-sound {
+  min-height: 2.25rem;
+  white-space: nowrap;
 }
 
 /* The story: a column of beats over the table. Empty space lets touches through to the parcel. */
@@ -391,11 +429,12 @@
     padding: 12svh 3rem;
   }
   .land-beat[data-side="left"],
-  .land-hero {
+  .land-hero,
+  .land-inside {
     align-items: flex-start;
   }
   .land-beat[data-side="right"],
-  .land-inside {
+  .land-uses {
     align-items: flex-end;
   }
   .land-hero {
@@ -411,15 +450,24 @@
   .land-uses {
     padding-top: 30svh;
   }
+  /* Two columns of notes on the right; the open box keeps the left. */
+  .land-uses-inner {
+    width: min(100%, 37rem);
+  }
   .land-uses ul {
-    grid-template-columns: repeat(2, minmax(0, 22rem));
-    justify-content: space-between;
-    column-gap: 2rem;
-    row-gap: 2.5rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1.5rem;
+    row-gap: 2rem;
+  }
+  .land-uses ul > :nth-child(even) {
+    margin-top: 2.5rem;
   }
   .land-close {
     justify-content: flex-end;
     padding-bottom: 2rem;
+  }
+  .land-close-words {
+    margin-top: 52svh;
   }
 }
 
@@ -535,5 +583,110 @@
     align-items: center;
     justify-content: flex-end;
     padding: 0 11vw 0 0;
+  }
+}
+
+/* Room for the letter before it is put on the table, so nothing below jumps. */
+.land-thing-object[data-type="letter"] {
+  min-height: 15rem;
+}
+
+/* ---------- Phones: the stage pinned at the top, the words beneath ---------- */
+
+@media (max-width: 899px) {
+  .land {
+    /* Where the parcel's picture ends, and how far below it the words fade away. */
+    --band: 42svh;
+    --fade: 4.5rem;
+    /* One felt for the whole screen, lit where the parcel sits. The stage and
+       the page behind the words both paint exactly this, sized to the
+       screen, so there is no seam between them. */
+    --felt: radial-gradient(130% 62% at 50% 22%, var(--color-felt-lit) 0%, var(--color-felt) 46%, var(--color-felt-deep) 92%);
+  }
+  .land::before,
+  .land::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: 100svh;
+    pointer-events: none;
+  }
+  .land::before {
+    z-index: 0;
+    background: var(--felt);
+  }
+  .land::after {
+    z-index: 0;
+    background-image: var(--grain);
+    mix-blend-mode: soft-light;
+    opacity: 0.5;
+  }
+  /* The stage: the same felt over the top of the screen, fading to nothing at
+     its lower edge, so the words dissolve as they pass under the parcel. */
+  .land-stage {
+    top: 0;
+    bottom: auto;
+    height: calc(var(--band) + var(--fade));
+    z-index: 2;
+    background: var(--felt);
+    background-size: 100% 100svh;
+    background-repeat: no-repeat;
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade)), transparent);
+  }
+  /* The picture itself sits between the bar and the start of the fade. */
+  .land-stage .parcel3d,
+  .land-stage .parcel3d[data-compact="true"] {
+    inset: var(--bar) 0 var(--fade) 0;
+    width: auto;
+    height: auto;
+  }
+  /* The lamp light drawn in the picture fades out at its edges too, so the
+     picture never shows where it stops. */
+  .land-stage .parcel3d > canvas:last-of-type {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 10%, #000 78%, transparent 100%);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 10%, #000 78%, transparent 100%);
+  }
+  /* Over the stage the bar needs no felt of its own. */
+  .land-bar {
+    background: none;
+  }
+  .land-story {
+    padding-top: calc(var(--band) + var(--fade) * 0.75);
+  }
+  .land-beat,
+  .land-hero,
+  .land-inside,
+  .land-uses {
+    min-height: calc(100svh - var(--band));
+    padding: 2.75rem 1rem 3rem;
+    justify-content: center;
+  }
+  .land-hero {
+    justify-content: flex-start;
+    padding-top: 0.5rem;
+  }
+  .land-hero h1 {
+    font-size: clamp(2rem, 1.5rem + 2.6vw, 2.6rem);
+  }
+  .land-hero-words > p {
+    margin-top: 0.75rem;
+  }
+  .land-hero-actions {
+    margin-top: 1.1rem;
+  }
+  .land-close {
+    justify-content: center;
+  }
+  .land-foot {
+    margin-top: 2.5rem;
+  }
+  /* No WebGL: the flat parcel in the band, scrolling away with the hero. */
+  .land-stage:has(.parcel) {
+    --parcel-w: min(46vw, 24svh, 220px);
+    position: absolute;
+    height: var(--band);
+    padding: var(--bar) 0 0;
+    align-items: center;
   }
 }

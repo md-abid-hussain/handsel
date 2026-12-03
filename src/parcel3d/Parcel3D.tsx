@@ -8,7 +8,9 @@ import { musicBox, sfx } from "../sound";
 import { LabelCursor } from "../ui/effects";
 import { Parcel, type ParcelHandle, type Stage } from "../parcel/Parcel";
 import type { TagText } from "../parcel/Ribbon";
-import { sampleItems, sideFace, topFace } from "./faces";
+import type { Gift } from "../../shared/gift";
+import { sampleItems, topFace, wrappedSides } from "./faces";
+import { giftItems } from "./giftFaces";
 import { WRAPPED } from "./pose";
 import { ParcelScene } from "./scene";
 
@@ -38,6 +40,8 @@ interface Parcel3DProps {
   onTear?(strokeId: number, pts: number[]): void;
   onOpen?(): void;
   onStage?(stage: Stage): void;
+  /** The gift inside: what rises out of the box is drawn from it. Leave out for sample contents. */
+  gift?: Gift;
   /** The things inside stay risen above the open box instead of coming forward onto the page. */
   keepContents?: boolean;
   /** Called with the scene once it is running, and with null when it goes. Never called for the flat parcel. */
@@ -55,7 +59,7 @@ const PAPER_CSS = { w: 600, h: 720 };
  * to when WebGL is not available.
  */
 export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3D(props, ref) {
-  const { paper, ribbonColor, tag, interactive } = props;
+  const { paper, ribbonColor, tag, interactive, gift } = props;
   const reduced = Boolean(useReducedMotion());
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -141,19 +145,11 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
     engineRef.current = engine;
 
     try {
-      const px = 512;
-      const tall = Math.round(px * 0.4);
-      const long = Math.round(px * 1.2);
       scene = new ParcelScene({
         container,
         top: topFace(paper, paperCanvas),
-        sides: {
-          front: sideFace(paper, px, tall, 11, true),
-          back: sideFace(paper, px, tall, 23, true),
-          left: sideFace(paper, long, tall, 37, false),
-          right: sideFace(paper, long, tall, 51, false),
-        },
-        items: sampleItems(),
+        sides: wrappedSides(paper),
+        items: gift ? giftItems(gift) : sampleItems(),
         lowPower: window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720,
         ribbonColor,
         tag,
@@ -178,6 +174,8 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       return;
     }
     sceneRef.current = scene;
+    // For stepping the scene by hand while checking it (development only).
+    if (import.meta.env.DEV) (window as unknown as { __scene?: ParcelScene }).__scene = scene;
     scene.markPaperDirty();
     scene.setMode(live.current.interactive && stageRef.current === "ribbon" ? "bow" : "none");
 
@@ -217,7 +215,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
       sceneRef.current = null;
       engineRef.current = null;
     };
-  }, [paper, ribbonColor, tag.to, tag.from, reduced, flat, beginOpening, untie, setStage]);
+  }, [paper, ribbonColor, tag.to, tag.from, gift, reduced, flat, beginOpening, untie, setStage]);
 
   useImperativeHandle(
     ref,

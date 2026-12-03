@@ -77,6 +77,8 @@ export interface BoxItem {
   face: HTMLCanvasElement;
   width: number;
   depth: number;
+  /** Settles when the face has been drawn again with its fonts or picture; it is re-uploaded then. */
+  ready?: Promise<unknown>;
 }
 
 export interface SceneOptions {
@@ -561,9 +563,14 @@ export class ParcelScene {
       [0.17, 0.22, 0.24],
       [0.27, -0.2, 0.1],
       [-0.2, 0.26, -0.3],
+      [0.04, -0.02, 0.42],
+      [-0.26, -0.04, 0.22],
     ];
     options.items.forEach((item, i) => {
       const map = texture(item.face);
+      void item.ready?.then(() => {
+        if (!this.disposed) map.needsUpdate = true;
+      });
       const face = new THREE.MeshStandardMaterial({ map, roughness: 0.9, bumpMap: grain, bumpScale: 0.35, transparent: true });
       this.disposables.push(map, face);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(item.width, 0.007, item.depth), [edge, edge, face, edge, edge, edge]);
@@ -932,6 +939,66 @@ export class ParcelScene {
     };
   }
 
+  /** Where each thing from the box is drawn on screen now, in client pixels; null for one that is hidden. */
+  itemRects(): Array<{ left: number; top: number; width: number; height: number } | null> {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    const corner = new THREE.Vector3();
+    return this.items.map((item) => {
+      if (!item.visible) return null;
+      item.updateMatrixWorld();
+      const geometry = item.geometry as THREE.BoxGeometry;
+      const { width, height, depth } = geometry.parameters;
+      let minX = Infinity;
+      let minY = Infinity;
+      let maxX = -Infinity;
+      let maxY = -Infinity;
+      for (const sx of [-0.5, 0.5])
+        for (const sy of [-0.5, 0.5])
+          for (const sz of [-0.5, 0.5]) {
+            corner.set(sx * width, sy * height, sz * depth).applyMatrix4(item.matrixWorld).project(this.camera);
+            const x = rect.left + ((corner.x + 1) / 2) * rect.width;
+            const y = rect.top + ((1 - corner.y) / 2) * rect.height;
+            minX = Math.min(minX, x);
+            maxX = Math.max(maxX, x);
+            minY = Math.min(minY, y);
+            maxY = Math.max(maxY, y);
+          }
+      return { left: minX, top: minY, width: maxX - minX, height: maxY - minY };
+    });
+  }
+
+  /**
+   * The lowest point on screen of the box and the paper lying open around
+   * it, in client pixels: as drawn now, or as it will be from `view`.
+   */
+  boxBottom(view?: View): number {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (view) {
+      const was = { elevation: this.elevation, radius: this.focusRadius, target: this.target.clone() };
+      this.elevation = THREE.MathUtils.degToRad(VIEWS[view].elevation);
+      this.focusRadius = VIEWS[view].radius * this.viewZoom;
+      this.target.set(...VIEWS[view].target);
+      this.placeCamera(0);
+      const bottom = this.boxBottom();
+      this.elevation = was.elevation;
+      this.focusRadius = was.radius;
+      this.target.copy(was.target);
+      this.placeCamera(0);
+      return bottom;
+    }
+    this.camera.updateMatrixWorld();
+    const p = new THREE.Vector3();
+    let bottom = -Infinity;
+    const reach = this.pose.paper > 0.5 ? H : 0;
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        p.set(x * (W / 2 + reach), 0, z * (D / 2 + reach)).project(this.camera);
+        bottom = Math.max(bottom, rect.top + ((1 - p.y) / 2) * rect.height);
+      }
+    return bottom;
+  }
+
   /** The parcel's state as progress values; see `Pose`. */
   getPose(): Pose {
     return { ...this.pose };
@@ -975,7 +1042,11 @@ export class ParcelScene {
     const count = this.items.length;
     const lid = this.animatePose("lid", 1, LID_SECONDS * d);
     if (d) void this.wait(0.34).then(() => this.burst());
-    const look = this.wait(0.34 * d).then(() => this.setView("open", instant));
+    // More things fan out wider, so the camera stands further back for them.
+    const back = 1 + Math.max(0, count - 3) * 0.12;
+    const openView = { ...VIEWS.open, radius: VIEWS.open.radius * back };
+    // Instant (catching up a page) it moves at once, before anything is laid out from it.
+    const look = d ? this.wait(0.34).then(() => this.moveCamera(openView, 1)) : this.moveCamera(openView, 0);
     const rise = this.wait(ITEMS_DELAY * d).then(() => this.animatePose("items", 1, itemsSeconds(count) * d));
     await Promise.all([lid, look, rise]);
     if (!handOff) return;
@@ -989,13 +1060,13 @@ export class ParcelScene {
    * Everything goes back in, the lid goes on, the paper wraps round and the
    * ribbon ties: the opening run backwards. Resolves when it is tied.
    */
-  async pack(instant = false): Promise<void> {
-    const d = this.speed(instant);
+  async pack(instant = false, speed = 1): Promise<void> {
+    const d = this.speed(instant) / Math.max(0.1, speed);
     const count = this.items.length;
     if (this.stroke) this.endStroke();
     await this.animatePose("handoff", 0, handoffSeconds(count) * d * this.pose.handoff);
     await this.animatePose("items", 0, itemsSeconds(count) * d * this.pose.items);
-    void this.setView("hero", instant);
+    void this.moveCamera(VIEWS.hero, instant ? 0 : 1 / Math.max(0.1, speed));
     await this.animatePose("lid", 0, LID_SECONDS * d * this.pose.lid);
     await this.animatePose("paper", 0, PAPER_SECONDS * d * this.pose.paper);
     await this.animatePose("ribbon", 0, UNTIE_SECONDS * 1.4 * d * this.pose.ribbon);
@@ -1019,6 +1090,9 @@ export class ParcelScene {
     });
     for (const d of this.disposables) d.dispose();
     this.scene.environment?.dispose();
+    // Let the browser have the GL context back now, not when it gets round to it:
+    // pages that rebuild the scene (a new paper chosen) would otherwise pile them up.
+    this.renderer.forceContextLoss();
     this.renderer.dispose();
     canvas.remove();
   }
