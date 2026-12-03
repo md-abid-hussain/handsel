@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { GIFT_LIMITS, type Gift, type GiftState, type Wrapping } from "../../shared/gift";
 import { canDelete, deleteGift, type DeleteOutcome } from "../gift/api";
-import type { Phase } from "../../shared/protocol";
 import { navigate, paths } from "../lib/router";
 import { useRoom } from "../live";
 import { openLimitLine } from "../make/copy";
@@ -107,10 +106,9 @@ function limitLine(n: number): string {
   return n === 1 ? "Can be opened by one person" : `Can be opened by ${n} people`;
 }
 
-function headline(to: string, phase: Phase, opened: boolean): string {
-  if (opened) return `${to} opened it`;
-  if (phase === "tearing") return `${to} is opening it now`;
-  return `${to} hasn't opened it yet`;
+/** Pending or opened, nothing in between: the sender does not watch the opening (decided Dec 3). */
+function headline(to: string, opened: boolean): string {
+  return opened ? `${to} opened it` : `${to} hasn't opened it yet`;
 }
 
 /**
@@ -253,7 +251,6 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
 
   let detail: string;
   if (opened) detail = "Everything they do with it shows up here as it happens.";
-  else if (activity.phase === "tearing") detail = "They've pulled the ribbon and are tearing the paper.";
   else if (lockedUntil) detail = `It stays wrapped until ${formatOpenAt(lockedUntil)}. You can send the link now.`;
   else detail = "Send them the link below. This page shows when they open it, and anything they send back.";
 
@@ -266,7 +263,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
             The gift you made for {to}
             {openLimit ? ` · ${limitLine(openLimit)}` : ""}
           </p>
-          <h1 className="font-display text-[2.3rem] leading-[1.05]">{headline(to, activity.phase, opened)}</h1>
+          <h1 className="font-display text-[2.3rem] leading-[1.05]">{headline(to, opened)}</h1>
           <p className="mt-2 max-w-[38ch] text-cream/85">{detail}</p>
           {status === "reconnecting" && <p className="mt-2 text-sm text-cream/70">Reconnecting to check for news.</p>}
           {error === "replaced" && (
@@ -385,9 +382,9 @@ function DeleteGift({ id, to, onDeleted }: { id: string; to: string; onDeleted()
           className={`${TAP_AREA} underline decoration-cream/35 underline-offset-4 hover:text-cream`}
           onClick={() => setAsking(true)}
         >
-          delete everything now
-        </button>
-        .
+          delete this gift
+        </button>{" "}
+        now.
       </p>
     );
   }
