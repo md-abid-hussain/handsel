@@ -3,7 +3,7 @@
  * what to show for each answer it can give. Pure apart from the fetch.
  */
 import type { RevealMemory, Revealed } from "./reveals";
-import { type FetchLike, type UnlockResult, requestUnlock } from "./server";
+import { type AskerHeaders, type FetchLike, type UnlockResult, requestUnlock } from "./server";
 
 export type UnlockView =
   /** Nothing asked yet: foil intact, or the question waiting for an answer. */
@@ -53,13 +53,13 @@ export interface UnlockerOptions {
   giftId: string;
   objectId: string;
   memory: RevealMemory;
-  /** This browser's id, sent so a gift limited to a number of browsers knows it. */
-  clientId?: string;
+  /** Who is asking, looked up for each request (see AskerHeaders). */
+  asker?: () => AskerHeaders;
   /** Called once, when the server hands the code and link over. */
   onOpen?: (revealed: Revealed) => void;
 }
 
-export function createUnlocker({ fetch, giftId, objectId, memory, clientId, onOpen }: UnlockerOptions): Unlocker {
+export function createUnlocker({ fetch, giftId, objectId, memory, asker, onOpen }: UnlockerOptions): Unlocker {
   const remembered = memory.get(giftId, objectId);
   let view: UnlockView = remembered ? { phase: "open", ...remembered } : { phase: "sealed" };
   let lastAnswer: string | undefined;
@@ -74,7 +74,7 @@ export function createUnlocker({ fetch, giftId, objectId, memory, clientId, onOp
     if (view.phase === "asking" || view.phase === "open") return view;
     lastAnswer = answer;
     set({ phase: "asking" });
-    const result = await requestUnlock(fetch, giftId, objectId, answer, clientId);
+    const result = await requestUnlock(fetch, giftId, objectId, answer, asker?.());
     const next = viewFor(result);
     if (next.phase === "open") {
       const revealed = { code: next.code, url: next.url };

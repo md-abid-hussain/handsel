@@ -27,14 +27,18 @@ describe("requestRedeem", () => {
 describe("requestRedeem on a gift limited to a few browsers", () => {
   it("says which browser is asking, and reads a refusal when every place is taken", async () => {
     const f = fakeFetch({ status: 403, body: { error: "limit_reached" } });
-    const result = await requestRedeem(f.fetch, "g", "c", 1, "browser-0123456789abcdef");
+    const result = await requestRedeem(f.fetch, "g", "c", 1, {
+      "X-Tear-Here-Client": "browser-0123456789abcdef",
+      Authorization: "Bearer sender-key-0123456789",
+    });
     expect(f.headers[0]?.["X-Tear-Here-Client"]).toBe("browser-0123456789abcdef");
+    expect(f.headers[0]?.Authorization).toBe("Bearer sender-key-0123456789");
     expect(result).toEqual({ ok: false, reason: "limit_reached" });
   });
 
   it("puts the coupon back and says why", async () => {
     const f = fakeFetch({ status: 403, body: { error: "limit_reached" } });
-    const r = createRedeemer({ fetch: f.fetch, giftId: "g", objectId: "c", confirmed: [], clientId: "browser-0123456789abcdef" });
+    const r = createRedeemer({ fetch: f.fetch, giftId: "g", objectId: "c", confirmed: [], asker: () => ({ "X-Tear-Here-Client": "browser-0123456789abcdef" }) });
     expect(await r.redeem(0)).toBe(false);
     expect(r.get()).toEqual({ redeemed: [], pending: [], failed: { index: 0, reason: "limit_reached" } });
   });

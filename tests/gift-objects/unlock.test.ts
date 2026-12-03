@@ -7,17 +7,41 @@ import { fakeFetch } from "./fakeFetch";
 const memory = () => createRevealMemory(() => null);
 
 describe("requestUnlock", () => {
-  it("says which browser is asking, when it knows", async () => {
+  it("says who is asking: this browser, and the sender's key when this browser made the gift", async () => {
     const f = fakeFetch({ status: 200, body: { code: "A", url: "" } }, { status: 200, body: { code: "A", url: "" } });
-    await requestUnlock(f.fetch, "g", "t", undefined, "browser-0123456789abcdef");
+    await requestUnlock(f.fetch, "g", "t", undefined, {
+      "X-Tear-Here-Client": "browser-0123456789abcdef",
+      Authorization: "Bearer sender-key-0123456789",
+    });
     await requestUnlock(f.fetch, "g", "t");
-    expect(f.headers[0]?.["X-Tear-Here-Client"]).toBe("browser-0123456789abcdef");
-    expect(f.headers[1]?.["X-Tear-Here-Client"]).toBeUndefined();
+    expect(f.headers[0]).toEqual({
+      "X-Tear-Here-Client": "browser-0123456789abcdef",
+      Authorization: "Bearer sender-key-0123456789",
+      "Content-Type": "application/json",
+    });
+    expect(f.headers[1]).toEqual({ "Content-Type": "application/json" });
+  });
+
+  it("looks up who is asking for each request, so a key saved later still counts", async () => {
+    const f = fakeFetch({ status: 503 }, { status: 200, body: { code: "A", url: "" } });
+    let key = "";
+    const u = createUnlocker({
+      fetch: f.fetch,
+      giftId: "g",
+      objectId: "t",
+      memory: memory(),
+      asker: (): Record<string, string> => (key ? { Authorization: `Bearer ${key}` } : {}),
+    });
+    await u.unlock();
+    key = "sender-key-0123456789";
+    await u.retry();
+    expect(f.headers[0]?.Authorization).toBeUndefined();
+    expect(f.headers[1]?.Authorization).toBe("Bearer sender-key-0123456789");
   });
 
   it("tells a gift with every place taken apart from a wrong answer, and does not ask again", async () => {
     const f = fakeFetch({ status: 403, body: { error: "limit_reached" } });
-    const result = await requestUnlock(f.fetch, "g", "t", "x", "browser-0123456789abcdef");
+    const result = await requestUnlock(f.fetch, "g", "t", "x", { "X-Tear-Here-Client": "browser-0123456789abcdef" });
     expect(result).toEqual({ ok: false, reason: "limit_reached" });
     expect(viewFor(result)).toEqual({ phase: "closed", reason: "limit_reached" });
     const u = createUnlocker({
@@ -25,7 +49,7 @@ describe("requestUnlock", () => {
       giftId: "g",
       objectId: "t",
       memory: memory(),
-      clientId: "browser-0123456789abcdef",
+      asker: () => ({ "X-Tear-Here-Client": "browser-0123456789abcdef" }),
     });
     expect(await u.unlock("x")).toEqual({ phase: "closed", reason: "limit_reached" });
   });

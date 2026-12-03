@@ -18,7 +18,7 @@ import { browserMarks, revealKey } from "./logic/marks";
 import { linkHost, safeHttpsUrl } from "./logic/paper";
 import type { Revealed } from "./logic/reveals";
 import { sessionReveals } from "./logic/reveals";
-import { getClientId } from "../../live";
+import { askerHeaders } from "../api";
 import { browserFetch } from "./logic/server";
 import { type UnlockView, type Unlocker, createUnlocker } from "./logic/unlock";
 import type { GiftObjectEventHandler, ObjectProps } from "./types";
@@ -146,7 +146,8 @@ function useUnlocker(giftId: string, objectId: string, onEvent?: GiftObjectEvent
       giftId,
       objectId,
       memory: sessionReveals(),
-      clientId: getClientId(),
+      // The same headers the gift was loaded with: the sender's own browser answers as the sender.
+      asker: () => askerHeaders(giftId),
       onOpen: () => {
         sfx.pop();
         report.current?.({ objectId, kind: "reveal" });

@@ -3,7 +3,7 @@
  * redeeming a coupon. Every outcome, including no network at all, comes back
  * as a value, never a throw. Pure apart from the fetch it is handed.
  */
-import { GIFT_API, GIFT_HEADERS, type GiftState, type UnlockRefusal, type UnlockResponse } from "../../../../shared/gift";
+import { GIFT_API, type GiftState, type UnlockRefusal, type UnlockResponse } from "../../../../shared/gift";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -39,13 +39,19 @@ async function readJson(res: Response): Promise<unknown> {
 }
 
 /**
- * `clientId` is this browser's own id (getClientId() in src/live): a gift
- * limited to a number of browsers lets only those holding a place act on it.
+ * Headers that say who is asking (askerHeaders() in src/gift/api.ts, the
+ * same ones the gift was loaded with): this browser's id, and the sender's
+ * key when this browser made the gift. A gift limited to a number of
+ * browsers lets only its sender and those holding a place act on it.
  */
-function postJson(fetchFn: FetchLike, url: string, body: unknown, clientId?: string): Promise<Response> {
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (clientId) headers[GIFT_HEADERS.clientId] = clientId;
-  return fetchFn(url, { method: "POST", headers, body: JSON.stringify(body) });
+export type AskerHeaders = Readonly<Record<string, string>>;
+
+function postJson(fetchFn: FetchLike, url: string, body: unknown, asker?: AskerHeaders): Promise<Response> {
+  return fetchFn(url, {
+    method: "POST",
+    headers: { ...asker, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 function isLimitReached(status: number, body: unknown): boolean {
@@ -62,7 +68,7 @@ export async function requestUnlock(
   giftId: string,
   objectId: string,
   answer?: string,
-  clientId?: string,
+  asker?: AskerHeaders,
 ): Promise<UnlockResult> {
   let res: Response;
   try {
@@ -70,7 +76,7 @@ export async function requestUnlock(
       fetchFn,
       GIFT_API.unlock(giftId),
       answer === undefined ? { objectId } : { objectId, answer },
-      clientId,
+      asker,
     );
   } catch {
     return { ok: false, reason: "offline" };
@@ -119,11 +125,11 @@ export async function requestRedeem(
   giftId: string,
   objectId: string,
   index: number,
-  clientId?: string,
+  asker?: AskerHeaders,
 ): Promise<RedeemResult> {
   let res: Response;
   try {
-    res = await postJson(fetchFn, GIFT_API.redeem(giftId), { objectId, index }, clientId);
+    res = await postJson(fetchFn, GIFT_API.redeem(giftId), { objectId, index }, asker);
   } catch {
     return { ok: false, reason: "offline" };
   }
