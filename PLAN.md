@@ -281,6 +281,13 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 - First free preview deploy and checks on the real Netlify environment (needs the owner's go-ahead).
 - Rename the Netlify project, production deploy, video, submit.
 
+**G. From the requirements audit** (`docs/requirements-audit.md`, Dec 3)
+- Drafting stays on the owner's Anthropic key. One featured primitive is enough and Netlify Server qualifies; Agent Runners are coding agents, not an inference service; AI Gateway is week 2's primitive, earns nothing in week 1, and would spend credits (about 0.19 per drafted gift) with no built-in cap.
+- A production deploy must exist before the deadline or the entry cannot qualify. Do the first one early (Dec 5 or 6) with `TEAR_HERE_ANTHROPIC_KEY` set in Netlify first, then check storage, media, sockets, drafting and Safari audio on the real site.
+- Make the primitive impossible to miss: a live signal on the sender's page while the gift is being opened ("opening now", how far the paper is torn), and a 60 to 90 second two-window video for the submission.
+- Drafting quality: the letter came back longer than its limit and was cut, and it invented a detail that was not in the description. Fix the prompt and test with several descriptions.
+- Expected cost of a plausible month on the free plan: about 165 to 185 of 300 credits (deploys, bandwidth, requests).
+
 **Cut order if time runs short:** more object types, letter markup, backdrops other than evergreen, question lock, voice note.
 
 **Login:** not planned. See section 15.
