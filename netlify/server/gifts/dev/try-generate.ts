@@ -8,6 +8,8 @@
  */
 import type { GenerateEvent } from "../../../../shared/gift.ts";
 import { createGiftsApp } from "../index.ts";
+import { DEFAULT_MODEL } from "../model.ts";
+import { countWords } from "../sanitize.ts";
 
 const [about, to = "Ammi", from = "Sam"] = process.argv.slice(2);
 if (!about) {
@@ -16,7 +18,7 @@ if (!about) {
 }
 
 const hasKey = Boolean(process.env.TEAR_HERE_ANTHROPIC_KEY?.trim());
-console.log(`key: ${hasKey ? "set" : "not set (templates only)"}; model: ${process.env.TEAR_HERE_MODEL?.trim() || "claude-sonnet-5-5"}`);
+console.log(`key: ${hasKey ? "set" : "not set (templates only)"}; model: ${process.env.TEAR_HERE_MODEL?.trim() || DEFAULT_MODEL}`);
 
 const app = createGiftsApp({ clientIp: () => "dev-script" });
 const started = Date.now();
@@ -35,6 +37,9 @@ const elapsed = () => `${((Date.now() - started) / 1000).toFixed(1)}s`;
 const decoder = new TextDecoder();
 let buffer = "";
 let inLetter = false;
+/** For the summary: how often the letter started, and what was streamed since the last start. */
+let letterStarts = 0;
+let streamed = "";
 
 const reader = response.body.getReader();
 for (;;) {
@@ -53,8 +58,13 @@ for (;;) {
     if (event.type === "letter-delta") {
       if (!inLetter) process.stdout.write(`[${elapsed()}] letter: `);
       inLetter = true;
+      streamed += event.text;
       process.stdout.write(event.text);
       continue;
+    }
+    if (event.type === "step" && event.step === "letter" && event.status === "started") {
+      letterStarts++;
+      streamed = "";
     }
     if (inLetter) process.stdout.write("\n");
     inLetter = false;
@@ -63,7 +73,19 @@ for (;;) {
       // Notes on one line each, so the tune stays readable.
       const pretty = JSON.stringify(event.gift, (key, value: unknown) => (key === "notes" ? JSON.stringify(value) : value), 2);
       console.log(`[${elapsed()}] done (source: ${event.source})\n${pretty}`);
-    }
-    else console.log(`[${elapsed()}] ${JSON.stringify(event)}`);
+      const letter = event.gift.objects.find((o) => o.type === "letter");
+      const coupons = event.gift.objects.find((o) => o.type === "coupons");
+      if (letter?.type === "letter") {
+        // Cut: the finished body differs from what was streamed since the letter last started.
+        const cut = streamed.trim() !== letter.body;
+        console.log(
+          `\nsummary: letter ${countWords(letter.body)} words, ${letter.body.length} chars; ` +
+            `attempts shown: ${letterStarts}; cut: ${cut ? "yes" : "no"}; sign-off: "${letter.signoff}"; source: ${event.source}`,
+        );
+      }
+      if (coupons?.type === "coupons") {
+        console.log(`summary: coupons "${coupons.title}": ${coupons.promises.map((p) => `"${p}"`).join(", ")}`);
+      }
+    } else console.log(`[${elapsed()}] ${JSON.stringify(event)}`);
   }
 }

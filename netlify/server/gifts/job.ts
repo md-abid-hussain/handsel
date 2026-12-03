@@ -29,7 +29,7 @@ import {
   wrappingPrompt,
 } from "./prompts.ts";
 import { callJson, classifyError, errorLabel, streamText, type ModelClient } from "./model.ts";
-import { checkCoupons, checkTune, checkWrapping, LetterStream, type Checked } from "./sanitize.ts";
+import { checkCoupons, checkTune, checkWrapping, fixSignoff, LetterStream, type Checked } from "./sanitize.ts";
 import { pause, type EventSink } from "./sse.ts";
 import {
   chunkText,
@@ -168,23 +168,28 @@ async function makeLetter(run: Run, request: GenerateRequest, id: string, previo
   const fallback = templateLetter(request, previous?.body);
   let streamed = false;
   const outcome = settle(
-    await run.withModel<LetterText>("letter", async (client, signal) => {
+    await run.withModel<LetterText>("letter", async (client, signal, attempt) => {
       // A second try starts the letter over: "started" again tells the screen to clear it.
       if (streamed) run.step("letter", "started");
       streamed = false;
       const letter = new LetterStream();
-      const reply = await streamText(client, run.settings.model, letterPrompt(request, previous?.body), signal, (text) => {
+      // The second try is asked for a shorter letter, in case the first ran long.
+      const prompt = letterPrompt(request, previous?.body, attempt > 0);
+      const reply = await streamText(client, run.settings.model, prompt, signal, (text) => {
         const delta = letter.push(text);
         if (delta && !run.gone) {
           run.send({ type: "letter-delta", text: delta });
           streamed = true;
         }
-        return !letter.declined && !run.gone;
+        // Stop as soon as it declines or turns out unusable (too long, repeats our tags).
+        return !letter.declined && !letter.problem && !run.gone;
       });
       if (reply.kind === "refused" || letter.declined) return { kind: "declined" };
       if (reply.kind === "invalid") return reply;
+      if (letter.problem) return { kind: "invalid", reason: `letter ${letter.problem}` };
       const done = letter.finish(fallback.signoff);
-      return done ? { kind: "ok", value: done } : { kind: "invalid", reason: "letter checks" };
+      if (!done) return { kind: "invalid", reason: "letter checks" };
+      return { kind: "ok", value: { body: done.body, signoff: fixSignoff(done.signoff, request, fallback.signoff) } };
     }),
   );
   if (outcome.kind === "ok") return { type: "letter", id, ...outcome.value };
