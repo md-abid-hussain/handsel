@@ -15,10 +15,12 @@ interface ReplyPanelProps {
   onReact(kind: Reaction): void;
   onNote(text: string): void;
   onGiftBack(): void;
+  /** False on a device other than the one the gift was opened on: the server takes notes only from there. */
+  canWrite?: boolean;
 }
 
 /** After opening: react, write a few words back, or wrap a gift in return. */
-export function ReplyPanel({ to, onReact, onNote, onGiftBack }: ReplyPanelProps) {
+export function ReplyPanel({ to, onReact, onNote, onGiftBack, canWrite = true }: ReplyPanelProps) {
   const [text, setText] = useState("");
   const [sent, setSent] = useState<string[]>([]);
   const left = LIMITS.maxNotesPerRoom - sent.length;
@@ -38,6 +40,7 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack }: ReplyPanelProps)
         <h2 id="reply-heading" className="font-display text-xl leading-tight">
           Send something back to {to}
         </h2>
+        <p className="mt-1 text-sm opacity-70">Your reactions and notes go to {to}, on their page for this gift.</p>
 
         <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Send a reaction">
           {REACTIONS.map((kind) => (
@@ -62,7 +65,11 @@ export function ReplyPanel({ to, onReact, onNote, onGiftBack }: ReplyPanelProps)
           </ul>
         )}
 
-        {left > 0 ? (
+        {!canWrite ? (
+          <p className="mt-4 text-sm opacity-70">
+            Notes can be written from the device this gift was first opened on. Reactions work from anywhere.
+          </p>
+        ) : left > 0 ? (
           <form onSubmit={send} className="mt-4">
             <label htmlFor="reply-note" className="block text-sm font-semibold">
               A few words

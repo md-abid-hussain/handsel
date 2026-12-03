@@ -1,15 +1,19 @@
-import { useEffect, useRef, useState } from "react";
-import type { Reaction } from "../../shared/protocol";
-import { DemoContents } from "../gift/DemoContents";
-import { wrappingForRoom } from "../gift/wrapping";
-import { navigate } from "../lib/router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Gift, GiftState, Wrapping } from "../../shared/gift";
+import type { Phase, Reaction, RoomEvent } from "../../shared/protocol";
+import { lookOf } from "../gift/wrapping";
+import { GiftContents, giftMelody } from "../gift/objects";
+import { navigate, paths } from "../lib/router";
 import { useRoom } from "../live";
 import { Parcel3D as Parcel, type ParcelHandle, type Stage } from "../parcel3d/Parcel3D";
 import { ParcelStage } from "../parcel/ParcelStage";
-import { sfx } from "../sound";
+import { musicBox, sfx } from "../sound";
+import { useBackdrop } from "../ui/effects";
 import { Fx, type FxHandle } from "../ui/Fx";
 import { ReplyPanel } from "../ui/ReplyPanel";
 import { Shell } from "../ui/Shell";
+import { GiftLoadingNotice, GiftNotice, LoadFailedNotice, NoGiftNotice } from "./GiftNotice";
+import { formatOpenAt, useGift } from "./useGift";
 
 const HINT: Record<Stage, string> = {
   ribbon: "Pull the ribbon",
@@ -19,29 +23,97 @@ const HINT: Record<Stage, string> = {
   contents: "",
 };
 
-/** The recipient's screen: untie, tear, open, then send something back. */
+/** The recipient's screen: load the gift, untie, tear, open, then send something back. */
 export function OpenView({ id }: { id: string }) {
+  const { result, retry } = useGift(id);
+  const wrapping: Wrapping | null =
+    result.kind === "gift" ? result.gift.wrapping : result.kind === "locked" ? result.wrapping : null;
+  useBackdrop(wrapping?.backdrop ?? null);
+
+  switch (result.kind) {
+    case "loading":
+      return <GiftLoadingNotice />;
+    case "missing":
+      return <NoGiftNotice />;
+    case "failed":
+      return <LoadFailedNotice onRetry={retry} />;
+    case "locked":
+      return <Locked openAt={result.openAt} to={result.to} from={result.from} wrapping={result.wrapping} onDue={retry} />;
+    case "gift":
+      return <Opening id={id} gift={result.gift} state={result.state} />;
+  }
+}
+
+/** Longest wait set as one timer; setTimeout cannot count further than about 24 days. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/** A time-locked gift: the wrapped parcel, when it opens, and no way in before then. */
+function Locked({ openAt, to, from, wrapping, onDue }: { openAt: string; to: string; from: string; wrapping: Wrapping; onDue(): void }) {
+  const look = useMemo(() => lookOf(wrapping), [wrapping]);
+  const tag = useMemo(() => ({ to, from }), [to, from]);
+
+  // If the page is still open when the moment comes, fetch the gift again.
+  useEffect(() => {
+    const wait = new Date(openAt).getTime() - Date.now();
+    if (!Number.isFinite(wait) || wait > MAX_TIMER_MS) return;
+    const timer = window.setTimeout(onDue, Math.max(0, wait) + 1500);
+    return () => window.clearTimeout(timer);
+  }, [openAt, onDue]);
+
+  return (
+    <Shell>
+      <ParcelStage stage="ribbon" hint={`This opens on ${formatOpenAt(openAt)}`}>
+        <Parcel paper={look.paper} ribbonColor={look.ribbonColor} tag={tag} interactive={false} />
+      </ParcelStage>
+      <p className="mb-8 max-w-[34ch] text-center text-cream/80">
+        {from} chose when you can open it. Keep this link and come back then; it can't be opened before.
+      </p>
+    </Shell>
+  );
+}
+
+function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState }) {
   const parcel = useRef<ParcelHandle>(null);
   const fx = useRef<FxHandle>(null);
   const caughtUp = useRef(false);
   const [stage, setStage] = useState<Stage>("ribbon");
+  const look = useMemo(() => lookOf(gift.wrapping), [gift.wrapping]);
+  const tag = useMemo(() => ({ to: gift.to, from: gift.from }), [gift.to, gift.from]);
 
-  const { room, status, error } = useRoom({ roomId: id, role: "opener", name: "Recipient" });
-  const { paper, ribbonColor } = wrappingForRoom(id);
-  const elsewhere = error === "opener_taken" || error === "replaced";
+  // The tune that plays when the lid lifts.
+  useEffect(() => {
+    musicBox.setMelody(giftMelody(gift));
+  }, [gift]);
+
+  const { room, status, error, phase } = useRoom({ roomId: id, role: "opener", name: gift.to });
+  const lastSync = useRef<{ events: RoomEvent[]; phase: Phase } | null>(null);
+  const [syncs, setSyncs] = useState(0);
+  // The server keeps the opener's seat for the first browser that opened the
+  // gift. Anywhere else this page joins as a watcher: fine once the box is
+  // open (the contents come with the gift), not while it is being unwrapped.
+  // Until the room's log arrives the phase is unknown, so the parcel stays.
+  const watching = error === "opener_taken";
+  const elsewhere = error === "replaced" || (watching && syncs > 0 && phase !== "open");
 
   useEffect(() => {
     if (!room) return;
     return room.listen({
       onSync(events, phase) {
-        // Only on first load (a refresh mid-opening). After that this device
-        // is the source of truth and must not be rewound by a reconnect.
-        if (caughtUp.current) return;
-        caughtUp.current = true;
-        parcel.current?.sync(events, phase);
+        lastSync.current = { events, phase };
+        setSyncs((n) => n + 1);
       },
     });
   }, [room]);
+
+  // Catch the parcel up once, on first load (a refresh, or coming back to an
+  // opened gift). After that this device is the source of truth and must not
+  // be rewound by a reconnect.
+  useEffect(() => {
+    const last = lastSync.current;
+    if (!last || caughtUp.current || elsewhere || !parcel.current) return;
+    caughtUp.current = true;
+    parcel.current.sync(last.events, watching ? phase : last.phase);
+  }, [syncs, elsewhere, watching, phase]);
 
   function react(kind: Reaction) {
     room?.sendReact(kind);
@@ -51,17 +123,16 @@ export function OpenView({ id }: { id: string }) {
 
   if (elsewhere) {
     return (
-      <Shell>
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <h1 className="font-display text-3xl leading-tight">This gift is open on another screen</h1>
-          <p className="mt-3 max-w-[34ch] text-cream/80">
-            It can only be unwrapped in one place at a time. Close the other tab or device, then reload this page.
-          </p>
-          <button type="button" className="btn btn-primary mt-6" onClick={() => window.location.reload()}>
+      <GiftNotice
+        title="This gift is open on another screen"
+        action={
+          <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
             Reload
           </button>
-        </div>
-      </Shell>
+        }
+      >
+        It can only be unwrapped in one place at a time. Close the other tab or device, then reload this page.
+      </GiftNotice>
     );
   }
 
@@ -74,25 +145,25 @@ export function OpenView({ id }: { id: string }) {
         parcel={parcel}
         contents={
           <>
-            <DemoContents />
+            <GiftContents gift={gift} giftId={id} state={state} />
             <ReplyPanel
-              to="them"
+              to={gift.from}
               onReact={react}
               onNote={(text) => room?.sendNote(text)}
-              onGiftBack={() => navigate("/")}
+              onGiftBack={() => navigate(paths.make)}
+              canWrite={!watching}
             />
           </>
         }
       >
         <Parcel
           ref={parcel}
-          paper={paper}
-          ribbonColor={ribbonColor}
-          tag={{ to: "you", from: "someone who knows you" }}
-          interactive
+          paper={look.paper}
+          ribbonColor={look.ribbonColor}
+          tag={tag}
+          interactive={!watching}
           onStage={setStage}
           onUntie={() => room?.sendPhase("tearing")}
-          onTear={(strokeId, pts) => room?.sendTear(strokeId, pts)}
           onOpen={() => room?.sendPhase("open")}
         />
       </ParcelStage>

@@ -1,0 +1,57 @@
+import type { ReactNode } from "react";
+import { navigate } from "../lib/router";
+import { Shell } from "../ui/Shell";
+
+/** A short message on the empty table, for the moments before or instead of a gift. */
+export function GiftNotice({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+  return (
+    <Shell>
+      <div className="flex flex-1 flex-col items-center justify-center text-center" role="status">
+        <h1 className="font-display text-[2rem] leading-tight">{title}</h1>
+        {children && <div className="mt-3 max-w-[34ch] text-cream/80">{children}</div>}
+        {action && <div className="mt-6">{action}</div>}
+      </div>
+    </Shell>
+  );
+}
+
+export function GiftLoadingNotice() {
+  return (
+    <Shell>
+      <div className="flex flex-1 flex-col items-center justify-center" aria-busy="true">
+        <p className="font-display text-xl text-cream/70">Fetching the gift</p>
+      </div>
+    </Shell>
+  );
+}
+
+export function NoGiftNotice() {
+  return (
+    <GiftNotice
+      title="There's no gift at this address"
+      action={
+        <button type="button" className="btn btn-primary" onClick={() => navigate("/")}>
+          Go to the start
+        </button>
+      }
+    >
+      The link may be mistyped, or the gift is more than 60 days old and has been cleared away. Ask whoever sent it to
+      share it again.
+    </GiftNotice>
+  );
+}
+
+export function LoadFailedNotice({ onRetry }: { onRetry(): void }) {
+  return (
+    <GiftNotice
+      title="The gift didn't load"
+      action={
+        <button type="button" className="btn btn-primary" onClick={onRetry}>
+          Try again
+        </button>
+      }
+    >
+      Check your connection, then try again.
+    </GiftNotice>
+  );
+}

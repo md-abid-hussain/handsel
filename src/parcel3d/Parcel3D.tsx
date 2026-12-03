@@ -5,6 +5,7 @@ import { createTearEngine } from "../tear";
 import type { PaperStyle, TearEngine } from "../tear/contract";
 import { TEAR } from "../tear/tuning";
 import { musicBox, sfx } from "../sound";
+import { LabelCursor } from "../ui/effects";
 import { Parcel, type ParcelHandle, type Stage } from "../parcel/Parcel";
 import type { TagText } from "../parcel/Ribbon";
 import { sampleItems, sideFace, topFace } from "./faces";
@@ -76,10 +77,13 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
         if (stageRef.current !== "falling") return;
         setStage("lifting");
         sfx.lid();
+        later(() => sfx.shimmer(), 200);
         // A music box plays when its lid is lifted.
         later(() => void musicBox.playThrough(), 350);
         void scene.openBox().then(() => {
-          if (stageRef.current === "lifting") setStage("contents");
+          if (stageRef.current !== "lifting") return;
+          setStage("contents");
+          sfx.tissue();
         });
       });
     },
@@ -279,6 +283,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
           pointerEvents: "none",
         }}
       />
+      {interactive && <LabelCursor label={stage === "ribbon" ? "Pull" : stage === "paper" ? "Tear" : null} />}
       {interactive && stage === "ribbon" && (
         <button type="button" className="sr-only focus:not-sr-only" onClick={() => untie(true)}>
           Pull the ribbon

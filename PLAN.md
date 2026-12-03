@@ -197,7 +197,7 @@ Several sessions share this one folder; each edits only its own paths. Nobody bu
 |---|---|---|---|
 | gift-server | `local_e36e3212-ec3b-4a63-9840-ede0596c4169` | Opus 5.5, extra-high | Idle. Round 2 done: uploads, sealed tickets, redeem, time lock, room events |
 | gift-objects | `local_83d93adf-b586-494a-b3b5-fa91615d85b4` | Opus 5.5, extra-high | Idle. Round 2 done: photos, voice, ticket and coupons through the server |
-| make-flow | `local_f9c6121a-6942-4b2f-a7e0-0a4ccf466919` | Opus 5.5, extra-high | The join: real gifts in the open and sender pages, landing, sound hooks |
+| make-flow | `local_f9c6121a-6942-4b2f-a7e0-0a4ccf466919` | Opus 5.5, extra-high | Idle. Done: the join (real gifts in the open and sender pages, landing, sound hooks) |
 | interaction-polish | `local_701c9cb6-c87f-4def-8a91-8d18f306f891` | Fable 5.2, medium | Idle. Done: the make flow as eight steps with photos, voice, tickets |
 | sound-design | `local_526c9b9a-cad8-42d7-8cfd-fa4889cc208d` | Opus 5.5, extra-high | Idle. Done: 11 recorded sounds (321 KB), 17 generations |
 
