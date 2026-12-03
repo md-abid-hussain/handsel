@@ -671,7 +671,7 @@
   font-size: 0.95rem;
   text-decoration: none;
 }
-.gobj-host {
+.gobj-link-host {
   font-size: 0.85rem;
   color: rgb(27 26 23 / 0.68);
   overflow-wrap: anywhere;
@@ -729,11 +729,12 @@
 
 /* ---------- The first reading: lines of ink appearing on blank paper ---------- */
 
+/* Blank to the eye only: the words stay in the page for anyone listening to it. */
 .gobj-letter-face[data-ink="hidden"] :is(.gobj-letter-body, .gobj-letter-signoff) {
-  visibility: hidden;
+  opacity: 0;
 }
 .gobj-letter-face[data-ink="writing"] .gobj-ink-word {
-  animation: gobj-ink-in 520ms var(--o-ease) both;
+  animation: gobj-ink-in 420ms var(--o-ease) both;
 }
 @keyframes gobj-ink-in {
   from {
@@ -789,27 +790,32 @@
   flex-direction: column;
   gap: 2rem;
 }
-/* Wide screen, mouse: wider than the column it sits in, things lying loosely. */
-.gobj-table[data-layout="loose"] {
-  --table-w: min(100vw - 4rem, 70rem);
+/*
+ * Tablet and up: wider than the column it sits in, things side by side. The
+ * table packs them into columns (--gx, --gy and --gobj-col-w are set from
+ * Table.tsx before the page is painted); with a mouse they also lie askew.
+ */
+.gobj-table:is([data-layout="spread"], [data-layout="loose"]) {
+  --table-w: min(100vw - 3rem, 86rem);
   width: var(--table-w);
   margin-left: calc(50% - var(--table-w) / 2);
-  padding: 0 1.5rem 3.5rem;
+  padding-bottom: 3.5rem;
 }
-.gobj-table[data-layout="loose"] .gobj-table-items {
-  --item-w: 21.5rem;
-  --gap: 3.5rem;
-  flex-flow: row wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 3.25rem var(--gap);
-  /* Never more across than --gobj-cols, so four things lie two and two, not three and one. */
-  max-width: calc(var(--gobj-cols, 2) * var(--item-w) + (var(--gobj-cols, 2) - 1) * var(--gap));
-  margin-inline: auto;
+.gobj-table:is([data-layout="spread"], [data-layout="loose"]) .gobj-table-items {
+  display: block;
+  position: relative;
 }
-.gobj-table[data-layout="loose"] .gobj-slot {
-  flex: none;
-  width: min(var(--item-w), 100%);
+.gobj-table:is([data-layout="spread"], [data-layout="loose"]) .gobj-slot {
+  position: absolute;
+  left: var(--gx, 0);
+  top: var(--gy, 0);
+  width: var(--gobj-col-w, 22rem);
+}
+/* Once laid, something that has to move over (a letter unfolded beside it) slides across the table. */
+.gobj-table-items[data-settled] .gobj-slot {
+  transition:
+    left 0.55s cubic-bezier(0.3, 0, 0.2, 1),
+    top 0.55s cubic-bezier(0.3, 0, 0.2, 1);
 }
 .gobj-slot,
 .gobj-slot-inner {
@@ -919,6 +925,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .gobj-table-items[data-settled] .gobj-slot {
+    transition: none;
+  }
   .gobj-letter-face[data-ink="writing"] .gobj-ink-word,
   .gobj-held-dim,
   .gobj-held-bar {
@@ -1077,19 +1086,39 @@
   text-align: center;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
 }
+/*
+ * The stack keeps one shape whatever is in it, so nothing on the table moves
+ * as pictures load. Each print takes its picture's own shape (--ar, width over
+ * height) and is as large as fits: a wide one across the stack, a tall one
+ * down it. Never stretched, never cropped.
+ */
 .gobj-photos-stack {
+  --pad: 0.65rem;
+  /* Room under the picture for a line or two of writing. */
+  --cap: 4.4rem;
+  container-type: size;
   display: grid;
-  justify-items: center;
-  padding: 0.6rem 0 0.4rem;
+  /* Prints lie from the top, where the tape with the title holds them. */
+  place-items: start center;
+  aspect-ratio: 1 / 1.04;
+  margin: 0.6rem 0 0.4rem;
+}
+/* A phone has height to spare and no width: a taller stack lets an upright photo be larger. */
+@media (max-width: 719px) {
+  .gobj-photos-stack {
+    aspect-ratio: 1 / 1.24;
+  }
 }
 .gobj-print {
+  --ar: 1;
+  position: relative;
   grid-area: 1 / 1;
-  width: min(84%, 21rem);
+  box-sizing: border-box;
+  width: min(90cqw, (92cqh - var(--pad) - var(--cap)) * var(--ar) + 2 * var(--pad));
   margin: 0;
-  padding: 0.65rem 0.65rem 0;
+  padding: var(--pad) var(--pad) 0;
   border-radius: 2px;
   background: #fffdf8;
-  box-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 8px 18px rgb(0 0 0 / 0.3);
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
@@ -1097,23 +1126,43 @@
 .gobj-print[data-top] {
   cursor: pointer;
 }
+.gobj[data-held="false"] .gobj-print[data-top] {
+  cursor: inherit;
+}
 .gobj-print-photo {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: var(--ar);
   overflow: hidden;
-  background: #d9d2c5;
+  background:
+    radial-gradient(120% 90% at 30% 20%, rgb(255 255 255 / 0.35), transparent 60%),
+    #cfc6b6;
+}
+.gobj-print-photo[data-state="loading"] {
+  animation: gobj-print-wait 1.4s ease-in-out infinite alternate;
+}
+@keyframes gobj-print-wait {
+  to {
+    filter: brightness(0.92);
+  }
 }
 .gobj-print-photo img {
   display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   opacity: 0;
-  transition: opacity 0.35s var(--o-ease);
   pointer-events: none;
 }
 .gobj-print-photo[data-state="ready"] img {
   opacity: 1;
+}
+/* Coarse blocks over the picture while it comes up. */
+.gobj-print-develop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 .gobj-print-missing {
   display: flex;
@@ -1131,7 +1180,7 @@
   font-size: 0.9rem;
 }
 .gobj-print-caption {
-  min-height: 3.6rem;
+  min-height: 3rem;
   padding: 0.35rem 0.2rem 0.55rem;
   color: var(--o-ink);
   font-size: 1.35rem;
@@ -1167,8 +1216,9 @@
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
-.gobj-photos[data-preview] .gobj-print {
-  padding: 0.4rem 0.4rem 0;
+.gobj-photos[data-preview] .gobj-photos-stack {
+  --pad: 0.4rem;
+  --cap: 2.8rem;
 }
 .gobj-photos[data-preview] .gobj-print-caption {
   min-height: 2.2rem;
@@ -1344,7 +1394,49 @@
   .gobj-question-open {
     animation: none;
   }
-  .gobj-print-photo img {
-    transition: none;
+  .gobj-print-photo[data-state="loading"] {
+    animation: none;
   }
+}
+
+/* ---------- The lamp brought close: a soft light where the pointer is ---------- */
+
+/*
+ * Set from Table.tsx while a mouse is over an object (on the table or in the
+ * hand): data-spot on the object's host, and --spot-x / --spot-y on each
+ * paper surface. The same warm light the foil sheen catches. Never on touch.
+ */
+.gobj-ticket {
+  position: relative;
+}
+.gobj-print {
+  position: relative;
+}
+:is(.gobj-letter-box, .gobj-print, .gobj-coupons, .gobj-ticket, .gobj-voice, .gobj-mb-box)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    circle 14rem at var(--spot-x, 50%) var(--spot-y, 50%),
+    rgb(255 244 214 / 0.55),
+    rgb(255 244 214 / 0.16) 50%,
+    transparent 78%
+  );
+  mix-blend-mode: overlay;
+  opacity: 0;
+  transition: opacity 0.35s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.gobj-host[data-spot] :is(.gobj-letter-box, .gobj-print[data-top], .gobj-coupons, .gobj-ticket, .gobj-voice, .gobj-mb-box)::after {
+  opacity: 1;
+}
+/* A held coupon booklet can be focused when a coupon's button goes as it is torn off. */
+.gobj-coupons:focus-visible {
+  outline: 3px solid #efa72b;
+  outline-offset: 5px;
+}
+.gobj-coupons:focus:not(:focus-visible) {
+  outline: none;
 }
