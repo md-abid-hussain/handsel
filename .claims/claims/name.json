@@ -101,25 +101,25 @@
       "path": "CREDITS.md",
       "rev": 2,
       "anchor": "The name Handsel, the tagline \"a little something\" and the parcel logo",
-      "line": 44
+      "line": 45
     },
     {
       "id": "m10",
       "kind": "text",
       "path": "docs/final-check.md",
       "rev": 2,
-      "note": "what remains, item 3",
       "anchor": "He decided to keep the name, knowing of the other Handsel (\"Keep Handsel\", 2026-12-03).",
-      "line": 68
+      "line": 68,
+      "note": "what remains, item 3"
     },
     {
       "id": "m11",
       "kind": "text",
       "path": "docs/final-check.md",
       "rev": 2,
-      "note": "rules table, trademark row",
-      "anchor": "The owner decided to keep the name, knowing of the other Handsel (\"Keep Handsel\", 2026-12-03).",
-      "line": 28
+      "anchor": "The owner decided to keep the name, knowing of the other Handsel (\"Keep Handsel\", 2026-12-03)",
+      "line": 28,
+      "note": "rules table, trademark row"
     }
   ],
   "next": 12
