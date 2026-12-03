@@ -47,8 +47,17 @@
       "rev": 1,
       "anchor": "Every file in this folder was generated for Handsel on 3 December 2026 with",
       "line": 5
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "rules table",
+      "anchor": "generated on the owner's paid ElevenLabs subscription, which he confirmed covers them",
+      "line": 28
     }
   ],
-  "next": 5,
+  "next": 6,
   "noCode": "a date in prose, not a setting"
 }

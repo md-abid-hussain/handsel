@@ -75,7 +75,16 @@
       "rev": 1,
       "anchor": "There are no accounts. Browser ids are used to count opens on a limited gift, and IP addresses only for rate limits.",
       "line": 92
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "rules table",
+      "anchor": "No accounts anywhere (claim `no-accounts`)",
+      "line": 25
     }
   ],
-  "next": 8
+  "next": 9
 }

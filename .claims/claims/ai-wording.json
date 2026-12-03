@@ -58,7 +58,16 @@
       "rev": 1,
       "anchor": "- Names and the words about the person go to an outside AI writing service only when the sender asks for a draft.",
       "line": 91
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "data walk",
+      "anchor": "\"Pressing the button sends these words and your names to an outside AI writing service.\"",
+      "line": 44
     }
   ],
-  "next": 6
+  "next": 7
 }

@@ -68,7 +68,16 @@
       "rev": 1,
       "anchor": "A ticket's code or link never reaches the page until the foil is scratched or the question answered.",
       "line": 34
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "It keeps ticket codes and links on the server until the foil is scratched or the question answered",
+      "line": 90
     }
   ],
-  "next": 7
+  "next": 8
 }
