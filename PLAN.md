@@ -1,5 +1,7 @@
 # Tear Here — plan and source of truth
 
+**Arriving fresh? Read `HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
+
 This file is written so that anyone (or any session) arriving with no memory of the conversation can carry on. If something here conflicts with a brief, this file wins; tell the lead.
 
 Last rewritten: Thu Dec 3 2026.
