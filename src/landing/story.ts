@@ -98,10 +98,25 @@ function momentOf(key: Key, layout: Layout): Moment {
 }
 
 /**
- * The parcel at a beat. `stepped` (for reduced motion) shows only the
- * section's own still state, with nothing in between.
+ * A side-by-side screen narrower than a laptop's (a tablet held sideways)
+ * has less room beside the words: the parcel stands a little further off.
  */
-export function momentAt(beat: number, layout: Layout, stepped = false): Moment {
+export function screenZoom(layout: Layout, width: number): number {
+  return layout === "wide" && width < 1200 ? 1.12 : 1;
+}
+
+/**
+ * The parcel at a beat. `stepped` (for reduced motion) shows only the
+ * section's own still state, with nothing in between. `width` is the
+ * screen's, in CSS pixels (see `screenZoom`).
+ */
+export function momentAt(beat: number, layout: Layout, stepped = false, width = 1440): Moment {
+  const moment = baseMoment(beat, layout, stepped);
+  const zoom = screenZoom(layout, width);
+  return zoom === 1 ? moment : { ...moment, frame: { ...moment.frame, zoom: moment.frame.zoom * zoom } };
+}
+
+function baseMoment(beat: number, layout: Layout, stepped: boolean): Moment {
   const last = KEYS[KEYS.length - 1] as Key;
   const b = stepped ? Math.round(Math.min(Math.max(beat, 0), last.at)) : beat;
   let i = 0;
