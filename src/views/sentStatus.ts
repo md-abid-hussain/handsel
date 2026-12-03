@@ -39,7 +39,7 @@ export async function checkSent(id: string, options: { fetch?: FetchLike; signal
     const activity = applySync(loaded.state, body.events as never, body.phase);
     if (!isOpened(activity)) return { kind: "waiting" };
     const notes = activity.entries.filter((e) => e.kind === "note").length;
-    const reactions = Object.values(activity.reactions).reduce((sum, n) => sum + n, 0);
+    const reactions = activity.entries.filter((e) => e.kind === "reacted").length;
     return { kind: "opened", notes, reactions };
   } catch {
     // The gift loaded; only the room's log didn't. What the stored state says still counts.
