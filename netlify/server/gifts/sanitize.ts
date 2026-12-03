@@ -13,6 +13,7 @@ import {
   SCALES,
   Tune,
 } from "../../../shared/gift.ts";
+import type { Brief } from "./prompts.ts";
 import type { WrappingChoice } from "./templates.ts";
 
 /** Normalises line endings, drops control characters and zero-width marks, trims. */
@@ -48,20 +49,44 @@ export function clampWords(s: string, max: number): string | null {
     .trim();
 }
 
-/** A sentence end: Latin-style marks need a space after them; CJK full-width marks do not. */
-const SENTENCE_END = /[.!?…۔।]["'”’)]*(?=\s|$)|[。！？]["'”’」』)]*/g;
+/**
+ * Most words a letter may have. The prompt asks for at most 70; this leaves
+ * room for a little overshoot but stops a ramble that still fits in 600
+ * characters. Scripts written without spaces are held by the character limit.
+ */
+export const LETTER_WORD_LIMIT = 100;
+
+/** Words in a text, for length reports; scripts without spaces count as one word per run. */
+export function countWords(s: string): number {
+  return s.split(/\s+/).filter(Boolean).length;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function mentions(text: string, name: string): boolean {
+  const n = name.trim();
+  if (!n) return false;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(n)}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+}
 
 /**
- * Shortens a letter to `max` characters at the end of a sentence, or returns
- * null if no sentence end keeps at least 60% of the limit.
+ * The words that close a letter, kept free of the wrong names. The letter
+ * prints the sender's name under the sign-off unless the sign-off already
+ * holds it, so a sign-off is either a bare closing phrase ("With love,") or
+ * one that ends with the sender's own name. Anything naming the recipient is
+ * replaced; a trailing capitalised name that is not the sender's is dropped.
  */
-export function clampSentences(s: string, max: number): string | null {
-  if (s.length <= max) return s;
-  const head = s.slice(0, max);
-  let end = -1;
-  for (const m of head.matchAll(SENTENCE_END)) end = m.index + m[0].length;
-  if (end < max * 0.6) return null;
-  return head.slice(0, end).trim();
+export function fixSignoff(signoff: string, names: { to: string; from: string }, fallback: string): string {
+  const s = cleanLine(signoff);
+  if (!s || s.length > GIFT_LIMITS.letterSignoff || s.includes("<")) return fallback;
+  if (mentions(s, names.from)) return s;
+  if (mentions(s, names.to)) return fallback;
+  // "With love, Sam" when the sender is not Sam: keep "With love,".
+  const named = /^(.*[,،、，])\s*(\p{Lu}[\p{L}'’-]*(?:\s+\p{Lu}[\p{L}'’-]*)?)\.?$/u.exec(s);
+  if (named?.[1]) return named[1].trim();
+  return s;
 }
 
 /**
@@ -93,6 +118,47 @@ export function checkWrapping(raw: unknown): Checked<WrappingChoice> {
   if (!parsed.data.suitable) return { kind: "declined" };
   const { paper, ribbon, melody } = parsed.data;
   return { kind: "ok", value: { paper, ribbon, melody } };
+}
+
+/* ---------- Brief ---------- */
+
+const BriefReply = z.object({
+  language: z.string(),
+  relationship: z.string(),
+  tone: z.string(),
+  facts: z.array(z.string()),
+});
+
+export const BRIEF_LIMITS = { language: 40, relationship: 60, tone: 60, fact: 160, facts: 10 } as const;
+
+/**
+ * The brief from a reply, cleaned and bounded, or null when there is none to
+ * use. A missing brief is not a failure: the letter and coupons are then
+ * written from the description alone.
+ */
+export function readBrief(raw: unknown): Brief | null {
+  const parsed = BriefReply.safeParse(raw);
+  if (!parsed.success) return null;
+  const short = (s: string, max: number) => clampWords(cleanLine(s), max) ?? "";
+  const language = short(parsed.data.language, BRIEF_LIMITS.language);
+  if (!language) return null;
+  const facts = parsed.data.facts
+    .map(cleanLine)
+    .filter((f) => f.length > 0 && f.length <= BRIEF_LIMITS.fact)
+    .slice(0, BRIEF_LIMITS.facts);
+  return {
+    language,
+    relationship: short(parsed.data.relationship, BRIEF_LIMITS.relationship),
+    tone: short(parsed.data.tone, BRIEF_LIMITS.tone) || "warm",
+    facts,
+  };
+}
+
+/** A brief on its own (the re-roll call): declines like the other steps, and needs a usable brief. */
+export function checkBrief(raw: unknown): Checked<Brief> {
+  if (typeof raw === "object" && raw !== null && (raw as { suitable?: unknown }).suitable === false) return { kind: "declined" };
+  const brief = readBrief(raw);
+  return brief ? { kind: "ok", value: brief } : { kind: "invalid", reason: "brief schema" };
 }
 
 /* ---------- Coupons ---------- */
@@ -183,7 +249,10 @@ export function checkTune(raw: unknown): Checked<Tune> {
 const SIGNOFF_OPEN = "<signoff>";
 const SIGNOFF_CLOSE = "</signoff>";
 const DECLINE = /<\s*decline/i;
-const MARKERS = [SIGNOFF_OPEN, "<decline"];
+/** The prompt's own tags, which a letter must never repeat. */
+const ECHO = /<\/?(?:to|from|description|earlier)>/i;
+const ECHO_TAGS = ["to", "from", "description", "earlier"].flatMap((t) => [`<${t}>`, `</${t}>`]);
+const MARKERS = [SIGNOFF_OPEN, "<decline", ...ECHO_TAGS];
 
 /** Length of the longest suffix of `s` that is a proper prefix of a marker. */
 function partialMarkerAt(s: string): number {
@@ -202,18 +271,37 @@ function partialMarkerAt(s: string): number {
 /**
  * Turns the model's streamed letter into body deltas. The model writes the
  * body, then `<signoff>…</signoff>`, or only `<decline/>`. Deltas leave out
- * leading and trailing whitespace and anything that might be a marker, and
- * stop at the body limit, so that normally they concatenate to exactly the
- * final body.
+ * leading and trailing whitespace and anything that might be a marker, so
+ * they concatenate to exactly the final body.
+ *
+ * A body longer than the gift's limit (or LETTER_WORD_LIMIT words) is never trimmed (a letter cut short
+ * reads worse than a short one): the stream reports `tooLong` as soon as it
+ * passes the limit, so the caller can stop the call and ask again. The same
+ * goes for a letter that repeats the prompt's tags (`problem`), which are held
+ * back so they never reach the screen.
  */
 export class LetterStream {
   private raw = "";
   private emitted = 0;
   private start = -1;
   private declinedFlag = false;
+  private overLimit = false;
+  private echoed = false;
 
   get declined(): boolean {
     return this.declinedFlag;
+  }
+
+  /** The body has passed the letter limit; this answer cannot be used. */
+  get tooLong(): boolean {
+    return this.overLimit;
+  }
+
+  /** Why this answer cannot be used, as soon as that is known; null while it still can. */
+  get problem(): "too long" | "repeats the prompt's tags" | null {
+    if (this.overLimit) return "too long";
+    if (this.echoed) return "repeats the prompt's tags";
+    return null;
   }
 
   /** The text that was sent as deltas so far. */
@@ -230,6 +318,10 @@ export class LetterStream {
       this.declinedFlag = true;
       return "";
     }
+    if (this.echoed || ECHO.test(this.raw)) {
+      this.echoed = true;
+      return "";
+    }
     if (this.start < 0) {
       const first = this.raw.search(/\S/);
       if (first < 0) return "";
@@ -239,7 +331,10 @@ export class LetterStream {
     let end = open >= 0 ? open : this.raw.length - partialMarkerAt(this.raw);
     // Hold back trailing whitespace until more text follows it.
     while (end > this.start && /\s/.test(this.raw[end - 1] as string)) end--;
-    end = Math.min(end, this.start + GIFT_LIMITS.letterBody);
+    if (end - this.start > GIFT_LIMITS.letterBody || countWords(this.raw.slice(this.start, end)) > LETTER_WORD_LIMIT) {
+      this.overLimit = true;
+      return "";
+    }
     if (end <= this.emitted) return "";
     const from = Math.max(this.emitted, this.start);
     const delta = this.raw.slice(from, end);
@@ -249,12 +344,11 @@ export class LetterStream {
 
   /** The finished letter, or null when it is unusable. */
   finish(fallbackSignoff: string): { body: string; signoff: string } | null {
-    if (this.declinedFlag) return null;
+    if (this.declinedFlag || this.problem) return null;
     const open = this.raw.indexOf(SIGNOFF_OPEN);
-    const cleaned = (open >= 0 ? this.raw.slice(0, open) : this.raw).trim();
-    if (cleaned.length < 40 || cleaned.includes("<signoff") || cleaned.includes("</")) return null;
-    const body = clampSentences(cleaned, GIFT_LIMITS.letterBody);
-    if (!body) return null;
+    const body = (open >= 0 ? this.raw.slice(0, open) : this.raw).trim();
+    if (body.length < 40 || body.length > GIFT_LIMITS.letterBody || countWords(body) > LETTER_WORD_LIMIT) return null;
+    if (body.includes("<signoff") || body.includes("</")) return null;
     let signoff = fallbackSignoff;
     if (open >= 0) {
       const after = this.raw.slice(open + SIGNOFF_OPEN.length);

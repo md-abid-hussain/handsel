@@ -116,3 +116,13 @@ describe("the hero zone", () => {
     expect(storyBeat(3.4)).toBe(3.4);
   });
 });
+
+describe("screen size", () => {
+  it("stands the parcel further off beside the words on a tablet held sideways, not on a laptop or phone", async () => {
+    const { screenZoom } = await import("../../src/landing/story");
+    expect(screenZoom("wide", 1024)).toBeGreaterThan(1);
+    expect(screenZoom("wide", 1440)).toBe(1);
+    expect(screenZoom("narrow", 768)).toBe(1);
+    expect(momentAt(1, "wide", false, 1024).frame.zoom).toBeGreaterThan(momentAt(1, "wide", false, 1440).frame.zoom);
+  });
+});

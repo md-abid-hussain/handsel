@@ -21,9 +21,11 @@ const GIFT: Gift = {
 let app: { request: (path: string, init?: RequestInit) => Response | Promise<Response> };
 const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
+// Loads the whole server (SDKs included) on first import, which can take more
+// than the default 10 s when the full suite runs in parallel.
 beforeAll(async () => {
   app = (await import("../../netlify/server/index.ts")).default;
-});
+}, 30_000);
 
 afterAll(() => {
   warn.mockRestore();

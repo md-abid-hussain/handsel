@@ -4,6 +4,7 @@ import { giftMelody } from "../gift/objects";
 import { SAMPLE_GIFT } from "../gift/sample";
 import { lookOf } from "../gift/wrapping";
 import { Inside, Reply, Uses, forgetSample } from "../landing/sections";
+import { screenZoom } from "../landing/story";
 import { useStory } from "../landing/useStory";
 import "../landing/landing.css";
 import { navigate, paths } from "../lib/router";
@@ -85,7 +86,7 @@ export function Landing() {
     const scene = control.current?.scene;
     if (scene && next !== "ribbon") {
       const narrow = !window.matchMedia("(min-width: 900px)").matches;
-      scene.setFrame(narrow ? 0 : 0.17, 0, narrow ? 1.12 : 1.32);
+      scene.setFrame(narrow ? 0 : 0.17, 0, narrow ? 1.12 : 1.32 * screenZoom("wide", window.innerWidth));
     }
   }, []);
 

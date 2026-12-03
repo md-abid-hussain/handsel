@@ -20,6 +20,7 @@ import { newObjectId } from "./job.ts";
 import { envInt } from "./limits.ts";
 import { MediaStore } from "./media.ts";
 import { clientFromEnv, DEFAULT_MODEL, type ModelClient } from "./model.ts";
+import type { Brief } from "./prompts.ts";
 import { registerGiftRoutes } from "./routes-gift.ts";
 import { registerMakeRoutes } from "./routes-make.ts";
 import { registerMediaRoutes } from "./routes-media.ts";
@@ -78,6 +79,8 @@ export interface GiftsAppDeps {
   pauseMs?: number;
   deltaPauseMs?: number;
   newObjectId?: () => string;
+  /** Development only: sees the brief each job reads from the description (try-generate prints it). */
+  onBrief?: (brief: Brief | null) => void;
 }
 
 export function createGiftsApp(deps: GiftsAppDeps = {}): Hono {
@@ -129,6 +132,7 @@ export function createGiftsApp(deps: GiftsAppDeps = {}): Hono {
     pauseMs: deps.pauseMs ?? 450,
     deltaPauseMs: deps.deltaPauseMs ?? 25,
     newObjectId: deps.newObjectId ?? newObjectId,
+    onBrief: deps.onBrief,
   });
   // Before the gift routes, so `/uploads` and `/media/...` are never read as gift ids.
   registerMediaRoutes(app, ctx, {

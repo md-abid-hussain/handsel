@@ -31,14 +31,11 @@ export const LETTER_TEMPLATES: readonly string[] = [
   "Dearest {to},\n\nHere's a little box made just for you. It can't hold everything I'd like to say, but it holds the important part: you matter to me, and I'm grateful for you every day. Happy opening.",
 ];
 
-export const SIGNOFF_TEMPLATES: readonly string[] = [
-  "With love, {from}",
-  "Warmly, {from}",
-  "Love always, {from}",
-  "With thanks, {from}",
-  "Yours, {from}",
-  "Big hugs, {from}",
-];
+/**
+ * Closing words only, never a name: the letter prints the giver's name under
+ * the sign-off (the same rule the model is given).
+ */
+export const SIGNOFF_TEMPLATES: readonly string[] = ["With love,", "Warmly,", "Love always,", "With thanks,", "Yours,", "Big hugs,"];
 
 /** Things one person can do for another at no real cost. */
 export const PROMISE_TEMPLATES: readonly string[] = [
