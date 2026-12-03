@@ -98,6 +98,11 @@ export function ownerKeyFor(id: string): string | null {
   return readSent(localStore()).find((g) => g.id === id)?.key ?? null;
 }
 
+/** Replaces the whole list (checked, newest first, at most SENT_MAX), as when one is brought in from a code. */
+export function writeSentList(storage: SentStorage | null, list: readonly SentGift[]): void {
+  write(storage, parseSent(JSON.stringify(list)));
+}
+
 export function forgetSent(storage: SentStorage | null, id: string): void {
   write(
     storage,

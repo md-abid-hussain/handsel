@@ -67,8 +67,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
   const opens = parseLocalTime(draft.openAt);
 
   return (
-    <div className="mk-wrap-panel grid items-start gap-10 lg:gap-14">
-      <div className="mk-wrap-parcel flex justify-center py-2 lg:sticky lg:top-6">
+    <div className="mk-wrap-panel">
+      <div className="mk-wrap-parcel">
         <ParcelPreview
           wrapping={wrapping}
           to={draft.to}
@@ -77,7 +77,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
         />
       </div>
 
-      <div className="min-w-0">
+      <div className="mk-wrap-look">
         <fieldset>
           <legend className="mk-legend">
             Paper <span className="mk-legend-value">{paperName(wrapping.paper)}</span>
@@ -211,7 +211,9 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             )}
           </div>
         </fieldset>
+      </div>
 
+      <div className="mk-wrap-rules">
         <fieldset>
           <legend className="mk-legend">When it can be opened</legend>
           <div className="mt-2 grid gap-1">
@@ -303,10 +305,10 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                 ))}
               </select>
               <p id="open-limit-note" className="mt-1.5 text-sm text-cream/70">
-                Each browser that opens the link counts as one person, and can come back to it.
+                Each browser that opens it counts as one person, and can come back to it.
                 {draft.openLimit === 1
-                  ? ` So ${to === "them" ? "they" : to} can open it only on the phone or computer they use first; on any other, it stays shut.`
-                  : " Opening it on a second phone or computer takes a second place."}
+                  ? ` ${to === "them" ? "They" : to} can open it only on the phone or computer they use first.`
+                  : " A second phone or computer takes a second place."}
               </p>
             </div>
           )}
@@ -473,7 +475,7 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
           </h2>
           <p className="mt-1.5 text-[0.95rem] leading-relaxed text-ink/80">
             {draft.usedAi
-              ? "Your two names and the few words you wrote about them were sent to our AI provider, Anthropic, to write the draft. Nothing else was. "
+              ? "Your two names and the few words you wrote about them were sent to an outside AI writing service to make the draft. Nothing else was. "
               : "Nothing you wrote was sent to an AI. "}
             The words, photos and recording in the box are stored on Netlify, where this site is hosted, so the link works. They are
             deleted after {GIFT_LIMITS.keepDays} days, or sooner if you delete the gift yourself: this browser keeps the key to do that, under

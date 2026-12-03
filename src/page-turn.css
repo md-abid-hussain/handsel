@@ -1,0 +1,6 @@
+/* Moving between pages: a quick cross-fade (see refresh in src/lib/router.ts). */
+:root.page-turn::view-transition-old(root),
+:root.page-turn::view-transition-new(root) {
+  animation-duration: 0.18s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
