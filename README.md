@@ -67,7 +67,7 @@ npm run build        # the pages, into dist/
 
 ## Deploy
 
-The live site is the Netlify project `handsel-gift`. On Netlify, `netlify.toml` builds with `npm run build` on Node 24 and publishes `dist/`. `netlify/server/index.ts` runs as Netlify Server on `/api/*`. Gifts, media, room logs and sender lists are kept in Netlify Blobs. Set `TEAR_HERE_ANTHROPIC_KEY` in the site's environment variables before the deploy that should use it.
+The live site is the Netlify project `handsel-gift`. On Netlify, `netlify.toml` builds with `npm run build` on Node 24 and publishes `dist/`. `netlify/server/index.ts` runs as Netlify Server on `/api/*`. Gifts, media, room logs and sender lists are kept in Netlify Blobs. Set `TEAR_HERE_ANTHROPIC_KEY` in the site's environment variables before the deploy that should use it. On the live site it is stored as a secret, so `netlify env:list` does not show it.
 
 ## Folders
 
