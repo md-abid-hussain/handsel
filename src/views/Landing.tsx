@@ -122,9 +122,9 @@ export function Landing() {
             window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
           }}
         >
-          {/* With the tagline where there is room for it; on a phone the bar also holds two buttons. */}
-          <Logo size={36} tone="felt" tagline lively className="max-sm:hidden" />
-          <Logo size={30} tone="felt" lively className="sm:hidden" />
+          {/* The tagline at every width: beside the name as in every other page's bar from tablet width, under it on a phone. */}
+          <Logo size={30} tone="felt" tagline="beside" lively className="max-md:hidden" />
+          <Logo size={34} tone="felt" tagline lively className="md:hidden" />
         </a>
         <div className="land-bar-end">
           {/* Once the hero's own button has gone by, a small one waits up here. */}
