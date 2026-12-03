@@ -1,11 +1,21 @@
-import { type PointerEvent as ReactPointerEvent, useId, useMemo, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import type { CouponsObject } from "../../../shared/gift";
+import type { CouponsObject, GiftState } from "../../../shared/gift";
 import { sfx } from "../../sound";
 import { capturePointer } from "./dom";
 import { browserMarks, redeemKey } from "./logic/marks";
 import { tearProgress } from "./logic/paper";
-import type { ObjectProps } from "./types";
+import { type RedeemView, type Redeemer, createRedeemer } from "./logic/redeem";
+import { browserFetch } from "./logic/server";
+import type { GiftObjectEventHandler, ObjectProps } from "./types";
 
 /** A torn edge: little teeth down a straight line, as card leaves it. */
 function raggedEdge(side: "left" | "right", teeth = 22, depth = 4): string {
@@ -23,22 +33,88 @@ function raggedEdge(side: "left" | "right", teeth = 22, depth = 4): string {
 const LEAF_TORN = raggedEdge("left");
 const STUB_TORN = raggedEdge("right", 22, 3);
 
-export function Coupons({ object, preview, onEvent }: ObjectProps<CouponsObject>) {
-  const titleId = useId();
-  const marks = preview ? null : browserMarks();
-  const [redeemed, setRedeemed] = useState<boolean[]>(() =>
+const NO_VIEW: RedeemView = { redeemed: [], pending: [], failed: null };
+const noSubscribe = () => () => {};
+const noView = () => NO_VIEW;
+
+function failureMessage(failed: RedeemView["failed"]): string {
+  if (!failed) return "";
+  switch (failed.reason) {
+    case "offline":
+      return "Couldn't reach the server, so that coupon is back in the booklet. Check your connection and tear it again.";
+    case "server":
+      return "Something went wrong on our side, so that coupon is back in the booklet. Tear it again.";
+    case "locked":
+      return "This gift isn't ready to open yet, so that coupon is back in the booklet.";
+    case "not_found":
+      return "This gift can't be found any more, so that coupon couldn't be redeemed.";
+  }
+}
+
+/**
+ * Which coupons are redeemed, and how to redeem one. A saved gift asks the
+ * server (shown stamped at once, put back if the server cannot be reached);
+ * otherwise this browser remembers on its own.
+ */
+function useRedemptions(
+  object: CouponsObject,
+  preview: boolean,
+  giftId: string | undefined,
+  state: GiftState | undefined,
+  onEvent: GiftObjectEventHandler | undefined,
+) {
+  const report = useRef(onEvent);
+  report.current = onEvent;
+  const [said, setSaid] = useState("");
+
+  // A saved gift: the server keeps the record.
+  const [redeemer] = useState<Redeemer | null>(() =>
+    !preview && giftId
+      ? createRedeemer({
+          fetch: browserFetch,
+          giftId,
+          objectId: object.id,
+          confirmed: state?.redeemed[object.id] ?? [],
+          onConfirmed: (index) => {
+            setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
+            report.current?.({ objectId: object.id, kind: "redeem", index });
+          },
+        })
+      : null,
+  );
+  const server = useSyncExternalStore(redeemer?.subscribe ?? noSubscribe, redeemer?.get ?? noView, redeemer?.get ?? noView);
+  const known = state?.redeemed[object.id];
+  useEffect(() => {
+    if (known) redeemer?.sync(known);
+  }, [redeemer, known]);
+
+  // No saved gift: this browser keeps the record.
+  const marks = preview || redeemer ? null : browserMarks();
+  const [local, setLocal] = useState<boolean[]>(() =>
     object.promises.map((_, i) => marks?.has(redeemKey(object.id, i)) ?? false),
   );
-  const [said, setSaid] = useState("");
+
+  const redeemed = redeemer ? object.promises.map((_, i) => server.redeemed.includes(i)) : local;
 
   function redeem(index: number) {
     if (preview || redeemed[index]) return;
-    marks?.mark(redeemKey(object.id, index));
-    setRedeemed((was) => object.promises.map((_, i) => i === index || (was[i] ?? false)));
-    setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
     sfx.rip();
-    onEvent?.({ objectId: object.id, kind: "redeem", index });
+    if (redeemer) {
+      void redeemer.redeem(index);
+      return;
+    }
+    marks?.mark(redeemKey(object.id, index));
+    setLocal((was) => object.promises.map((_, i) => i === index || (was[i] ?? false)));
+    setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
+    report.current?.({ objectId: object.id, kind: "redeem", index });
   }
+
+  return { redeemed, redeem, said, problem: failureMessage(server.failed) };
+}
+
+export function Coupons({ object, preview, giftId, state, onEvent }: ObjectProps<CouponsObject>) {
+  const titleId = useId();
+  const { redeemed, redeem, said, problem } = useRedemptions(object, preview, giftId, state, onEvent);
 
   const left = object.promises.length - redeemed.filter(Boolean).length;
 
@@ -63,6 +139,11 @@ export function Coupons({ object, preview, onEvent }: ObjectProps<CouponsObject>
           />
         ))}
       </ol>
+      {!preview && (
+        <p className="gobj-coupons-problem" role="status">
+          {problem}
+        </p>
+      )}
       {!preview && (
         <p className="sr-only" aria-live="polite">
           {said}
@@ -102,20 +183,46 @@ function Coupon({ promise, index, redeemed, preview, onRedeem }: CouponProps) {
   const [freshlyTorn, setFreshlyTorn] = useState(false);
   const lean = useMemo(() => (index % 2 === 0 ? 1 : -1) * (1.4 + (index % 3) * 0.35), [index]);
 
+  // True while the tearing-off animation runs; the coupon settles to its real state when it ends.
+  const tearing = useRef(false);
+  const redeemedRef = useRef(redeemed);
+  redeemedRef.current = redeemed;
+
+  /** Lies torn off if redeemed, back in the booklet if not (a rollback, or redeemed elsewhere). */
+  function settle() {
+    const target = redeemedRef.current ? 1 : 0;
+    if (torn.get() === target) return;
+    if (target === 0) setFreshlyTorn(false);
+    if (reduce) torn.set(target);
+    else void animate(torn, target, { type: "spring", stiffness: 260, damping: 22 });
+  }
+
+  useEffect(() => {
+    if (!tearing.current) settle();
+    // settle reads the latest props through refs.
+  }, [redeemed]);
+
   const x = useTransform(() => pull.get() * 16 + torn.get() * 7);
   const rotate = useTransform(() => pull.get() * 3.5 + torn.get() * lean);
 
   function tearOff() {
     pullRef.current = null;
+    tearing.current = true;
     setFreshlyTorn(true);
     onRedeem();
+    const done = () => {
+      tearing.current = false;
+      // The server may have said no while the paper was still moving.
+      settle();
+    };
     if (reduce) {
       pull.set(0);
       torn.set(1);
+      window.setTimeout(done, 0);
       return;
     }
     void animate(pull, 0, { duration: 0.35, ease: "easeOut" });
-    void animate(torn, [0, 1.9, 1], { duration: 0.6, times: [0, 0.3, 1], ease: "easeOut" });
+    void animate(torn, [0, 1.9, 1], { duration: 0.6, times: [0, 0.3, 1], ease: "easeOut" }).then(done);
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {

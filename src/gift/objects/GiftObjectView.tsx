@@ -1,10 +1,11 @@
-import type { Gift, GiftObject } from "../../../shared/gift";
+import type { Gift, GiftObject, GiftState } from "../../../shared/gift";
 import { Coupons } from "./Coupons";
 import { Letter } from "./Letter";
 import { MusicBox } from "./MusicBox";
-import { Placeholder } from "./Placeholder";
+import { Photos } from "./Photos";
 import { GiftTable } from "./Table";
 import { Ticket } from "./Ticket";
+import { VoiceNote } from "./Voice";
 import type { GiftObjectEventHandler, GiftObjectMode, ObjectProps } from "./types";
 
 export interface GiftObjectViewProps {
@@ -18,13 +19,25 @@ export interface GiftObjectViewProps {
    * it is.
    */
   held?: boolean | undefined;
+  /** The saved gift's id: tickets and coupons then go through the server. Leave out for a sample or the editor. */
+  giftId?: string | undefined;
+  /** The saved gift's state, as the page loaded it with the gift. */
+  state?: GiftState | undefined;
   onEvent?: GiftObjectEventHandler | undefined;
 }
 
 /** One thing from the gift box, drawn as the paper object it is. */
-export function GiftObjectView({ object, gift, mode = "open", held, onEvent }: GiftObjectViewProps) {
+export function GiftObjectView({ object, gift, mode = "open", held, giftId, state, onEvent }: GiftObjectViewProps) {
   const preview = mode === "preview";
-  const props = { gift, preview, held: preview ? undefined : held, onEvent: preview ? undefined : onEvent };
+  // The editor's preview never talks to the server, makes a sound or reports anything.
+  const props = {
+    gift,
+    preview,
+    held: preview ? undefined : held,
+    giftId: preview ? undefined : giftId,
+    state: preview ? undefined : state,
+    onEvent: preview ? undefined : onEvent,
+  };
   return (
     <div className="gobj" data-mode={mode} data-type={object.type} data-held={preview ? undefined : held}>
       {renderObject(object, props)}
@@ -45,8 +58,9 @@ function renderObject(object: GiftObject, props: SharedProps) {
     case "ticket":
       return <Ticket object={object} {...props} />;
     case "photos":
+      return <Photos object={object} {...props} />;
     case "voice":
-      return <Placeholder object={object} preview={props.preview} />;
+      return <VoiceNote object={object} {...props} />;
   }
 }
 
@@ -59,6 +73,10 @@ export function tiltFor(index: number): number {
 
 export interface GiftContentsProps {
   gift: Gift;
+  /** The saved gift's id. Leave out for the landing page's sample: then nothing goes over the network. */
+  giftId?: string | undefined;
+  /** The saved gift's state, as loaded with it. */
+  state?: GiftState | undefined;
   onEvent?: GiftObjectEventHandler | undefined;
 }
 
@@ -66,6 +84,6 @@ export interface GiftContentsProps {
  * Everything in the box, lying on the table (inside ParcelStage's contents):
  * each thing rises out in turn, and can be picked up to use.
  */
-export function GiftContents({ gift, onEvent }: GiftContentsProps) {
-  return <GiftTable gift={gift} onEvent={onEvent} />;
+export function GiftContents({ gift, giftId, state, onEvent }: GiftContentsProps) {
+  return <GiftTable gift={gift} giftId={giftId} state={state} onEvent={onEvent} />;
 }

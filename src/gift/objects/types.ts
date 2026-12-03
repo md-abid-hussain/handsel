@@ -1,4 +1,4 @@
-import type { Gift, GiftObject } from "../../../shared/gift";
+import type { Gift, GiftObject, GiftState } from "../../../shared/gift";
 
 export type GiftObjectEventKind = "unfold" | "redeem" | "reveal" | "crank";
 
@@ -27,5 +27,12 @@ export interface ObjectProps<O extends GiftObject> {
    * the object is simply used where it is.
    */
   held?: boolean | undefined;
+  /**
+   * The saved gift's id. Set, tickets unlock and coupons redeem through the
+   * server; unset (a sample, the editor), everything stays in this browser.
+   */
+  giftId?: string | undefined;
+  /** What had happened to the saved gift when the page loaded it. */
+  state?: GiftState | undefined;
   onEvent?: GiftObjectEventHandler | undefined;
 }

@@ -34,7 +34,7 @@ import {
   useTransform,
   useVelocity,
 } from "motion/react";
-import type { Gift, GiftObject } from "../../../shared/gift";
+import type { Gift, GiftObject, GiftState } from "../../../shared/gift";
 import { useFinePointer, useMediaQuery } from "../../ui/effects/pointer";
 import { GiftObjectView, tiltFor } from "./GiftObjectView";
 import { flipOffset, heldScale, looseColumns, looseRest, pointerLean } from "./logic/table";
@@ -96,10 +96,12 @@ function setAside(scene: Element, keep: Element): () => void {
 
 export interface GiftTableProps {
   gift: Gift;
+  giftId?: string | undefined;
+  state?: GiftState | undefined;
   onEvent?: GiftObjectEventHandler | undefined;
 }
 
-export function GiftTable({ gift, onEvent }: GiftTableProps) {
+export function GiftTable({ gift, giftId, state, onEvent }: GiftTableProps) {
   const fine = useFinePointer();
   const wide = useMediaQuery("(min-width: 900px)");
   const three = useMediaQuery("(min-width: 1240px)");
@@ -131,6 +133,8 @@ export function GiftTable({ gift, onEvent }: GiftTableProps) {
             bounds={tableRef}
             z={order.indexOf(object.id) + 1}
             onRaise={() => raise(object.id)}
+            giftId={giftId}
+            state={state}
             onEvent={onEvent}
           />
         ))}
@@ -147,6 +151,8 @@ interface TableItemProps {
   bounds: RefObject<HTMLDivElement | null>;
   z: number;
   onRaise(): void;
+  giftId?: string | undefined;
+  state?: GiftState | undefined;
   onEvent?: GiftObjectEventHandler | undefined;
 }
 
@@ -159,7 +165,7 @@ interface Held {
   scale: number;
 }
 
-function TableItem({ object, gift, index, loose, bounds, z, onRaise, onEvent }: TableItemProps) {
+function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, state, onEvent }: TableItemProps) {
   const reduce = useReducedMotion() ?? false;
   const fine = useFinePointer();
   const [host] = useState(() => {
@@ -407,7 +413,15 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, onEvent }: 
           style={{ x: liftX, y: liftY, scale: liftScale, rotate: liftRotate, rotateX: tiltX, rotateY: tiltY, transformPerspective: 1100 }}
         >
           <div inert={!isHeld}>
-            <GiftObjectView object={object} gift={gift} mode="open" held={isHeld} onEvent={onEvent} />
+            <GiftObjectView
+              object={object}
+              gift={gift}
+              mode="open"
+              held={isHeld}
+              giftId={giftId}
+              state={state}
+              onEvent={onEvent}
+            />
           </div>
         </motion.div>,
         host,

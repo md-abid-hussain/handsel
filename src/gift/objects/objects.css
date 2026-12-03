@@ -715,33 +715,6 @@
   min-height: 7rem;
 }
 
-/* ---------- Not drawn yet: photographs, a voice note ---------- */
-
-.gobj-placeholder {
-  padding: 1.1rem 1.25rem 1.2rem;
-  border-radius: 4px;
-  background-color: var(--o-core);
-  background-image: var(--grain);
-  background-blend-mode: multiply;
-  box-shadow: var(--o-shadow);
-  color: var(--o-ink);
-}
-.gobj-placeholder-kind,
-.gobj-placeholder-detail {
-  margin: 0;
-  font-size: 0.875rem;
-  color: rgb(27 26 23 / 0.7);
-}
-.gobj-placeholder h2 {
-  margin: 0.15rem 0 0.2rem;
-  font-size: 1.4rem;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-.gobj-placeholder[data-preview] h2 {
-  font-size: 1.15rem;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .gobj-foil,
   .gobj-paper-btn {
@@ -948,6 +921,425 @@
   }
   .gobj-host,
   .gobj-sheen {
+    transition: none;
+  }
+}
+
+/* ---------- Tickets on a saved gift: asking the server ---------- */
+
+.gobj-scratch-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+.gobj-unlock-note {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: rgb(27 26 23 / 0.8);
+}
+.gobj-unlock-note:empty {
+  display: none;
+}
+.gobj-unlock-note:is([data-tone="wrong"], [data-tone="wait"], [data-tone="failed"], [data-tone="closed"]) {
+  color: var(--o-cranberry);
+  font-weight: 600;
+}
+.gobj-scratch-foot .gobj-unlock-note {
+  flex: 1 1 10rem;
+}
+.gobj-unlock-before {
+  margin: 0.2rem 0 0;
+  font-size: 0.85rem;
+  color: rgb(27 26 23 / 0.7);
+}
+.gobj-paper-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A question only the recipient can answer, written by the giver. */
+.gobj-question {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin-top: 0.45rem;
+  padding: 0.75rem 0.8rem 0.8rem;
+  border-radius: 6px;
+  background: var(--o-core);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.14);
+}
+.gobj-question-text {
+  margin: 0;
+  font-size: 1.55rem;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+}
+.gobj-question-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.75);
+}
+.gobj-question-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.gobj-question-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.gobj-question-field[aria-invalid="true"] {
+  border-color: var(--o-cranberry);
+}
+.gobj-question .gobj-unlock-note {
+  min-height: 1.2em;
+}
+.gobj-retry {
+  align-self: flex-start;
+}
+.gobj-question-open {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin-top: 0.45rem;
+  padding: 0.7rem 0.75rem;
+  border-radius: 6px;
+  background: var(--o-core);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.14);
+  animation: gobj-arrive 0.35s var(--o-ease);
+}
+.gobj-question-preview {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 6px;
+  background: var(--o-core);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.14);
+}
+.gobj-question-preview p {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.1;
+}
+.gobj-question-preview span {
+  font-size: 0.8rem;
+  color: rgb(27 26 23 / 0.65);
+}
+@keyframes gobj-arrive {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+.gobj-coupons-problem {
+  margin: 0.5rem 0.6rem 0 1.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: 4px;
+  background: var(--o-core);
+  color: var(--o-cranberry);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.gobj-coupons-problem:empty {
+  margin: 0;
+  padding: 0;
+}
+
+/* ---------- Photographs: a small stack of prints ---------- */
+
+.gobj-photos {
+  position: relative;
+  padding-top: 0.6rem;
+}
+/* A strip of kraft tape with what the giver wrote on it. */
+.gobj-photos-label {
+  position: relative;
+  z-index: 10;
+  width: fit-content;
+  max-width: 80%;
+  margin: 0 auto -1.1rem;
+  padding: 0.15rem 0.9rem 0.25rem;
+  rotate: -2deg;
+  background-color: var(--o-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--o-ink);
+  font-size: 1.45rem;
+  line-height: 1.1;
+  text-align: center;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+}
+.gobj-photos-stack {
+  display: grid;
+  justify-items: center;
+  padding: 0.6rem 0 0.4rem;
+}
+.gobj-print {
+  grid-area: 1 / 1;
+  width: min(84%, 21rem);
+  margin: 0;
+  padding: 0.65rem 0.65rem 0;
+  border-radius: 2px;
+  background: #fffdf8;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.25), 0 8px 18px rgb(0 0 0 / 0.3);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.gobj-print[data-top] {
+  cursor: pointer;
+}
+.gobj-print-photo {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: #d9d2c5;
+}
+.gobj-print-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s var(--o-ease);
+  pointer-events: none;
+}
+.gobj-print-photo[data-state="ready"] img {
+  opacity: 1;
+}
+.gobj-print-missing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 1rem;
+  text-align: center;
+  color: var(--o-ink);
+}
+.gobj-print-missing p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.gobj-print-caption {
+  min-height: 3.6rem;
+  padding: 0.35rem 0.2rem 0.55rem;
+  color: var(--o-ink);
+  font-size: 1.35rem;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.gobj-photos-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  margin-top: 0.5rem;
+  color: var(--o-cream);
+}
+.gobj-photo-turn {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.1);
+  box-shadow: inset 0 0 0 1.5px rgb(245 235 221 / 0.45);
+  color: var(--o-cream);
+}
+.gobj-photo-turn:active {
+  translate: 0 1px;
+}
+.gobj-photos-count {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.gobj-photos[data-preview] .gobj-print {
+  padding: 0.4rem 0.4rem 0;
+}
+.gobj-photos[data-preview] .gobj-print-caption {
+  min-height: 2.2rem;
+  font-size: 1rem;
+}
+.gobj-photos[data-preview] .gobj-photos-label {
+  font-size: 1.1rem;
+}
+
+/* ---------- Voice note: a little tape in a paper sleeve ---------- */
+
+.gobj-voice {
+  position: relative;
+  display: grid;
+  gap: 0.7rem;
+  padding: 0.9rem 0.95rem 0.85rem;
+  border-radius: 6px;
+  background-color: var(--o-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  box-shadow: var(--o-shadow);
+  color: var(--o-ink);
+}
+.gobj-voice-label {
+  padding: 0.45rem 0.8rem 0.5rem;
+  border-radius: 3px;
+  background-color: var(--o-cream);
+  background-image:
+    repeating-linear-gradient(180deg, transparent 0 calc(1.75rem - 1px), rgb(28 42 74 / 0.16) calc(1.75rem - 1px) 1.75rem);
+  background-position: 0 0.2rem;
+  rotate: -0.6deg;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+}
+.gobj-voice-label h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.75rem;
+  overflow-wrap: break-word;
+}
+.gobj-voice-label p {
+  margin: 0.1rem 0 0;
+  font-size: 0.82rem;
+  color: rgb(27 26 23 / 0.72);
+}
+/* The tape's window: two reels and the brown ribbon between them. */
+.gobj-voice-tape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.45rem 1.4rem;
+  border-radius: 999px;
+  background: var(--o-ink);
+}
+.gobj-voice-ribbon {
+  flex: 1;
+  height: 0.55rem;
+  border-radius: 2px;
+  background: var(--o-kraft-deep);
+}
+.gobj-reel {
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+}
+.gobj-voice[data-playing] .gobj-reel {
+  animation: gobj-reel 1.8s linear infinite;
+}
+.gobj-reel-tape {
+  fill: var(--o-kraft-deep);
+}
+.gobj-reel-hub {
+  fill: var(--o-cream);
+}
+.gobj-reel-spoke {
+  fill: var(--o-ink);
+}
+@keyframes gobj-reel {
+  to {
+    rotate: 360deg;
+  }
+}
+.gobj-voice-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.gobj-voice-play {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--o-cranberry);
+  color: var(--o-cream);
+  box-shadow: 0 2px 0 color-mix(in oklab, var(--o-cranberry) 60%, black);
+}
+.gobj-voice-play:active {
+  translate: 0 1px;
+}
+.gobj-voice-play:focus-visible {
+  outline-color: var(--o-navy);
+}
+.gobj-voice-seek {
+  --p: 0;
+  flex: 1;
+  min-width: 0;
+  height: 2.75rem;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.gobj-voice-seek:focus-visible {
+  outline-color: var(--o-navy);
+}
+.gobj-voice-seek::-webkit-slider-runnable-track {
+  height: 0.35rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--o-ink) calc(var(--p) * 100%), rgb(27 26 23 / 0.25) 0);
+}
+.gobj-voice-seek::-moz-range-track {
+  height: 0.35rem;
+  border-radius: 999px;
+  background: rgb(27 26 23 / 0.25);
+}
+.gobj-voice-seek::-moz-range-progress {
+  height: 0.35rem;
+  border-radius: 999px;
+  background: var(--o-ink);
+}
+.gobj-voice-seek::-webkit-slider-thumb {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: -0.4rem;
+  border: 2px solid var(--o-ink);
+  border-radius: 50%;
+  background: var(--o-cream);
+  appearance: none;
+  -webkit-appearance: none;
+}
+.gobj-voice-seek::-moz-range-thumb {
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--o-ink);
+  border-radius: 50%;
+  background: var(--o-cream);
+}
+.gobj-voice-time {
+  flex: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.gobj-voice-status {
+  margin: -0.35rem 0 0;
+  font-size: 0.85rem;
+  color: var(--o-ink);
+}
+.gobj-voice-status:empty {
+  display: none;
+}
+.gobj-voice[data-preview] .gobj-voice-label h2 {
+  font-size: 1.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gobj-voice[data-playing] .gobj-reel,
+  .gobj-question-open {
+    animation: none;
+  }
+  .gobj-print-photo img {
     transition: none;
   }
 }

@@ -13,6 +13,7 @@ import { armAudio } from "../../../sound";
 import { BACKDROP_NAME, LabelCursor, applyBackdrop, centreOf, revealBackdrop } from "../../../ui/effects";
 import { type GiftObjectEvent, GiftContents, GiftObjectView } from "..";
 import { LONG_GIFT, SHORT_GIFT } from "./samples";
+import { SavedGiftDemo, makeTestGift } from "./saved";
 
 armAudio();
 
@@ -25,8 +26,11 @@ function clearMarks() {
   window.location.reload();
 }
 
+const savedId = new URLSearchParams(window.location.search).get("gift");
+
 function Demo() {
   const [which, setWhich] = useState<"long" | "short">("long");
+  const [making, setMaking] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const gift = which === "long" ? LONG_GIFT : SHORT_GIFT;
   const [backdrop, setBackdrop] = useState<BackdropId>("evergreen");
@@ -43,6 +47,27 @@ function Demo() {
         <button type="button" className="btn btn-quiet" onClick={clearMarks}>
           Reset redeemed, revealed and read
         </button>
+        <button
+          type="button"
+          className="btn btn-quiet"
+          disabled={making === "working"}
+          onClick={() => {
+            setMaking("working");
+            makeTestGift()
+              .then((id) => {
+                window.location.search = `?gift=${id}`;
+              })
+              .catch((err: unknown) => setMaking(String(err)));
+          }}
+        >
+          {making === "working" ? "Making a saved gift…" : "Make a saved gift on the server"}
+        </button>
+        {savedId && (
+          <a className="btn btn-quiet" href={window.location.pathname}>
+            Back to the samples
+          </a>
+        )}
+        {making && making !== "working" && <p className="w-full text-cream">{making}</p>}
         {BACKDROP_IDS.map((id) => (
           <button
             key={id}
@@ -64,6 +89,10 @@ function Demo() {
       </div>
 
       <h1 className="mx-auto mt-6 max-w-md font-display text-2xl text-cream">Open</h1>
+      {savedId ? (
+        <SavedGiftDemo id={savedId} onEvent={onEvent} />
+      ) : (
+        <>
       <motion.div
         key={which}
         className="mx-auto mt-4 flex w-full max-w-md flex-col gap-5 pb-10"
@@ -80,6 +109,8 @@ function Demo() {
           <GiftObjectView key={o.id} object={o} gift={gift} mode="preview" />
         ))}
       </div>
+        </>
+      )}
     </div>
   );
 }
