@@ -1,7 +1,7 @@
 /**
  * Checks each step of the draft and says what to fix in plain words, keyed
  * by the field that needs fixing:
- *   "to", "from", "about", "promises", "promisesTitle", "openAt", "box",
+ *   "to", "from", "about", "promises", "openAt", "box",
  *   "<ticketId>.<field>".
  */
 import { GIFT_LIMITS, Gift, SaveGiftRequest } from "../../shared/gift";
@@ -43,7 +43,6 @@ export function stepErrors(draft: Draft, step: Step, now: Date = new Date()): Fi
     case "promises": {
       const written = writtenPromises(draft).length;
       if (written === 1) put("promises", `Write at least ${L.promisesMin} promises, or clear this one to leave them out`);
-      if (written >= L.promisesMin && !draft.promisesTitle.trim()) put("promisesTitle", "Give the promises a heading");
       break;
     }
 

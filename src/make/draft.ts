@@ -107,6 +107,8 @@ export interface Draft {
   spareTune: Tune | null;
   /** "" or a local date and time, "YYYY-MM-DDTHH:mm": the box stays shut until then. */
   openAt: string;
+  /** How many browsers may open it (Gift.openLimit), or null for anyone with the link. */
+  openLimit: number | null;
   drafting: Drafting | null;
   draftsUsed: number;
   /** True once anything in the box came from a draft, for the privacy note. */
@@ -115,6 +117,16 @@ export interface Draft {
   letterDrafted: boolean;
   /** Set once the box has been saved and has a link. */
   sentId: string | null;
+}
+
+/** The heading on the promises when the giver leaves it blank; shown as the field's placeholder. */
+export const PROMISES_TITLE = "A few promises";
+
+/** The choices offered for how many people may open a gift. */
+export const OPEN_LIMITS = [1, 2, 3, 5, 10] as const;
+
+export function isOpenLimit(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= GIFT_LIMITS.openLimitMax;
 }
 
 /** Drafts one box may ask for. Each one costs money, so there is a ceiling. */
@@ -145,6 +157,7 @@ export function emptyDraft(from = ""): Draft {
     ribbonChosen: false,
     spareTune: null,
     openAt: "",
+    openLimit: null,
     drafting: null,
     draftsUsed: 0,
     usedAi: false,
@@ -195,6 +208,8 @@ export type Action =
   | { type: "set-paper"; paper: PaperId }
   | { type: "set-ribbon"; ribbon: RibbonId }
   | { type: "set-backdrop"; backdrop: BackdropId }
+  /** null: anyone with the link. */
+  | { type: "set-open-limit"; limit: number | null }
   /** "written" is the tune drafted for this box; anything else is a ready-made melody. */
   | { type: "set-melody"; melody: MelodyId | "written" }
   | { type: "start-draft"; target: DraftTarget }
@@ -325,7 +340,7 @@ export function buildGift(draft: Draft): BuiltGift {
   }
   const promises = writtenPromises(draft);
   if (promises.length > 0) {
-    objects.push({ type: "coupons", id: "coupons1", title: draft.promisesTitle.trim(), promises });
+    objects.push({ type: "coupons", id: "coupons1", title: draft.promisesTitle.trim() || PROMISES_TITLE, promises });
   }
   for (const ticket of filledTickets(draft)) {
     const question = ticket.question.trim();
@@ -350,6 +365,7 @@ export function buildGift(draft: Draft): BuiltGift {
     wrapping: draft.wrapping,
     objects,
     ...(opens ? { openAt: opens.toISOString() } : {}),
+    ...(draft.openLimit !== null && isOpenLimit(draft.openLimit) ? { openLimit: draft.openLimit } : {}),
   };
   return { gift, answers };
 }
@@ -461,6 +477,10 @@ export function reducer(state: Draft, action: Action): Draft {
     case "set-backdrop":
       if (!BACKDROP_IDS.includes(action.backdrop)) return state;
       return { ...state, wrapping: { ...state.wrapping, backdrop: action.backdrop } };
+
+    case "set-open-limit":
+      if (action.limit !== null && !isOpenLimit(action.limit)) return state;
+      return { ...state, openLimit: action.limit };
 
     case "set-melody": {
       const { wrapping } = state;

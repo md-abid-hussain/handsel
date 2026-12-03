@@ -1705,3 +1705,47 @@
     display: none;
   }
 }
+
+/* A short list to choose from, in the same frame as the other fields. */
+.mk-input.mk-select {
+  appearance: none;
+  padding-right: 2.4rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%231B1A17' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.8rem center;
+  background-size: 1rem;
+  cursor: pointer;
+}
+
+/* While a draft is asked for and nothing is written yet. */
+.mk-letter-wait {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.6);
+  animation: mk-wait 1.6s ease-in-out infinite;
+}
+@keyframes mk-wait {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-letter-wait {
+    animation: none;
+  }
+}
+
+/* Small rows from the flow check: a tap area of 44 px under each print, a count that can be read on kraft, a navy ribbon that shows on a dark table. */
+.mk-print-btn {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+.mk-on-kraft .mk-count {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.78);
+}
+.mk-ribbon-chip {
+  box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.15), 0 0 0 1.5px rgb(245 235 221 / 0.28), 0 2px 4px rgb(0 0 0 / 0.4);
+}

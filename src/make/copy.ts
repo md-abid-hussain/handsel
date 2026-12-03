@@ -48,6 +48,13 @@ function joined(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** "Only the first person who opens the link can see inside." */
+export function openLimitLine(limit: number): string {
+  return limit === 1
+    ? "Only the first person who opens the link can see inside."
+    : `Only the first ${limit} people who open the link can see inside.`;
+}
+
 /** The same words with a capital at the start, to open a sentence. */
 export function capitalised(words: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);

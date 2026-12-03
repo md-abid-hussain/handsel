@@ -1,13 +1,14 @@
 /**
  * The gifts this browser has wrapped, so a sender who loses the address of a
- * gift's page can find it again. There are no accounts: the list lives in
- * localStorage on this device, holds only the gift's id, who it was for and
- * when it was made, and is never sent anywhere.
+ * gift's page can find it again, and can delete a gift for good. There are
+ * no accounts: the list lives in localStorage on this device and holds only
+ * the gift's id, who it was for, when it was made, and the sender's key for
+ * it (the server's proof that this browser made it). The list itself is
+ * never sent anywhere; a key is sent only to that gift's own address.
  *
- * Kept apart from the make screens (no CSS, no React components) so the
- * shared header can ask whether the list is empty without loading them.
+ * No React and nothing from the make screens, so any page can use it
+ * cheaply (the React hook is in useSent.ts).
  */
-import { useSyncExternalStore } from "react";
 import { ROOM_ID_PATTERN } from "../../shared/protocol";
 
 export const SENT_KEY = "tear-here:sent";
@@ -21,7 +22,12 @@ export interface SentGift {
   to: string;
   /** When it was wrapped, epoch milliseconds. */
   at: number;
+  /** The sender's key for this gift (SaveGiftResponse.ownerKey). Missing for gifts made before keys existed. */
+  key?: string;
 }
+
+/** A key as the server issues them: base64url, of a sane length. */
+const KEY_PATTERN = /^[A-Za-z0-9_-]{20,200}$/;
 
 /** The part of the Storage interface used here, so tests can pass a fake. */
 export type SentStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -53,7 +59,8 @@ export function parseSent(raw: string | null): SentGift[] {
   for (const item of parsed) {
     if (!isEntry(item) || seen.has(item.id)) continue;
     seen.add(item.id);
-    list.push({ id: item.id, to: item.to.slice(0, 60), at: item.at });
+    const key = (item as { key?: unknown }).key;
+    list.push({ id: item.id, to: item.to.slice(0, 60), at: item.at, ...(typeof key === "string" && KEY_PATTERN.test(key) ? { key } : {}) });
   }
   return list.sort((a, b) => b.at - a.at).slice(0, SENT_MAX);
 }
@@ -82,7 +89,13 @@ function write(storage: SentStorage | null, list: SentGift[]): void {
 export function rememberSent(storage: SentStorage | null, gift: SentGift): void {
   if (!ROOM_ID_PATTERN.test(gift.id)) return;
   const rest = readSent(storage).filter((g) => g.id !== gift.id);
-  write(storage, [{ id: gift.id, to: gift.to.trim(), at: gift.at }, ...rest].slice(0, SENT_MAX));
+  const key = gift.key && KEY_PATTERN.test(gift.key) ? { key: gift.key } : {};
+  write(storage, [{ id: gift.id, to: gift.to.trim(), at: gift.at, ...key }, ...rest].slice(0, SENT_MAX));
+}
+
+/** The sender's key for a gift made in this browser, or null if this browser has none for it. */
+export function ownerKeyFor(id: string): string | null {
+  return readSent(localStore()).find((g) => g.id === id)?.key ?? null;
 }
 
 export function forgetSent(storage: SentStorage | null, id: string): void {
@@ -105,7 +118,7 @@ export function localStore(): SentStorage | null {
   }
 }
 
-/* ---------- Following the list from components ---------- */
+/* ---------- Following the list ---------- */
 
 const listeners = new Set<() => void>();
 let cache: { raw: string | null; list: SentGift[] } | null = null;
@@ -115,9 +128,9 @@ function announce() {
   for (const listener of listeners) listener();
 }
 
-function subscribe(listener: () => void): () => void {
+/** Calls `listener` whenever the list changes, here or in another tab of this browser. */
+export function subscribeSent(listener: () => void): () => void {
   listeners.add(listener);
-  // Another tab of this browser added or removed a gift.
   const onStorage = (event: StorageEvent) => {
     if (event.key === SENT_KEY || event.key === null) {
       cache = null;
@@ -131,9 +144,10 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-const NONE: SentGift[] = [];
+export const NO_SENT: SentGift[] = [];
 
-function snapshot(): SentGift[] {
+/** The list as it is now; the same array until it changes, as useSyncExternalStore needs. */
+export function sentSnapshot(): SentGift[] {
   const storage = localStore();
   let raw: string | null = null;
   try {
@@ -142,12 +156,7 @@ function snapshot(): SentGift[] {
     raw = null;
   }
   if (cache && cache.raw === raw) return cache.list;
-  const list = raw ? parseSent(raw) : NONE;
+  const list = raw ? parseSent(raw) : NO_SENT;
   cache = { raw, list };
   return list;
-}
-
-/** The list of sent gifts in this browser, newest first; re-renders when it changes. */
-export function useSentGifts(): SentGift[] {
-  return useSyncExternalStore(subscribe, snapshot, () => NONE);
 }

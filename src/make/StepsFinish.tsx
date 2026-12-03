@@ -9,10 +9,10 @@ import { PackingTable } from "../parcel3d/PackingTable";
 import { ParcelPreview } from "../parcel3d/ParcelPreview";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
-import { STEP_NAME, capitalised, describeContents } from "./copy";
+import { STEP_NAME, capitalised, describeContents, openLimitLine } from "./copy";
 import { directional } from "./direction";
 import { BAR_END, type StepProps } from "./Frame";
-import { buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
+import { OPEN_LIMITS, buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
 import { MiniParcel, PaperCanvas, RIBBON_NAME, paperName } from "./paper";
 import { useTunePlayer } from "./tune";
 import { PlayIcon, StopIcon } from "./ui";
@@ -107,7 +107,11 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             Ribbon{" "}
             <span className="mk-legend-value">
               {RIBBON_NAME[wrapping.ribbon]}
-              {ribbonClashes(wrapping.paper, wrapping.ribbon) ? ", hard to see on this paper" : ""}
+              {ribbonClashes(wrapping.paper, wrapping.ribbon)
+                ? ", hard to see on this paper"
+                : draft.ribbonChosen
+                  ? ""
+                  : ", matched to the paper until you pick one"}
             </span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2.5">
@@ -254,6 +258,59 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             </div>
           )}
         </fieldset>
+
+        <fieldset>
+          <legend className="mk-legend">Who can open it</legend>
+          <div className="mt-2 grid gap-1">
+            <label className="mk-radio mk-radio-felt">
+              <input
+                type="radio"
+                name="open-who"
+                checked={draft.openLimit === null}
+                onChange={() => dispatch({ type: "set-open-limit", limit: null })}
+              />
+              <span>Anyone with the link</span>
+            </label>
+            <label className="mk-radio mk-radio-felt">
+              <input
+                type="radio"
+                name="open-who"
+                checked={draft.openLimit !== null}
+                onChange={() => dispatch({ type: "set-open-limit", limit: 1 })}
+              />
+              <span>
+                Only the first few people who open it
+                <small>Everyone after them sees the wrapped parcel and can't get in.</small>
+              </span>
+            </label>
+          </div>
+          {draft.openLimit !== null && (
+            <div className="mk-field mt-3 max-w-[22rem]">
+              <label htmlFor="open-limit" className="mk-label mk-label-dark">
+                How many
+              </label>
+              <select
+                id="open-limit"
+                className="mk-input mk-select"
+                value={draft.openLimit}
+                aria-describedby="open-limit-note"
+                onChange={(event) => dispatch({ type: "set-open-limit", limit: Number(event.target.value) })}
+              >
+                {OPEN_LIMITS.map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "Only the first person" : `The first ${n} people`}
+                  </option>
+                ))}
+              </select>
+              <p id="open-limit-note" className="mt-1.5 text-sm text-cream/70">
+                Each browser that opens the link counts as one person, and can come back to it.
+                {draft.openLimit === 1
+                  ? ` So ${to === "them" ? "they" : to} can open it only on the phone or computer they use first; on any other, it stays shut.`
+                  : " Opening it on a second phone or computer takes a second place."}
+              </p>
+            </div>
+          )}
+        </fieldset>
       </div>
     </div>
   );
@@ -281,11 +338,16 @@ interface SendStepProps {
   draft: Draft;
   uploading: number;
   onGo(step: Step): void;
-  onSent(id: string): void;
+  onSent(id: string, ownerKey: string | null): void;
 }
 
-/** Longest the packing may hold back the sender's page after pressing the button. */
-const PACK_LIMIT_MS = 4200;
+/**
+ * A safety net only: the page moves on when the packing says it is done
+ * (lid, paper, ribbon and tag, about four seconds), or the giver skips it.
+ * This catches an animation that never finishes, such as one in a tab that
+ * stopped drawing.
+ */
+const PACK_LIMIT_MS = 15000;
 
 export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
   const [saving, setSaving] = useState(false);
@@ -323,22 +385,28 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
     setSaving(true);
     setProblem(null);
     // The save starts at once; the packing covers the wait. The page moves on
-    // when both are done, never more than PACK_LIMIT_MS after the press
-    // unless the save itself takes longer. Skipped with reduced motion.
+    // when both are done: the whole packing plays, unless it is skipped.
+    // Skipped with reduced motion, and not waited for in a tab out of sight.
     let wrapped: Promise<void> = Promise.resolve();
     if (!reduce) {
+      let away = () => {};
       wrapped = new Promise<void>((resolve) => {
         packed.current = resolve;
         window.setTimeout(resolve, PACK_LIMIT_MS);
-      });
+        // A tab put out of sight stops drawing, so the packing would never end there.
+        away = () => {
+          if (document.hidden) resolve();
+        };
+        document.addEventListener("visibilitychange", away);
+      }).finally(() => document.removeEventListener("visibilitychange", away));
       setPacking(ready.gift);
     }
     const result = await saveGift(ready.gift, ready.answers, mine.signal);
     if (mine.signal.aborted) return;
     if (result.ok) {
-      await wrapped;
+      if (!document.hidden) await wrapped;
       if (mine.signal.aborted) return;
-      onSent(result.id);
+      onSent(result.id, result.ownerKey);
       return;
     }
     packed.current?.();
@@ -385,10 +453,18 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
         <div className="flex justify-center">
           <MiniParcel wrapping={draft.wrapping} to={draft.to} from={draft.from} width="min(50vw, 12rem)" />
         </div>
-        {opens && (
-          <p className="mt-6 text-center text-[0.95rem] text-cream/80">
-            Stays shut until {opens.toLocaleString(undefined, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.
-          </p>
+        {(opens || draft.openLimit !== null) && (
+          <div className="mt-6 grid gap-1.5 text-center text-[0.95rem] text-cream/80">
+            {opens && (
+              <p className="m-0">
+                Stays shut until {opens.toLocaleString(undefined, { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}.
+              </p>
+            )}
+            {draft.openLimit !== null && <p className="m-0">{openLimitLine(draft.openLimit)}</p>}
+            <button type="button" className="mk-action mk-action-plain justify-self-center" onClick={() => onGo("wrapping")}>
+              Change<span className="sr-only">: when and by whom it can be opened</span>
+            </button>
+          </div>
         )}
 
         <aside className="sheet mk-note mt-7" aria-labelledby="privacy-heading">
@@ -400,7 +476,8 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
               ? "Your two names and the few words you wrote about them were sent to our AI provider, Anthropic, to write the draft. Nothing else was. "
               : "Nothing you wrote was sent to an AI. "}
             The words, photos and recording in the box are stored on Netlify, where this site is hosted, so the link works. They are
-            deleted after {GIFT_LIMITS.keepDays} days. Anyone with the link can open it.
+            deleted after {GIFT_LIMITS.keepDays} days, or sooner if you delete the gift yourself: this browser keeps the key to do that, under
+            Gifts you've sent. {draft.openLimit === null ? "Anyone with the link can open it." : "Anyone with the link can see the wrapped parcel."}
           </p>
           <p className="mt-2 text-[0.95rem] leading-relaxed text-ink/80">
             {draft.to.trim() || "The person it is for"} can send reactions and notes back. Those appear on the gift's page for you, where

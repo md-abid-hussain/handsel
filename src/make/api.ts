@@ -64,6 +64,8 @@ export async function streamEvents(
   onEvent: (event: GenerateEvent) => void,
 ): Promise<StreamResult> {
   let finished = false;
+  // Whether the server answered at all: a draft that never started didn't "drop".
+  let reached = false;
   try {
     const doFetch = await pickFetch();
     const response = await doFetch(url, {
@@ -72,6 +74,7 @@ export async function streamEvents(
       body: JSON.stringify(body),
       signal,
     });
+    reached = true;
     if (!response.ok) return { kind: "failed", error: await errorFromResponse(response) };
     if (!response.body) return { kind: "failed", error: { code: "unavailable", message: "" } };
 
@@ -101,11 +104,12 @@ export async function streamEvents(
   } catch {
     if (finished) return { kind: "ended" };
     if (signal.aborted) return { kind: "aborted" };
-    return { kind: "failed", error: { code: "dropped", message: "" } };
+    return { kind: "failed", error: { code: reached ? "dropped" : "unavailable", message: "" } };
   }
 }
 
-export type SaveResult = { ok: true; id: string } | { ok: false; reason: "offline" | "busy" | "refused" | "server" };
+/** `ownerKey`: the sender's key for deleting the gift later, when the server sends one. */
+export type SaveResult = { ok: true; id: string; ownerKey: string | null } | { ok: false; reason: "offline" | "busy" | "refused" | "server" };
 
 export async function saveGift(gift: Gift, answers: Record<string, string>, signal: AbortSignal): Promise<SaveResult> {
   try {
@@ -119,9 +123,9 @@ export async function saveGift(gift: Gift, answers: Record<string, string>, sign
     if (response.status === 429) return { ok: false, reason: "busy" };
     if (response.status === 400 || response.status === 413 || response.status === 422) return { ok: false, reason: "refused" };
     if (!response.ok) return { ok: false, reason: "server" };
-    const body = (await response.json()) as { id?: unknown };
+    const body = (await response.json()) as { id?: unknown; ownerKey?: unknown };
     if (typeof body.id !== "string" || !ROOM_ID_PATTERN.test(body.id)) return { ok: false, reason: "server" };
-    return { ok: true, id: body.id };
+    return { ok: true, id: body.id, ownerKey: typeof body.ownerKey === "string" ? body.ownerKey : null };
   } catch {
     return { ok: false, reason: "offline" };
   }
