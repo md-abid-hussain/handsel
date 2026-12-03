@@ -45,6 +45,18 @@
     transform-origin: left center;
     color: var(--color-marigold, #efa72b);
   }
+  /* Beside the name, on its baseline: quieter, so it never outweighs the bar's own links. */
+  .hs-tag-beside .hs-words {
+    flex-direction: row;
+    align-items: baseline;
+    gap: calc(var(--hs-size) * 0.3);
+  }
+  .hs-tag-beside .hs-tag {
+    font-size: calc(var(--hs-size) * 0.6);
+    margin: 0;
+    transform: rotate(-2deg) translateY(calc(var(--hs-size) * 0.02));
+    opacity: 0.85;
+  }
   .hs-tone-paper .hs-tag {
     color: var(--color-cranberry, #c5283d);
   }
