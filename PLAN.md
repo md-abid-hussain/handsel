@@ -238,8 +238,13 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 3. Small tap targets on phones: "Open it for me" (about 90 by 20 px) and the logo link.
 4. Copy: the wrapping step promises a countdown the recipient never sees; "Draft it again" shows when nothing was drafted; the sign-off can repeat the sender's name; the "no gift here" page tells a sender to "ask whoever sent it".
 
-**In progress**
-- Landing session, round 2 (own worktree): landing composition fixes; items rising from the box drawn from the real gift; no empty moment before the contents; first objects brought up under the box; the packing animation on "Wrap and get the link"; frame sheets of the landing scroll, the opening and the packing at desktop and phone size.
+**In progress (updated Dec 3, later)**
+- Landing session, round 2: merged as pull request 2 (`main` at `9a56904`, 645 tests pass). It is still making frame sheets of the landing scroll in its own worktree. The recipient's opening and the make flow's send step both changed in that merge and have not been re-verified by the lead.
+- Section 12 A, the known problems above plus draft quality and privacy wording, briefed to three sessions:
+  - interaction-polish (`src/make/**`): `startReplyGift({ to, from })` exported from `src/make/index.ts`, focus in the promises and voice steps, the countdown and "Draft it again" copy, the repeated sign-off name, privacy lines on the photos, voice and last steps.
+  - make-flow (`src/views/**` except `Landing.tsx`, `src/App.tsx`, `src/ui/*.tsx`, small edits in `ParcelStage.tsx` and `Parcel3D.tsx`): the wrap-back call, focus on the recipient's page, tap targets, the "no gift here" notices, privacy wording in the reply panel.
+  - gift-server (`netlify/server/gifts/**`): letter length, no invented facts, the sign-off, the model label in `try-generate.ts`.
+- The sender's page keeps the same id as the gift link; the reply panel says that anyone with the link can see replies.
 
 **Not yet verified by anyone**
 - Recording a voice note with a real microphone.

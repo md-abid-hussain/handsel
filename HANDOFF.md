@@ -8,6 +8,21 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 ---
 
+## 0. Update, Thu Dec 3 afternoon (second lead). Read this before section 3
+
+- **Pull request 2 is merged** (landing round 2, the recipient's hand-over, packing in the make flow). `main` is at `9a56904`, the main folder is pulled, types are clean and 645 tests pass. Steps 1 to 4 of "What to do first" below are done. Step 5 (re-verify the opening and the send step in a browser) is **not** done yet.
+- **The landing session** is finishing its frame sheets in its own worktree (port 5314). Nothing of it is unmerged.
+- **Group 1 is briefed.** All six problems in section 5 were still open in the code and went to three sessions that share the main folder:
+  - `interaction-polish` (`src/make/**`): a new export `startReplyGift({ to, from })` in `src/make/index.ts`, focus in the promises and voice steps, the countdown and "Draft it again" copy, the repeated sign-off name, privacy lines on the photos, voice and last steps.
+  - `make-flow` (`src/views/**` except `Landing.tsx`, `src/App.tsx`, `src/ui/*.tsx`, small edits in `src/parcel/ParcelStage.tsx` and `src/parcel3d/Parcel3D.tsx`): the wrap-back call, focus on the recipient's page, tap targets, the "no gift here" notices, privacy wording in the reply panel.
+  - `gift-server` (`netlify/server/gifts/**`): letter length, no invented facts, the sign-off, the model label in `try-generate.ts`.
+- **Their notes do not come back to the lead**, and an idle notice cannot be subscribed to. Check them with `list_sessions` and `list_events`, then verify in a browser, run the tests, and commit their paths.
+- **Chosen without asking the owner:** the sender's page keeps the same id as the gift link, and the reply panel says so, instead of giving the sender's page its own secret.
+- **Open with the owner:** the sender's page still shows "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`), against the decision in section 7. Left as it is until he says.
+- **The second lead session works from the worktree** `.claude/worktrees/handoff-docs-review-f2c310` (branch `claude/handoff-docs-review-f2c310`), so it cannot edit files in the main folder; this update to the two documents is on that branch and lands through a pull request. The dev server on port 5273 was not running when this was written.
+
+---
+
 ## 1. What this is, in five lines
 
 - **Tear Here**: one person packs a small box (letter, photos, voice note, promise coupons, a ticket carrying a real present as a code or link), sends one link, and the other person unwraps a 3D parcel by pulling the ribbon and tearing the paper.
