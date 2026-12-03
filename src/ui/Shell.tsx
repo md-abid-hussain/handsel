@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { navigate, paths, useRoute } from "../lib/router";
-import { useSentGifts } from "../make/useSent";
 import { toggleMuted, useMuted } from "../sound";
 
 /**
@@ -20,9 +19,8 @@ interface ShellProps {
 export function Shell({ aside, children }: ShellProps) {
   const muted = useMuted();
   const route = useRoute();
-  const sent = useSentGifts();
-  // Only for someone who has sent a gift from this browser, and never on a recipient's page, where the gift is the point.
-  const showSent = sent.length > 0 && route.name !== "open" && route.name !== "sent";
+  // A way back to gifts already sent, for returning senders too; never on a recipient's page, where the gift is the point.
+  const showSent = route.name !== "open" && route.name !== "sent";
   return (
     <div className="scene flex flex-col">
       <header className="flex items-center justify-between gap-3 px-5 pt-[max(1rem,env(safe-area-inset-top))]">

@@ -29,6 +29,7 @@ import {
   type DraftTarget,
   type Step,
 } from "./draft";
+import { syncAfterSave } from "./senders";
 import { localStore, rememberSent } from "./sent";
 import { loadDraft, saveDraft, sessionStore } from "./storage";
 import { focusFirstInvalid } from "./ui";
@@ -100,6 +101,9 @@ export function MakeView() {
   const [touched, setTouched] = useState<ReadonlySet<string>>(() => new Set());
   const stream = useRef<AbortController | null>(null);
   const firstStep = useRef(true);
+  // The step shown before this one, to know which way the giver is going.
+  const shownStep = useRef<Step | null>(null);
+  const entering = useRef<{ step: Step | null; dir: "forward" | "back" | undefined }>({ step: null, dir: undefined });
   const root = useRef<HTMLDivElement>(null);
   const uploads = usePhotoUploads(dispatch);
   const step = draft.step;
@@ -136,6 +140,7 @@ export function MakeView() {
 
   // A new step starts at the top, with focus on its heading.
   useEffect(() => {
+    shownStep.current = step;
     if (firstStep.current) {
       firstStep.current = false;
       return;
@@ -203,6 +208,8 @@ export function MakeView() {
     saveDraft(sessionStore(), reducer(draft, { type: "sent", id }));
     // Kept in this browser so the sender can find the gift's page again (see Gifts you've sent).
     rememberSent(localStore(), { id, to: draft.to.trim(), at: Date.now(), ...(ownerKey ? { key: ownerKey } : {}) });
+    // And kept under this browser's code, so the list can be brought back elsewhere. Quietly, in the background.
+    void syncAfterSave(localStore());
     dispatch({ type: "sent", id });
     navigate(paths.watch(id));
   }
@@ -219,6 +226,15 @@ export function MakeView() {
     send: false,
   };
   const optional = OPTIONAL.includes(step);
+  // Worked out once per step, so the slide is not cut short by the step's own re-renders.
+  if (entering.current.step !== step) {
+    const before = shownStep.current;
+    entering.current = {
+      step,
+      dir: before === null || before === step ? undefined : STEPS.indexOf(step) > STEPS.indexOf(before) ? "forward" : "back",
+    };
+  }
+  const enter = entering.current.dir;
   const common = { draft, dispatch, errorFor, touch };
 
   let screen: ReactNode;
@@ -273,6 +289,7 @@ export function MakeView() {
             onNext={stepAfter(step) ? next : undefined}
             nextLabel={optional && isEmpty[step] ? "Skip this" : step === "wrapping" ? "Look it over" : "Next"}
             nextDisabled={step === "letter" && drafting}
+            enter={enter}
           >
             {screen}
           </StepFrame>

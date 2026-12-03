@@ -6,11 +6,12 @@
  * good when its sender asks (with the key this browser kept for it).
  */
 import "./sent.css";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GIFT_LIMITS } from "../../shared/gift";
 import { navigate, paths } from "../lib/router";
 import { clearSent, forgetSent, localStore, type SentGift } from "../make/sent";
 import { useSentGifts } from "../make/useSent";
+import { forgetSenderCodeRemote, getSenderCode, pullSentList, readCode, setSenderCode, type FetchListResult } from "../make/senders";
 import { Shell } from "../ui/Shell";
 import { formatOpenAt } from "./useGift";
 import { checkSent, deleteSent, type DeleteResult, type SentStatus } from "./sentStatus";
@@ -106,6 +107,7 @@ export function SentView() {
   const list = useSentGifts();
   const checked = useStatuses(list);
   const [confirming, setConfirming] = useState(false);
+  const [codeForm, setCodeForm] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
@@ -125,7 +127,6 @@ export function SentView() {
       document.title = "Tear Here";
     };
   }, []);
-
 
   function remove(gift: SentGift, index: number, deleted = false) {
     const next = list[index + 1] ?? list[index - 1];
@@ -175,10 +176,17 @@ export function SentView() {
                 <span className="font-hand">for …</span>
               </div>
               <p className="font-display text-xl text-cream">Nothing here yet</p>
-              <p className="mt-1 max-w-[34ch] text-cream/75">When you wrap a gift in this browser, it shows up here.</p>
-              <button type="button" className="btn btn-primary mt-5" onClick={() => navigate(paths.make)}>
-                Make a gift
-              </button>
+              <p className="mt-1 max-w-[36ch] text-cream/75">
+                When you wrap a gift in this browser, it shows up here. Sent some from another phone or computer? Its code brings them here.
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button type="button" className="btn btn-primary" onClick={() => navigate(paths.make)}>
+                  Make a gift
+                </button>
+                <button type="button" className="btn btn-quiet" onClick={() => setCodeForm(true)}>
+                  I have a code
+                </button>
+              </div>
             </div>
           ) : (
             <>
@@ -204,18 +212,21 @@ export function SentView() {
         </div>
 
         <footer className="sent-aside">
+          <SenderCode formOpen={codeForm} onFormOpen={setCodeForm} offerForm={count > 0} />
+
           <div className="sent-privacy" role="note" aria-labelledby="sent-privacy-heading">
             <h2 id="sent-privacy-heading" className="font-display text-lg text-cream">
-              Kept in this browser only
+              Where this list is kept
             </h2>
             <p>
-              This list lives in this browser on this device, and nowhere else. Anyone who uses this browser can see it. It holds who each
-              gift was for and when you wrapped it; to show whether a gift has been opened, this page asks our server about each one.
+              In this browser on this device, where anyone who uses this browser can see it. It holds who each gift was for, when you
+              wrapped it, and its key. When you wrap a gift, the list is also kept on our server under your code, so the code can bring it
+              back elsewhere. To show whether a gift has been opened, this page asks our server about each one.
             </p>
             <p>
-              A gift can be deleted for good from here: the gift, its photos and voice note, and everything that came back. Only this
-              browser can do that, because it holds the gift's key. Gifts wrapped before that was possible can only be taken off the list;
-              they are deleted by themselves {GIFT_LIMITS.keepDays} days after they were made.
+              A gift can be deleted for good from here: the gift, its photos and voice note, and everything that came back. That needs the
+              gift's key, which this list holds. Gifts wrapped before that was possible can only be taken off the list; they are deleted by
+              themselves {GIFT_LIMITS.keepDays} days after they were made.
             </p>
             <p>Taking a gift off the list doesn't delete it or stop its link working.</p>
           </div>
@@ -225,8 +236,8 @@ export function SentView() {
               {confirming ? (
                 <div className="sent-confirm" role="group" aria-label="Clear the whole list?">
                   <p role="status">
-                    {count === 1 ? "Take this gift off the list?" : `Take all ${count} gifts off the list?`} The gifts and their links stay as they
-                    are.
+                    {count === 1 ? "Take this gift off the list?" : `Take all ${count} gifts off the list?`} The gifts and their links stay
+                    as they are.
                   </p>
                   <div className="flex flex-wrap gap-2.5">
                     <button type="button" className="btn btn-quiet" onClick={clearAll}>
@@ -246,10 +257,15 @@ export function SentView() {
                   </div>
                 </div>
               ) : (
-                <button ref={clearButton} type="button" className="sent-plain" onClick={() => {
+                <button
+                  ref={clearButton}
+                  type="button"
+                  className="sent-plain"
+                  onClick={() => {
                     setConfirming(true);
                     setFocusTo(() => () => keep.current);
-                  }}>
+                  }}
+                >
                   Clear the list
                 </button>
               )}
@@ -261,6 +277,179 @@ export function SentView() {
         </p>
       </div>
     </Shell>
+  );
+}
+
+const PULL_PROBLEM: Record<Exclude<FetchListResult["kind"], "ok">, string> = {
+  unknown: "That code isn't known. Check the four words and try again.",
+  busy: "Too many tries. Wait a few minutes, then try again.",
+  unavailable: "Codes can't be checked just now. Try again later.",
+};
+
+interface SenderCodeProps {
+  formOpen: boolean;
+  onFormOpen(open: boolean): void;
+  /** False where the page already offers "I have a code" nearby (the empty list). */
+  offerForm: boolean;
+}
+
+/**
+ * This browser's code, which brings the list back on another phone or
+ * computer, and the way to type one in. On arrival, a code already kept
+ * here quietly brings in anything added to its list elsewhere.
+ */
+function SenderCode({ formOpen, onFormOpen, offerForm }: SenderCodeProps) {
+  const [code, setCode] = useState(() => getSenderCode(localStore()));
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [forgetting, setForgetting] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const kept = getSenderCode(localStore());
+    if (kept) void pullSentList(localStore(), kept);
+  }, []);
+
+  useEffect(() => {
+    if (formOpen) field.current?.focus();
+  }, [formOpen]);
+
+  async function bringBack(event: FormEvent) {
+    event.preventDefault();
+    const wanted = readCode(typed);
+    if (!wanted) {
+      setSaid({ ok: false, text: "A code is four words joined by hyphens, like maple-otter-lantern-quiet." });
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setSaid(null);
+    const result = await pullSentList(localStore(), wanted);
+    setBusy(false);
+    if (result.kind !== "ok") {
+      setSaid({ ok: false, text: PULL_PROBLEM[result.kind] });
+      field.current?.focus();
+      return;
+    }
+    setSenderCode(localStore(), wanted);
+    setCode(wanted);
+    setTyped("");
+    onFormOpen(false);
+    const n = result.gifts.length;
+    setSaid({
+      ok: true,
+      text: `${n === 0 ? "No gifts were" : n === 1 ? "One gift was" : `${n} gifts were`} kept under that code. This browser uses it from now on.`,
+    });
+  }
+
+  async function forget() {
+    if (!code) return;
+    setBusy(true);
+    const done = await forgetSenderCodeRemote(code);
+    setBusy(false);
+    setForgetting(false);
+    if (!done) {
+      setSaid({ ok: false, text: "That didn't reach us, so the code is still kept. Try again in a moment." });
+      return;
+    }
+    setSenderCode(localStore(), null);
+    setCode(null);
+    setSaid({ ok: true, text: "The code is forgotten, here and on our server. The gifts and this list stay as they are." });
+  }
+
+  return (
+    <section className="sent-code" aria-labelledby="sent-code-heading">
+      <h2 id="sent-code-heading" className="font-display text-lg text-cream">
+        Your code
+      </h2>
+      {code ? (
+        <>
+          <p className="sent-code-words">{code}</p>
+          <p className="sent-code-note">
+            Keep this code. Type it on another phone or computer to see and delete the gifts you've sent. Anyone who has it can do the same.
+          </p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4">
+            <button
+              type="button"
+              className="sent-plain"
+              onClick={() => {
+                void navigator.clipboard?.writeText(code).then(
+                  () => setCopied(true),
+                  () => setCopied(false),
+                );
+              }}
+            >
+              {copied ? "Copied" : "Copy the code"}
+            </button>
+            {!forgetting && (
+              <button type="button" className="sent-plain" onClick={() => setForgetting(true)} disabled={busy}>
+                Forget this code
+              </button>
+            )}
+          </div>
+          {forgetting && (
+            <div className="sent-confirm mt-2" role="group" aria-label="Forget this code?">
+              <p>Forget it here and on our server? The gifts stay, and this list stays in this browser.</p>
+              <div className="flex flex-wrap gap-2.5">
+                <button type="button" className="btn btn-quiet" onClick={() => void forget()} disabled={busy}>
+                  Forget it
+                </button>
+                <button type="button" className="sent-plain" onClick={() => setForgetting(false)}>
+                  Keep it
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="sent-code-note">
+          When you wrap a gift, this browser is given a code: four words that bring this list back on another phone or computer.
+        </p>
+      )}
+
+      {formOpen ? (
+        <form className="sent-code-form" onSubmit={(event) => void bringBack(event)}>
+          <label htmlFor="sent-code-input" className="sent-code-label">
+            {code ? "A different code" : "Your code"}
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={field}
+              id="sent-code-input"
+              className="sent-code-input"
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder="maple-otter-lantern-quiet"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              aria-describedby={said && !said.ok ? "sent-code-said" : undefined}
+              aria-invalid={said && !said.ok ? true : undefined}
+            />
+            <button type="submit" className="btn btn-primary" disabled={busy} aria-busy={busy || undefined}>
+              {busy ? "Looking" : "Bring back my gifts"}
+            </button>
+          </div>
+        </form>
+      ) : (
+        (offerForm || code) && (
+          <button type="button" className="sent-plain mt-1" onClick={() => onFormOpen(true)}>
+            {code ? "I have a different code" : "I have a code"}
+          </button>
+        )
+      )}
+      {said && (
+        <p
+          id="sent-code-said"
+          className={said.ok ? "sent-code-said" : "sent-code-said sent-code-said-bad"}
+          role={said.ok ? "status" : "alert"}
+        >
+          {said.text}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -359,11 +548,17 @@ function SentTag({ gift, status, onRemove, onDeleted }: SentTagProps) {
       {asking && (
         <div className="sent-ask" role="group" aria-label={`Delete the gift for ${name}?`}>
           <p>
-            Delete the gift for {name} for good? The gift, its photos and voice note, and everything that came back are deleted, and its link
-            stops working. This can't be undone.
+            Delete the gift for {name} for good? The gift, its photos and voice note, and everything that came back are deleted, and its
+            link stops working. This can't be undone.
           </p>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="button" className="btn sent-delete" onClick={() => void remove()} disabled={deleting} aria-busy={deleting || undefined}>
+            <button
+              type="button"
+              className="btn sent-delete"
+              onClick={() => void remove()}
+              disabled={deleting}
+              aria-busy={deleting || undefined}
+            >
               {deleting ? "Deleting it" : "Delete it for good"}
             </button>
             <button

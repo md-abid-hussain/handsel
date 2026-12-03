@@ -1670,13 +1670,42 @@
   -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
   mask-image: radial-gradient(closest-side, #000 72%, transparent);
 }
+.mk-wrap-panel {
+  display: grid;
+  grid-template-areas:
+    "parcel"
+    "look"
+    "rules";
+  align-items: start;
+  gap: 2.5rem;
+}
+.mk-wrap-parcel {
+  grid-area: parcel;
+  display: flex;
+  justify-content: center;
+  padding-block: 0.5rem;
+}
+.mk-wrap-look {
+  grid-area: look;
+  min-width: 0;
+}
+.mk-wrap-rules {
+  grid-area: rules;
+  min-width: 0;
+}
+/* A tablet: the parcel stays in view beside the choices. */
 @media (min-width: 768px) {
   .mk-wrap-panel {
     grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    grid-template-areas:
+      "parcel look"
+      "parcel rules";
+    gap: 2.25rem 2.5rem;
   }
   .mk-wrap-parcel {
     position: sticky;
     top: 1.5rem;
+    grid-row: span 2;
   }
   .mk-wrap-parcel .parcel-preview {
     width: 100%;
@@ -1684,7 +1713,39 @@
 }
 @media (min-width: 1024px) {
   .mk-wrap-panel {
-    grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  }
+}
+/*
+ * A large window: the parcel in the middle of the page, how it looks on one
+ * side and when and by whom it opens on the other, all on one screen.
+ */
+@media (min-width: 1280px) {
+  .mk-step[data-step="wrapping"],
+  .mk-step[data-step="wrapping"] .mk-actionbar > div {
+    max-width: 92rem;
+  }
+  .mk-step[data-step="wrapping"] {
+    padding-top: 1rem;
+    padding-bottom: 4.1rem;
+  }
+  .mk-wrap-panel {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) minmax(0, 24rem);
+    grid-template-areas: "look parcel rules";
+    gap: 3rem;
+  }
+  .mk-wrap-rules fieldset + fieldset {
+    margin-top: 1.25rem;
+  }
+  .mk-wrap-parcel {
+    position: sticky;
+    top: 1.5rem;
+    grid-row: auto;
+    align-self: center;
+    padding: 0;
+  }
+  .mk-wrap-parcel .parcel-preview {
+    width: min(100%, 40rem, calc(100svh - 22rem));
   }
 }
 
@@ -1748,4 +1809,44 @@
 }
 .mk-ribbon-chip {
   box-shadow: inset 0 0 0 1.5px rgb(0 0 0 / 0.15), 0 0 0 1.5px rgb(245 235 221 / 0.28), 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+/*
+ * A very large window: everything in the make flow is drawn a little larger
+ * (text, sheets, the parcel), so the steps fill the screen the way they fill
+ * a laptop's, rather than sitting small in the middle of the felt.
+ */
+@media (min-width: 1680px) and (min-height: 1000px) {
+  .mk-root {
+    zoom: 1.18;
+  }
+  /* The wrapping step already spreads across the whole window, and must fit it without scrolling. */
+  .mk-root:has(.mk-step[data-step="wrapping"]) {
+    zoom: 1;
+  }
+}
+
+/* Moving between steps: the new one slides a little in from the way the giver is going. */
+.mk-step-body[data-enter="forward"] {
+  animation: mk-step-forward 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.mk-step-body[data-enter="back"] {
+  animation: mk-step-back 0.22s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+@keyframes mk-step-forward {
+  from {
+    opacity: 0;
+    translate: 1.25rem 0;
+  }
+}
+@keyframes mk-step-back {
+  from {
+    opacity: 0;
+    translate: -1.25rem 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mk-step-body[data-enter] {
+    animation: none;
+  }
 }

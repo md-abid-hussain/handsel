@@ -43,22 +43,20 @@ export function WhoStep({ draft, dispatch, errorFor, touch }: Common) {
         <p className="mt-6 max-w-[40ch] text-[0.95rem] text-cream/70">
           These go on the tag tied to the parcel, and the letter is signed with your name.
         </p>
-        {sent.length > 0 && (
-          <p className="mk-who-sent">
-            Looking for one you've already wrapped?{" "}
-            <a
-              href={paths.sent}
-              className="mk-link"
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                event.preventDefault();
-                navigate(paths.sent);
-              }}
-            >
-              Gifts you've sent
-            </a>
-          </p>
-        )}
+        <p className="mk-who-sent">
+          {sent.length > 0 ? "Looking for one you've already wrapped?" : "Sent gifts from another phone or computer?"}{" "}
+          <a
+            href={paths.sent}
+            className="mk-link"
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              navigate(paths.sent);
+            }}
+          >
+            Gifts you've sent
+          </a>
+        </p>
       </div>
       {/* Where there is room: the parcel, with the tag being written tied to it. */}
       <div className="mk-who-parcel" aria-hidden="true">

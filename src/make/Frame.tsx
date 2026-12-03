@@ -26,12 +26,14 @@ interface StepFrameProps {
   onNext?: (() => void) | undefined;
   nextLabel?: string;
   nextDisabled?: boolean;
+  /** Which way the giver moved to get here, for the slight slide the step comes in with; none on arrival. */
+  enter?: "forward" | "back" | undefined;
 }
 
-export function StepFrame({ step, title, lead, optional, children, onBack, onNext, nextLabel = "Next", nextDisabled }: StepFrameProps) {
+export function StepFrame({ step, title, lead, optional, children, onBack, onNext, nextLabel = "Next", nextDisabled, enter }: StepFrameProps) {
   const n = stepNumber(step);
   return (
-    <section className="mk-step" aria-labelledby="make-heading">
+    <section className="mk-step" data-step={step} aria-labelledby="make-heading">
       <p className="mk-step-count">
         Step {n} of {STEPS.length}
         {optional ? <span className="mk-step-optional">Optional</span> : null}
@@ -41,11 +43,14 @@ export function StepFrame({ step, title, lead, optional, children, onBack, onNex
           <span key={s} data-state={i + 1 < n ? "done" : i + 1 === n ? "now" : "ahead"} />
         ))}
       </div>
-      <h1 id="make-heading" tabIndex={-1} className="font-display text-[2rem] leading-[1.05] text-cream sm:text-[2.4rem]">
-        {title}
-      </h1>
-      {lead && <p className="mt-2.5 max-w-[46ch] text-cream/80">{lead}</p>}
-      <div className="mt-7">{children}</div>
+      {/* The bar below stays put while the step itself slides in. */}
+      <div className="mk-step-body" data-enter={enter}>
+        <h1 id="make-heading" tabIndex={-1} className="font-display text-[2rem] leading-[1.05] text-cream sm:text-[2.4rem]">
+          {title}
+        </h1>
+        {lead && <p className="mt-2.5 max-w-[46ch] text-cream/80">{lead}</p>}
+        <div className="mt-7">{children}</div>
+      </div>
       <ActionBar>
         {onBack ? (
           <button type="button" className="btn btn-quiet" onClick={onBack}>

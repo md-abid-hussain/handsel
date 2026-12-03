@@ -401,3 +401,81 @@
 .sent-tag[data-status="cleared"] .sent-tag-detail {
   padding-left: 0;
 }
+
+/* This browser's code, and the way to type one in. */
+.sent-code {
+  margin-bottom: 1.25rem;
+  padding: 1rem 1.15rem 1.05rem;
+  border-radius: 6px;
+  background-color: var(--color-kraft);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-ink);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.3);
+}
+.sent-code h2 {
+  color: var(--color-ink);
+}
+.sent-code-words {
+  margin: 0.35rem 0 0.2rem;
+  font-family: var(--font-hand);
+  font-size: 1.75rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sent-code-note {
+  margin: 0.35rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: rgb(27 26 23 / 0.8);
+}
+.sent-code .sent-plain {
+  color: var(--color-ink);
+  text-decoration-color: rgb(27 26 23 / 0.4);
+}
+.sent-code .sent-plain:hover {
+  text-decoration-color: var(--color-ink);
+}
+.sent-code .sent-confirm p {
+  color: var(--color-ink);
+}
+.sent-code .btn-quiet {
+  background: rgb(27 26 23 / 0.08);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1.5px rgb(27 26 23 / 0.4);
+}
+.sent-code-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: rgb(27 26 23 / 0.75);
+}
+.sent-code-form {
+  margin-top: 0.75rem;
+}
+.sent-code-input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1.5px solid rgb(27 26 23 / 0.3);
+  border-radius: 8px;
+  background: #fffdf9;
+  color: var(--color-ink);
+  font: inherit;
+}
+.sent-code-input[aria-invalid="true"] {
+  border-color: var(--color-cranberry);
+}
+.sent-code :focus-visible {
+  outline-color: var(--color-navy);
+}
+.sent-code-said {
+  margin: 0.6rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.sent-code-said-bad {
+  color: var(--color-cranberry);
+}
