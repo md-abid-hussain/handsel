@@ -39,23 +39,23 @@
       "kind": "text",
       "path": "src/landing/sections.tsx",
       "rev": 1,
-      "note": "landing: you see what they did",
       "anchor": "You keep a page of your own for the gift. It fills in as things happen, so you know it landed, even from the",
-      "line": 161
+      "line": 163,
+      "note": "landing: you see what they did"
     },
     {
       "id": "m4",
       "kind": "text",
       "path": "src/ui/ReplyPanel.tsx",
       "rev": 1,
-      "note": "reply panel",
-      "anchor": "Notes can be written from the device this gift was first opened on. Reactions work from anywhere.",
-      "line": 143
+      "anchor": "Notes can be written from the browser this gift was first opened in. Reactions work from anywhere.",
+      "line": 143,
+      "note": "reply panel"
     },
     {
       "id": "m5",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "7. Reply (optional): a reaction (one per person; choosing another replaces it), a note of up to 280 chars (5 per gift)",
       "line": 99
@@ -63,19 +63,44 @@
     {
       "id": "m6",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: one reaction per person; replies replay each time the sender opens their page.",
-      "line": 356
+      "line": 353
     },
     {
       "id": "m7",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "- One reaction per person; replies replay each time the sender opens their page.",
-      "line": 153
+      "line": 152
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Updates as things happen, and plays the replies again on each visit.",
+      "line": 25
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Can send back one reaction, a few short notes, or wrap a gift back.",
+      "line": 21
+    },
+    {
+      "id": "m10",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "the room's log is kept in Netlify Blobs so replies replay later",
+      "line": 90
     }
   ],
-  "next": 8
+  "next": 11
 }

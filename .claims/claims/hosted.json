@@ -27,12 +27,37 @@
     {
       "id": "m2",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "One long-lived Node process (`netlify/server/index.ts`, Hono) serves everything under `/api`.",
       "line": 151
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Built for Netlify Unwrapped 2026 (theme: gifting), on Netlify Server.",
+      "line": 7
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "Everything under `/api` is one long-lived Node process (`netlify/server/index.ts`, Hono on `@netlify/server`).",
+      "line": 30
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission: how it uses the primitive",
+      "anchor": "Everything under /api is one long-lived Netlify Server process.",
+      "line": 90
     }
   ],
-  "next": 3,
+  "next": 6,
   "noCode": "2026 is the hackathon year in its name, not a setting"
 }

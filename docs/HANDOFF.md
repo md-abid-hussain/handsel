@@ -2,8 +2,8 @@
 
 Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. A new lead session takes over from here. Nothing in the old conversation is needed if you read these three files, in this order:
 
-1. **This file**: where things stand right now and what to do first.
-2. **`PLAN.md`**: the product, every flow with its inputs and outputs, the server API, the code map, decisions, and the ordered list of what is next (section 12).
+1. **This file** (`docs/HANDOFF.md`; it and `PLAN.md` lived at the project root until Dec 3): where things stand right now and what to do first.
+2. **`docs/PLAN.md`**: the product, every flow with its inputs and outputs, the server API, the code map, decisions, and the ordered list of what is next (section 12).
 3. **`docs/requirements-audit.md`**: the hackathon rules checked against the project, with sources.
 
 ---
@@ -12,9 +12,10 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 - `main` is at `98a539a` (pull request 24): types clean, 852 tests pass. Nothing deployed.
 - The app is now called **Handsel**, tagline "a little something" (owner, Dec 3). Storage keys, request headers, environment variables, the repository and the Netlify project keep the old name on purpose (pull request 24 lists them).
-- Built since the 3:30 pm update below: confetti and share buttons; one reaction per person, replayed each time the sender opens their page; delete at any time (a gift, its photos, voice note and replies) and "Delete everything now"; an optional open limit of 1 to 20 browsers; Gifts you've sent (`/sent`) with a four-word code that brings the list back on another device; storage cut to 30 days; short privacy lines; drafts at high effort for the writing (about 19 s); a new look for the paper, tables and make flow; the logo. `PLAN.md` sections 11, 12 and 14 have the detail.
+- Built since the 3:30 pm update below: confetti and share buttons; one reaction per person, replayed each time the sender opens their page; delete at any time (a gift, its photos, voice note and replies) and "Delete everything now"; an optional open limit (the first 1, 2, 3, 5 or 10 browsers); Gifts you've sent (`/sent`) with a four-word code that brings the list back on another device; storage cut to 30 days; short privacy lines; drafts at high effort for the writing (about 19 s); a new look for the paper, tables and make flow; the logo. `PLAN.md` sections 11, 12 and 14 have the detail.
+- `docs/final-check.md` (Dec 3, evening) checks the product against the hackathon rules and lists, in order, what still stands between it and a valid entry, with the submission text drafted.
 - Product claims (name, tagline, keep days, who can open, delete, code, AI wording, limits) are tracked with claimkeeper in `.claims/`; run `claims_check` after changing what the product says about itself.
-- Still open with the owner: whether the sender's page should say "is opening it now" (`src/views/GiverView.tsx`).
+- Decided by the owner (Dec 3, evening): the sender's page says only "hasn't opened it yet" or "opened it"; "is opening it now" is gone. The open limit offers 1, 2, 3, 5 or 10. The page description no longer says "be there when they tear it open". The sender's page offers "delete this gift"; "Delete everything" is only on Gifts you've sent. The reply panel says "browser".
 
 ## 0. Update, Thu Dec 3, 3:30 pm local (second lead). Kept for history
 
@@ -40,7 +41,6 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 **Open with the owner**
 - Whether to carry on the two stopped sessions.
-- The sender's page still shows "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`), against the decision in section 7. Left as it is until he says.
 - Known limit he may care about: a first name that is also an ordinary word ("Hope", "Will") is taken as the name when it appears in a sign-off.
 
 **Practical**
@@ -147,9 +147,9 @@ From the verification pass and the audit. Suggested owner in brackets.
 
 - A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page. The sender's page shows pending or opened, and what comes back.
 - No login or accounts. The link is the key. A sender's gifts are listed in their browser (`/sent`), and a four-word code made on the first gift brings the list back on another device.
-- A sender can delete a gift, its photos and voice note and everything that came back, at any time; "Delete everything now" too.
+- A sender can delete a gift, its photos and voice note and everything that came back, at any time; "Delete everything now" on Gifts you've sent deletes them all and forgets the code.
 - Gifts, replies and sender lists are kept 30 days (`GIFT_LIMITS.keepDays`).
-- Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers (optional, off by default).
+- Anyone with the link can open a gift, unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers (optional, off by default).
 - One reaction per person; replies replay each time the sender opens their page.
 - Privacy and storage wording is short, one sentence where possible. Pages say the draft's words go to "an outside AI writing service", only when the sender presses the button, and never name the company or model.
 - Drafting on the owner's Anthropic key, Claude Haiku 5.5, optional for the sender: high effort for the brief and the writing, low for the tune, about 19 seconds a draft. Not Netlify's AI Gateway, not Agent Runners.
@@ -163,14 +163,13 @@ From the verification pass and the audit. Suggested owner in brackets.
 ## 8. Waiting on the owner
 
 - Which extra gift types he wants, if any.
-- Whether his ElevenLabs plan allows the 11 generated sounds in a public project.
 - His teammate's email for the submission form, and the teammate's consent.
 - His own run through the app in his browser, including recording a voice note (never tested with a real microphone).
 - Go-ahead for the first preview deploy and the production deploy.
 
 ## 9. Running and testing locally
 
-- Start: the preview config `tear-here` in `.claude/launch.json` runs `netlify dev`. Open **`http://localhost:5273`**. Vite serves the app there and forwards `/api` (including WebSockets) to the Netlify Server process on port 8888. Do not open 8888 directly: locally the server answers every path there.
+- Start: the preview config `tear-here` in `.claude/launch.json` runs `netlify dev`. Open **`http://localhost:5273`**. Vite serves the app there and forwards `/api` (including WebSockets) to the Netlify Server process on port 8898. Do not open 8898 directly: locally the server answers every path there.
 - Port **5173 belongs to another project** on this machine (medvault). Do not touch it.
 - `.env` (not in git) holds `TEAR_HERE_ANTHROPIC_KEY`. Each "Draft it for me" costs the owner about a tenth of a cent; do not spam it.
 - `npx vitest run` and `npx tsc --noEmit` from the project root.

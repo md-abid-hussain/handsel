@@ -30,45 +30,70 @@
       "kind": "text",
       "path": "src/views/SentView.tsx",
       "rev": 1,
-      "note": "code form error",
       "anchor": "A code is four words joined by hyphens, like maple-otter-lantern-quiet.",
-      "line": 349
+      "line": 350,
+      "note": "code form error"
     },
     {
       "id": "m3",
       "kind": "text",
       "path": "src/views/SentView.tsx",
       "rev": 1,
-      "note": "no code yet",
       "anchor": "Wrap a gift to get a code that brings this list to another phone or computer.",
-      "line": 431
+      "line": 432,
+      "note": "no code yet"
     },
     {
       "id": "m4",
       "kind": "text",
       "path": "src/views/SentView.tsx",
       "rev": 1,
-      "note": "code shown",
       "anchor": "Type it on another phone or computer to see and delete these gifts there. Anyone with it can.",
-      "line": 396
+      "line": 397,
+      "note": "code shown"
     },
     {
       "id": "m5",
       "kind": "text",
       "path": "src/views/SentView.tsx",
       "rev": 1,
-      "note": "empty list",
       "anchor": "Gifts you wrap show up here. Sent some on another phone or computer? Type your code.",
-      "line": 207
+      "line": 208,
+      "note": "empty list"
     },
     {
       "id": "m6",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "On the first gift a four-word sender code is made; the list is also saved on the server under that code, so the code brings it back on another phone or computer.",
       "line": 81
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "A four-word code, made on the first gift, brings the list to another phone or computer.",
+      "line": 16
+    },
+    {
+      "id": "m8",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "stored encrypted under a key derived from their four-word code. The code itself is never stored.",
+      "line": 41
+    },
+    {
+      "id": "m9",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "It stores each sender's list encrypted under their four-word code.",
+      "line": 90
     }
   ],
-  "next": 7
+  "next": 10
 }

@@ -1,6 +1,6 @@
 {
   "id": "who-opens",
-  "desc": "Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place.",
+  "desc": "Anyone with the link can open a gift, unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place. The server accepts up to 20 as an internal ceiling, not a product promise.",
   "keywords": [
     "anyone with the link",
     "first few people",
@@ -8,12 +8,19 @@
     "as many people as",
     "browser counts as one person"
   ],
-  "rev": 1,
+  "rev": 2,
   "history": [
     {
       "rev": 1,
       "desc": "Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place.",
       "at": "2026-12-03T13:05:01.970Z"
+    },
+    {
+      "rev": 2,
+      "desc": "Anyone with the link can open a gift, unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers that open it (optional, off by default); everyone after them sees only the wrapped parcel, and the sender's own browser never takes a place. The server accepts up to 20 as an internal ceiling, not a product promise.",
+      "at": "2026-12-03T13:27:07.483Z",
+      "by": "user",
+      "why": "Owner, 2026-12-03, on the lead's recommendation: \"yes apply those\" (the picker keeps its five choices; 20 is an internal ceiling, not a product claim)."
     }
   ],
   "mentions": [
@@ -21,9 +28,9 @@
       "id": "m1",
       "kind": "code",
       "path": "shared/gift.ts",
-      "rev": 1,
+      "rev": 2,
       "anchor": "  openLimitMax: 20,",
-      "line": 68,
+      "line": 66,
       "block": "eb0399e6f606",
       "note": "GIFT_LIMITS.openLimitMax"
     },
@@ -31,22 +38,17 @@
       "id": "m2",
       "kind": "code",
       "path": "src/make/draft.ts",
-      "rev": 0,
+      "rev": 2,
       "anchor": "export const OPEN_LIMITS = [1, 2, 3, 5, 10] as const;",
       "line": 126,
       "block": "f74c26386ad0",
-      "note": "CONFLICT: the picker offers 1, 2, 3, 5 or 10; the owner's decision and the server allow 1 to 20 (owner to decide whether to offer more) | choices offered on the wrapping step",
-      "ack": {
-        "sig": "901a3d876186",
-        "note": "conflict registered, awaiting the user's decision: the picker offers 1, 2, 3, 5 or 10; the owner's decision and the server allow 1 to 20 (owner to decide whether to offer more)",
-        "at": "2026-12-03T13:05:02.070Z"
-      }
+      "note": "choices offered on the wrapping step"
     },
     {
       "id": "m3",
       "kind": "code",
       "path": "src/make/StepsFinish.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "<span>Anyone with the link</span>",
       "line": 279,
       "block": "585b16df1969",
@@ -56,7 +58,7 @@
       "id": "m4",
       "kind": "code",
       "path": "src/make/StepsFinish.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "<small>Anyone after them sees only the wrapped parcel.</small>",
       "line": 290,
       "block": "1941f99b10aa",
@@ -66,7 +68,7 @@
       "id": "m5",
       "kind": "code",
       "path": "src/make/StepsFinish.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "{draft.openLimit === null ? \"Anyone with the link can open it.\" : \"Anyone with the link can see the wrapped parcel.\"}",
       "line": 482,
       "block": "05253124ef5a",
@@ -76,9 +78,9 @@
       "id": "m6",
       "kind": "code",
       "path": "src/make/copy.ts",
-      "rev": 1,
+      "rev": 2,
       "anchor": ": `Only the first ${limit} people who open the link can see inside.`;",
-      "line": 55,
+      "line": 51,
       "block": "63813fb39f51",
       "note": "openLimitLine"
     },
@@ -86,7 +88,7 @@
       "id": "m7",
       "kind": "text",
       "path": "src/views/OpenView.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "This gift has already been opened by as many people as {result.from} allowed, so it can't be opened here.",
       "line": 49,
       "note": "recipient past the limit"
@@ -95,7 +97,7 @@
       "id": "m8",
       "kind": "text",
       "path": "src/views/Landing.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "Anyone with the link can open the gift, unless you let in only the first few. Send it only to them.",
       "line": 238,
       "note": "landing: one honest limit"
@@ -104,7 +106,7 @@
       "id": "m11",
       "kind": "text",
       "path": "src/make/StepsMedia.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "days; whoever opens the gift can see them.",
       "line": 219,
       "note": "photos step"
@@ -113,7 +115,7 @@
       "id": "m12",
       "kind": "text",
       "path": "src/make/StepsMedia.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "days; whoever opens the gift can play it.",
       "line": 479,
       "note": "voice step"
@@ -121,34 +123,34 @@
     {
       "id": "m13",
       "kind": "text",
-      "path": "PLAN.md",
-      "rev": 1,
-      "anchor": "- **Optional open limit:** `openLimit`, 1 to 20 (`GIFT_LIMITS.openLimitMax`), off by default.",
+      "path": "docs/PLAN.md",
+      "rev": 2,
+      "anchor": "- **Optional open limit:** `openLimit`, offered as 1, 2, 3, 5 or 10 (`OPEN_LIMITS` in `src/make/draft.ts`; the server accepts up to `GIFT_LIMITS.openLimitMax`, 20, as a ceiling), off by default.",
       "line": 57
     },
     {
       "id": "m14",
       "kind": "text",
-      "path": "HANDOFF.md",
-      "rev": 1,
-      "anchor": "- Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers (optional, off by default).",
-      "line": 152
+      "path": "docs/HANDOFF.md",
+      "rev": 2,
+      "anchor": "- Anyone with the link can open a gift, unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers (optional, off by default).",
+      "line": 151
     },
     {
       "id": "m15",
       "kind": "text",
-      "path": "PLAN.md",
-      "rev": 1,
-      "anchor": "- Dec 3: anyone with the link can open a gift unless the sender limits it to the first 1 to 20 browsers (optional, off by default).",
-      "line": 355
+      "path": "docs/PLAN.md",
+      "rev": 2,
+      "anchor": "- Dec 3: anyone with the link can open a gift unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers (optional, off by default; the server's ceiling of 20 is internal).",
+      "line": 352
     },
     {
       "id": "m16",
       "kind": "code",
       "path": "src/views/GiverView.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": "? `${openLimitLine(openLimit)} Anyone with this link can see this page.`",
-      "line": 251,
+      "line": 249,
       "block": "79a7046d2610",
       "note": "sender page share text, limited"
     },
@@ -156,9 +158,9 @@
       "id": "m17",
       "kind": "code",
       "path": "src/views/GiverView.tsx",
-      "rev": 1,
+      "rev": 2,
       "anchor": ": \"Anyone with this link can open the gift and see this page.\";",
-      "line": 252,
+      "line": 250,
       "block": "9e0bbf643269",
       "note": "sender page share text"
     },
@@ -166,21 +168,87 @@
       "id": "m18",
       "kind": "text",
       "path": "src/make/StepsFinish.tsx",
-      "rev": 1,
-      "note": "wrapping step: limited",
+      "rev": 2,
       "anchor": "Only the first few people who open it",
-      "line": 289
+      "line": 289,
+      "note": "wrapping step: limited"
     },
     {
       "id": "m19",
       "kind": "code",
       "path": "src/make/StepsFinish.tsx",
-      "rev": 1,
-      "note": "open limit note",
+      "rev": 2,
       "anchor": ": \"Each browser counts as one person, so a second device takes a second place.\"}",
       "line": 315,
-      "block": "41767f3aa6c3"
+      "block": "41767f3aa6c3",
+      "note": "open limit note"
+    },
+    {
+      "id": "m20",
+      "kind": "text",
+      "path": "docs/PLAN.md",
+      "rev": 2,
+      "anchor": "who can open it (anyone with the link, or only the first 1, 2, 3, 5 or 10)",
+      "line": 78
+    },
+    {
+      "id": "m21",
+      "kind": "text",
+      "path": "docs/PLAN.md",
+      "rev": 2,
+      "anchor": "unless the sender let in only the first 1, 2, 3, 5 or 10 browsers.",
+      "line": 135
+    },
+    {
+      "id": "m22",
+      "kind": "text",
+      "path": "docs/PLAN.md",
+      "rev": 2,
+      "anchor": "- Open limit: optional, the first 1, 2, 3, 5 or 10 browsers, off by default.",
+      "line": 267
+    },
+    {
+      "id": "m23",
+      "kind": "text",
+      "path": "docs/HANDOFF.md",
+      "rev": 2,
+      "anchor": "an optional open limit (the first 1, 2, 3, 5 or 10 browsers)",
+      "line": 15
+    },
+    {
+      "id": "m24",
+      "kind": "text",
+      "path": "docs/requirements-audit.md",
+      "rev": 2,
+      "anchor": "can let in only the first 1, 2, 3, 5 or 10 browsers",
+      "line": 3,
+      "note": "snapshot header"
+    },
+    {
+      "id": "m25",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 2,
+      "anchor": "and a limit of the first 1, 2, 3, 5 or 10 people who may open it.",
+      "line": 14
+    },
+    {
+      "id": "m26",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 2,
+      "anchor": "Anyone with the link can open a gift, unless the sender lets in only the first few.",
+      "line": 90
+    },
+    {
+      "id": "m27",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 2,
+      "note": "submission text",
+      "anchor": "the optional limit of the first 1, 2, 3, 5 or 10 browsers",
+      "line": 90
     }
   ],
-  "next": 20
+  "next": 28
 }

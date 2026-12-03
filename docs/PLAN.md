@@ -1,6 +1,6 @@
 # Handsel — plan and source of truth
 
-**Arriving fresh? Read `HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
+**Arriving fresh? Read `docs/HANDOFF.md` first**: it says where things stand right now and what to do first. Then this file.
 
 This file is written so that anyone (or any session) arriving with no memory of the conversation can carry on. If something here conflicts with a brief, this file wins; tell the lead.
 
@@ -29,7 +29,7 @@ Rules: `netlify.com/unwrapped/rules` (unchanged since Dec 1; re-checked Dec 3).
 | New, created on or after Dec 1 | Met: repo history starts Dec 3. |
 | Deployed on Netlify, public, free, no login or install for judges | By design; not yet deployed. |
 | Must not collect personal data without telling users how it is used | **To finish:** the make flow and the reply box must say what happens to text, photos and voice. |
-| No one else's trademarks, characters, music or content | Met in our own assets. **Owner to confirm** the ElevenLabs plan allows these sounds in a public project. |
+| No one else's trademarks, characters, music or content | Met in our own assets. The sounds were generated on the owner's paid ElevenLabs subscription, which covers this use (owner, Dec 3: "i am on subscription so music generated are my licensed"). |
 | Substantially our own work; licences of anything used are followed | Met: three.js MIT, fonts OFL, Magic UI MIT (credited), Aceternity not copied. |
 | Team of at most two, each eligible and agreeing | **Owner:** add the teammate's email on the form. |
 | Credit-based plan | Met (switched Dec 3). |
@@ -54,7 +54,7 @@ Up to six things in a box. Handsel never sells anything and never handles money;
 - **Ticket lock:** scratch-off foil, or a question only the recipient would know (question 120 chars, answer 40).
 - **Wrapping:** paper (`confetti`, `stripes`, `stars`, `dots`, `boughs`), ribbon (`cranberry`, `marigold`, `navy`, `cream`, `blush`), the tune that plays when the lid lifts (four ready-made melodies or one composed for the gift), backdrop (`evergreen`, `midnight`, `cranberry`, `oak`).
 - **Optional time lock:** `openAt`, at most a year ahead; the server serves nothing before it.
-- **Optional open limit:** `openLimit`, 1 to 20 (`GIFT_LIMITS.openLimitMax`), off by default. Only the first that many browsers to open the link can see inside; everyone after them sees the wrapped parcel and a plain line. The sender's own browser never takes a place.
+- **Optional open limit:** `openLimit`, offered as 1, 2, 3, 5 or 10 (`OPEN_LIMITS` in `src/make/draft.ts`; the server accepts up to `GIFT_LIMITS.openLimitMax`, 20, as a ceiling), off by default. Only the first that many browsers to open the link can see inside; everyone after them sees the wrapped parcel and a plain line. The sender's own browser never takes a place.
 - **A gift needs at least one object.**
 
 Retired: the music-box object (still renders for old gifts). Later, only when the above is solid: a file attachment. Not doing: money, video, brand logos, accounts, group gifts, word games.
@@ -75,7 +75,7 @@ Separate steps, one thing per page, Back and Next, optional steps skippable. The
 | 4. Voice note | A recording of up to 45 s | Uploaded, stored by key |
 | 5. Promises | 2–4 lines (optional) | Coupons |
 | 6. The present | Up to 2 tickets: title, detail, code and/or link, when; lock type; answer if a question | Tickets. The answer is sent separately and never stored in the gift |
-| 7. Wrapping | Paper, ribbon, tune, backdrop, optional open-on date, who can open it (anyone with the link, or only the first 1 to 20) | Wrapping, `openAt`, `openLimit` |
+| 7. Wrapping | Paper, ribbon, tune, backdrop, optional open-on date, who can open it (anyone with the link, or only the first 1, 2, 3, 5 or 10) | Wrapping, `openAt`, `openLimit` |
 | 8. Look over and send | Confirmation | `POST /api/gifts` → `{ id, ownerKey }` → packing animation → sender's page |
 
 The owner key is kept in this browser's "Gifts you've sent" list (`/sent`). On the first gift a four-word sender code is made; the list is also saved on the server under that code, so the code brings it back on another phone or computer.
@@ -104,7 +104,7 @@ A no-drag "Open it for me" path exists for keyboard and reduced motion.
 
 - Before opening: who it is for, the link to send (copy, QR, open here, and share buttons: WhatsApp, email, the phone's share sheet).
 - After: opened or not, which coupons were redeemed, whether a ticket was revealed, reactions (one per person) and notes. Replies play again each time the sender opens the page.
-- The open limit, if set, and "Kept for 30 days, or delete everything now": the sender can delete the gift at any time (from the browser that made it, which holds its owner key).
+- The open limit, if set, and "Kept for 30 days, or delete this gift now": the sender can delete the gift at any time (from the browser that made it, which holds its owner key).
 - Built from the gift's stored state plus the room's event log, and updates live over the socket while open.
 
 ### 3.4 Gifts you've sent — `/sent`
@@ -132,7 +132,7 @@ One job: a first draft, only if the sender asks for it.
 
 ## 5. How it is sent and kept safe
 
-One link; whoever holds it can open the gift, unless the sender limited it to the first 1 to 20 browsers. No accounts, no passwords. A sender's gifts are listed in their own browser, and a four-word code brings that list back on another device.
+One link; whoever holds it can open the gift, unless the sender let in only the first 1, 2, 3, 5 or 10 browsers. No accounts, no passwords. A sender's gifts are listed in their own browser, and a four-word code brings that list back on another device.
 
 The server enforces:
 - Unguessable ids (10 characters from a 31-letter alphabet).
@@ -264,7 +264,7 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - Confetti when the box opens; share buttons on the sender's page (WhatsApp, email, the phone's share sheet, copy link).
 - Replies: one reaction per person, shown pressed and kept; the sender's page plays the replies again every time it is opened.
 - Delete: the sender's browser keeps each gift's owner key; a gift, its photos, voice note and replies can be deleted at any time from the sender's page or Gifts you've sent, and "Delete everything now" deletes every gift with a key, forgets the code and clears the list.
-- Open limit: optional, 1 to 20 browsers, off by default.
+- Open limit: optional, the first 1, 2, 3, 5 or 10 browsers, off by default.
 - Gifts you've sent (`/sent`), always in the header, with a four-word code made on the first gift that brings the list back on another device. No accounts.
 - Kept 30 days (was 60), read from `GIFT_LIMITS.keepDays` everywhere a page states it.
 - Short privacy and storage lines; the draft's wording names no company ("an outside AI writing service").
@@ -277,9 +277,6 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - Any real phone.
 - The sounds, by ear.
 - The real Netlify environment (nothing deployed): Blobs storage of media, edge caching, Safari audio.
-
-**Open with the owner**
-- Whether the sender's page should say "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`); it does today, against the decision in section 14 that the sender's page shows only pending or opened.
 
 **No longer needed**
 - Music-box object and its crank (retired; code stays for old gifts).
@@ -328,7 +325,7 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 
 ## 13. Running it
 
-- `netlify dev` from the project root (the preview is configured in `.claude/launch.json`). Open **http://localhost:5273**: Vite serves the app there and forwards `/api` to the server on 8888. Port 5173 belongs to another project on this machine.
+- `netlify dev` from the project root (the preview is configured in `.claude/launch.json`). Open **http://localhost:5273**: Vite serves the app there and forwards `/api` to the server on 8898. Port 5173 belongs to another project on this machine.
 - `.env` (not in git) holds `TEAR_HERE_ANTHROPIC_KEY`.
 - `npx vitest run` for all tests; `npx tsc --noEmit` for types.
 - Server-loaded files run under Node's type stripping locally: relative imports need `.ts`, and only erasable TypeScript syntax.
@@ -352,15 +349,15 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 - Dec 3: no accounts or login. A "gifts you've sent" list in the browser, and a four-word code, made on the first gift, that brings the list back on another device.
 - Dec 3: a sender can delete a gift, its photos and voice note and everything that came back, at any time, from the browser that made it or with their code; "Delete everything now" too.
 - Dec 3: gifts, replies and sender lists are kept 30 days (was 60).
-- Dec 3: anyone with the link can open a gift unless the sender limits it to the first 1 to 20 browsers (optional, off by default).
+- Dec 3: anyone with the link can open a gift unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers (optional, off by default; the server's ceiling of 20 is internal).
 - Dec 3: one reaction per person; replies replay each time the sender opens their page.
 - Dec 3: privacy and storage wording is short, one sentence where possible.
 - Dec 3: the app is called Handsel, tagline "a little something".
+- Dec 3: the sounds are covered by the owner's paid ElevenLabs subscription; the code is under the MIT licence; credits are in `CREDITS.md`.
+- Dec 3: the sender's page says only "hasn't opened it yet" or "opened it"; the "is opening it now" headline was removed (owner: "yes apply those").
 
 ## 15. Open questions for the owner
 
-- Whether the sender's page should say "is opening it now" (section 11).
-- Does the ElevenLabs plan allow these sounds in a public project?
 - Public or private repo at submission (a code link is optional).
 - Final site name (`tear-here` looked free on netlify.app on Dec 3).
 - Whether to pay for a larger Netlify plan (not needed so far).

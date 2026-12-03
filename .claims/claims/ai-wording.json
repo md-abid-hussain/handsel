@@ -22,23 +22,23 @@
       "kind": "text",
       "path": "src/make/DraftAsk.tsx",
       "rev": 1,
-      "note": "draft ask",
       "anchor": "names to an outside AI writing service.",
-      "line": 70
+      "line": 70,
+      "note": "draft ask"
     },
     {
       "id": "m2",
       "kind": "text",
       "path": "src/make/StepsFinish.tsx",
       "rev": 1,
-      "note": "last step",
       "anchor": "For the draft, your names and the words about them went to an outside AI writing service.",
-      "line": 483
+      "line": 483,
+      "note": "last step"
     },
     {
       "id": "m3",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- **What the sender is told:** the names and the words about the person go to \"an outside AI writing service\", only when they press the button. Pages never name the company or the model (owner, Dec 3).",
       "line": 127
@@ -46,11 +46,28 @@
     {
       "id": "m4",
       "kind": "text",
-      "path": "HANDOFF.md",
+      "path": "docs/HANDOFF.md",
       "rev": 1,
       "anchor": "Pages say the draft's words go to \"an outside AI writing service\", only when the sender presses the button, and never name the company or model.",
-      "line": 154
+      "line": 153
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "- Names and the words about the person go to an outside AI writing service only when the sender asks for a draft.",
+      "line": 91
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "data walk",
+      "anchor": "\"Pressing the button sends these words and your names to an outside AI writing service.\"",
+      "line": 44
     }
   ],
-  "next": 5
+  "next": 7
 }

@@ -22,45 +22,62 @@
       "kind": "text",
       "path": "src/views/Landing.tsx",
       "rev": 1,
-      "note": "landing: the code stays hidden",
       "anchor": "A gift card code or booking link stays on our server until they",
-      "line": 231
+      "line": 231,
+      "note": "landing: the code stays hidden"
     },
     {
       "id": "m2",
       "kind": "text",
       "path": "src/landing/sections.tsx",
       "rev": 1,
-      "note": "landing: what goes in the box",
       "anchor": "under foil, or behind a question only they can answer.",
-      "line": 120
+      "line": 122,
+      "note": "landing: what goes in the box"
     },
     {
       "id": "m3",
       "kind": "text",
       "path": "src/make/StepsWriting.tsx",
       "rev": 1,
-      "note": "present step preview",
       "anchor": "with its code hidden until it is scratched or answered.",
-      "line": 427
+      "line": 427,
+      "note": "present step preview"
     },
     {
       "id": "m4",
       "kind": "text",
       "path": "src/make/StepsWriting.tsx",
       "rev": 1,
-      "note": "answer hint",
       "anchor": "Capitals, spaces and punctuation don't matter. It is kept apart from the gift and never shown.",
-      "line": 515
+      "line": 515,
+      "note": "answer hint"
     },
     {
       "id": "m5",
       "kind": "text",
-      "path": "PLAN.md",
+      "path": "docs/PLAN.md",
       "rev": 1,
       "anchor": "- Ticket codes and links held back until scratched or answered; answers stored as salted hashes; 5 wrong tries per 10 minutes, 40 a day.",
       "line": 139
+    },
+    {
+      "id": "m6",
+      "kind": "text",
+      "path": "README.md",
+      "rev": 1,
+      "anchor": "A ticket's code or link never reaches the page until the foil is scratched or the question answered.",
+      "line": 34
+    },
+    {
+      "id": "m7",
+      "kind": "text",
+      "path": "docs/final-check.md",
+      "rev": 1,
+      "note": "submission text",
+      "anchor": "It keeps ticket codes and links on the server until the foil is scratched or the question answered",
+      "line": 90
     }
   ],
-  "next": 6
+  "next": 8
 }
