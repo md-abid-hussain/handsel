@@ -77,7 +77,10 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
         />
       </div>
 
-      <div className="mk-wrap-look">
+      <section className="mk-wrap-group mk-wrap-look" aria-labelledby="wrap-look-heading">
+        <h2 id="wrap-look-heading" className="mk-wrap-heading">
+          How it looks
+        </h2>
         <fieldset>
           <legend className="mk-legend">
             Paper <span className="mk-legend-value">{paperName(wrapping.paper)}</span>
@@ -147,7 +150,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
           <legend className="mk-legend">
             Table <span className="mk-legend-value">{BACKDROP_NAME[backdrop]}</span>
           </legend>
-          <p className="mt-1 text-sm text-cream/70">What the parcel sits on when they open it. This page shows it too.</p>
+          <p className="mt-1 text-sm text-cream/70">What it sits on when it's opened.</p>
           <div className="mt-2.5 flex flex-wrap gap-2.5">
             {BACKDROP_IDS.map((id, i) => (
               <label key={id} className="mk-table-swatch" data-checked={backdrop === id || undefined} {...directional(i)}>
@@ -177,7 +180,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             Tune <span className="mk-legend-value">{tuneName}</span>
           </legend>
           <p className="mt-1 text-sm text-cream/70">A music box plays it when the lid lifts.</p>
-          <div className="mt-2.5 flex flex-wrap gap-2">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             {[...(hasWritten ? [{ id: "written" as const, name: `Written for ${to}` }] : []), ...MELODIES.map((m) => ({ id: m.id, name: m.name }))].map(
               (option, i) => {
                 const checked = tuneChoice === option.id;
@@ -198,8 +201,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                 );
               },
             )}
-          </div>
-          <div className="mt-3">
+            {/* Beside the tunes rather than under them, so the look fits a laptop's screen. */}
             {tune.playing ? (
               <button type="button" className="mk-action" onClick={tune.stop}>
                 <StopIcon /> Stop
@@ -211,9 +213,12 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             )}
           </div>
         </fieldset>
-      </div>
+      </section>
 
-      <div className="mk-wrap-rules">
+      <section className="mk-wrap-group mk-wrap-rules" aria-labelledby="wrap-rules-heading">
+        <h2 id="wrap-rules-heading" className="mk-wrap-heading">
+          How it opens
+        </h2>
         <fieldset>
           <legend className="mk-legend">When it can be opened</legend>
           <div className="mt-2 grid gap-1">
@@ -230,7 +235,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
               />
               <span>
                 Not before a date and time
-                <small>Until then the link shows the wrapped parcel and when it opens.</small>
+                <small>Until then the link shows only the wrapped parcel.</small>
               </span>
             </label>
           </div>
@@ -282,7 +287,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
               />
               <span>
                 Only the first few people who open it
-                <small>Everyone after them sees the wrapped parcel and can't get in.</small>
+                <small>Anyone after them sees only the wrapped parcel.</small>
               </span>
             </label>
           </div>
@@ -306,13 +311,13 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
               </select>
               <p id="open-limit-note" className="mt-1.5 text-sm text-cream/70">
                 {draft.openLimit === 1
-                  ? `Each browser counts as one person, so ${to === "them" ? "they" : to} can open it only on the phone or computer they use first.`
-                  : "Each browser counts as one person, so a second phone or computer takes a second place."}
+                  ? `Each browser counts as one person: ${to === "them" ? "they" : to} can open it on one phone or computer only.`
+                  : "Each browser counts as one person, so a second device takes a second place."}
               </p>
             </div>
           )}
         </fieldset>
-      </div>
+      </section>
     </div>
   );
 }

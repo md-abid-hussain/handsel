@@ -23,45 +23,48 @@ export function Shell({ aside, children }: ShellProps) {
   const showSent = route.name !== "open" && route.name !== "sent";
   return (
     <div className="scene flex flex-col">
-      <header className="mx-auto flex w-full max-w-[calc(var(--page-wide)+2*var(--page-gutter))] items-center justify-between gap-3 px-[var(--page-gutter)] pt-[max(1rem,env(safe-area-inset-top))]">
-        <a
-          href="/"
-          onClick={(event) => {
-            event.preventDefault();
-            navigate("/");
-          }}
-          className={`${TAP_AREA} font-display text-xl leading-none text-cream no-underline`}
-        >
-          Tear Here
-        </a>
-        <div className="flex items-center gap-4">
-          {aside}
-          {showSent && (
-            <a
-              href={paths.sent}
-              onClick={(event) => {
-                if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                event.preventDefault();
-                navigate(paths.sent);
-              }}
-              className={`${TAP_AREA} text-sm font-semibold text-cream/80 underline decoration-cream/35 decoration-[1.5px] underline-offset-[3px] hover:text-cream hover:decoration-cream`}
-            >
-              <span className="sm:hidden">Sent gifts</span>
-              <span className="hidden sm:inline">Gifts you've sent</span>
-            </a>
-          )}
-          <button
-            type="button"
-            onClick={toggleMuted}
-            aria-pressed={muted}
-            // 32 px tall to look at; the tap area reaches 44.
-            className="relative rounded-full px-3 py-1.5 text-sm font-medium text-cream/80 ring-1 ring-cream/30 after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:text-cream"
+      {/* The top bar: a shade darker than the table it sits on, across the whole width, like the bar of buttons at the foot of the make steps. */}
+      <div className="border-b border-cream/[0.08] bg-[color-mix(in_oklab,var(--color-felt-deep)_55%,transparent)] pt-[env(safe-area-inset-top)] shadow-[0_10px_24px_-18px_rgb(0_0_0/0.7)]">
+        <header className="mx-auto flex w-full max-w-[calc(var(--page-wide)+2*var(--page-gutter))] items-center justify-between gap-3 px-[var(--page-gutter)] py-3">
+          <a
+            href="/"
+            onClick={(event) => {
+              event.preventDefault();
+              navigate("/");
+            }}
+            className={`${TAP_AREA} font-display text-xl leading-none text-cream no-underline`}
           >
-            {muted ? "Sound off" : "Sound on"}
-          </button>
-        </div>
-      </header>
-      <main className="flex flex-1 flex-col items-center px-[var(--page-gutter)] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            Tear Here
+          </a>
+          <div className="flex items-center gap-4">
+            {aside}
+            {showSent && (
+              <a
+                href={paths.sent}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                  event.preventDefault();
+                  navigate(paths.sent);
+                }}
+                className={`${TAP_AREA} text-sm font-semibold text-cream/80 underline decoration-cream/35 decoration-[1.5px] underline-offset-[3px] hover:text-cream hover:decoration-cream`}
+              >
+                <span className="sm:hidden">Sent gifts</span>
+                <span className="hidden sm:inline">Gifts you've sent</span>
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={toggleMuted}
+              aria-pressed={muted}
+              // 32 px tall to look at; the tap area reaches 44.
+              className="relative rounded-full px-3 py-1.5 text-sm font-medium text-cream/80 ring-1 ring-cream/30 after:absolute after:-inset-x-1 after:-inset-y-1.5 after:content-[''] hover:text-cream"
+            >
+              {muted ? "Sound off" : "Sound on"}
+            </button>
+          </div>
+        </header>
+      </div>
+      <main className="flex flex-1 flex-col items-center px-[var(--page-gutter)] pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:pt-6">
         {children}
       </main>
     </div>

@@ -1220,11 +1220,7 @@
   max-width: var(--page-wide);
   padding: 0.75rem 0 8.5rem;
 }
-@media (min-width: 1024px) {
-  .mk-step {
-    padding-top: 1.75rem;
-  }
-}
+
 .mk-step h1[tabindex="-1"]:focus {
   outline: none;
 }
@@ -1655,8 +1651,10 @@
   .mk-photos-empty span:last-child {
     rotate: 0.7deg;
   }
+  /* The thing and how it will be found, side by side, rather than at opposite ends of the frame. */
   .mk-media {
-    grid-template-columns: minmax(0, 1fr) 19rem;
+    grid-template-columns: minmax(0, 36rem) 20rem;
+    justify-content: start;
     align-items: start;
     gap: 3.5rem;
   }
@@ -1665,7 +1663,13 @@
   }
 }
 
-/* 7. Wrapping: on a wide screen the live parcel gets a column of its own, and fades into the table at its edges. */
+/*
+ * 7. Wrapping. One flow on a phone or tablet: the parcel, then how it looks,
+ * then how it opens. On a large window, one screen: the two groups of
+ * choices either side, their tops and bottoms level, and the parcel large in
+ * the middle, centred on the same band. The parcel fades into the table at
+ * its edges.
+ */
 .mk-wrap-parcel .parcel-preview {
   -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
   mask-image: radial-gradient(closest-side, #000 72%, transparent);
@@ -1676,72 +1680,117 @@
     "parcel"
     "look"
     "rules";
-  align-items: start;
-  gap: 2.5rem;
+  gap: 2rem;
 }
 .mk-wrap-parcel {
   grid-area: parcel;
   display: flex;
+  align-items: center;
   justify-content: center;
-  padding-block: 0.5rem;
 }
 .mk-wrap-look {
   grid-area: look;
-  min-width: 0;
 }
 .mk-wrap-rules {
   grid-area: rules;
-  min-width: 0;
 }
-/* A tablet: the parcel stays in view beside the choices. */
+.mk-wrap-group {
+  min-width: 0;
+  padding: 0.95rem 1.1rem 1.05rem;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--color-felt-deep) 32%, transparent);
+  box-shadow: inset 0 0 0 1px rgb(245 235 221 / 0.08);
+}
+.mk-wrap-heading {
+  margin: 0 0 0.85rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid rgb(245 235 221 / 0.12);
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  line-height: 1.2;
+  color: var(--color-cream);
+}
+.mk-wrap-panel .mk-wrap-group fieldset + fieldset {
+  margin-top: 1.05rem;
+}
+/* A phone: room for all five papers on one line. */
+@media (max-width: 767.98px) {
+  .mk-wrap-group {
+    padding-inline: 0.85rem;
+  }
+  .mk-wrap-look .mk-swatch {
+    width: 3.2rem;
+    height: 4rem;
+  }
+}
+/* A tablet: the two groups side by side under the parcel. */
 @media (min-width: 768px) {
   .mk-wrap-panel {
-    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
-      "parcel look"
-      "parcel rules";
-    gap: 2.25rem 2.5rem;
-  }
-  .mk-wrap-parcel {
-    position: sticky;
-    top: 1.5rem;
-    grid-row: span 2;
+      "parcel parcel"
+      "look rules";
+    align-items: start;
   }
   .mk-wrap-parcel .parcel-preview {
-    width: 100%;
+    width: min(100%, 22rem);
   }
 }
-@media (min-width: 1024px) {
-  .mk-wrap-panel {
-    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
-  }
-}
-/*
- * A large window: the parcel in the middle of the page, how it looks on one
- * side and when and by whom it opens on the other, all on one screen.
- */
 @media (min-width: 1280px) {
   .mk-step[data-step="wrapping"] {
-    padding-top: 1rem;
-    padding-bottom: 4.1rem;
+    padding-top: 0.25rem;
+    padding-bottom: 3.5rem;
+  }
+  .mk-step[data-step="wrapping"] .mk-step-body > div {
+    margin-top: 1rem;
+  }
+  /*
+   * On a tall window the composition sits in the middle of the room between
+   * the heading and the bar of buttons, rather than high with felt below.
+   * (6.6rem: the top bar, and the space above and below the page.)
+   */
+  .mk-step[data-step="wrapping"] {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100svh - 6.6rem);
+  }
+  .mk-step[data-step="wrapping"] .mk-step-body {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  .mk-step[data-step="wrapping"] .mk-step-body > div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .mk-wrap-look .mk-swatch {
+    width: 3.1rem;
+    height: 3.75rem;
+  }
+  /* The date and the number sit beside their labels, with the note under both. */
+  .mk-wrap-rules .mk-field {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+    max-width: none;
+  }
+  .mk-wrap-rules .mk-field > label {
+    margin: 0;
+  }
+  .mk-wrap-rules .mk-field > p {
+    grid-column: 1 / -1;
   }
   .mk-wrap-panel {
     grid-template-columns: minmax(0, 21rem) minmax(0, 1fr) minmax(0, 23rem);
     grid-template-areas: "look parcel rules";
-    gap: 3rem;
-  }
-  .mk-wrap-rules fieldset + fieldset {
-    margin-top: 1.25rem;
-  }
-  .mk-wrap-parcel {
-    position: sticky;
-    top: 1.5rem;
-    grid-row: auto;
-    align-self: center;
-    padding: 0;
+    align-items: stretch;
+    gap: 2.5rem;
   }
   .mk-wrap-parcel .parcel-preview {
-    width: min(100%, 40rem, calc(100svh - 22rem));
+    width: min(100%, 36rem, calc(100svh - 20rem));
   }
 }
 

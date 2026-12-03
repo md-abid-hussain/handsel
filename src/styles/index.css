@@ -27,13 +27,14 @@
 
 /*
  * Page widths, one set for every screen. Each page's heading and content
- * start at the left edge of the same frame: --page-wide wide, centred, with
- * at least --page-gutter of felt either side. A single column of reading
- * sits at that edge, --page-read wide.
+ * start at the left edge of the same frame: --page-wide wide (76rem, growing
+ * a little on a very wide window), centred, with at least --page-gutter of
+ * felt either side. A single column of reading sits at that edge,
+ * --page-read wide.
  */
 :root {
   --page-gutter: 1.25rem;
-  --page-wide: 76rem;
+  --page-wide: clamp(76rem, 68vw, 88rem);
   --page-read: 40rem;
 }
 
