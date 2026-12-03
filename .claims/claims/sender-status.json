@@ -21,10 +21,10 @@
       "kind": "code",
       "path": "src/views/GiverView.tsx",
       "rev": 1,
-      "note": "sender page headline",
       "anchor": "return opened ? `${to} opened it` : `${to} hasn't opened it yet`;",
       "line": 111,
-      "block": "6a5c8ae5384d"
+      "block": "6a5c8ae5384d",
+      "note": "sender page headline"
     },
     {
       "id": "m2",
@@ -49,7 +49,15 @@
       "rev": 1,
       "anchor": "the sender's page says only \"hasn't opened it yet\" or \"opened it\"; \"is opening it now\" is gone.",
       "line": 17
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page.",
+      "line": 147
     }
   ],
-  "next": 5
+  "next": 6
 }

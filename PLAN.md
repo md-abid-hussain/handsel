@@ -104,7 +104,7 @@ A no-drag "Open it for me" path exists for keyboard and reduced motion.
 
 - Before opening: who it is for, the link to send (copy, QR, open here, and share buttons: WhatsApp, email, the phone's share sheet).
 - After: opened or not, which coupons were redeemed, whether a ticket was revealed, reactions (one per person) and notes. Replies play again each time the sender opens the page.
-- The open limit, if set, and "Kept for 30 days, or delete everything now": the sender can delete the gift at any time (from the browser that made it, which holds its owner key).
+- The open limit, if set, and "Kept for 30 days, or delete this gift now": the sender can delete the gift at any time (from the browser that made it, which holds its owner key).
 - Built from the gift's stored state plus the room's event log, and updates live over the socket while open.
 
 ### 3.4 Gifts you've sent — `/sent`

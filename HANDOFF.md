@@ -40,7 +40,6 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 **Open with the owner**
 - Whether to carry on the two stopped sessions.
-- The sender's page still shows "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`), against the decision in section 7. Since removed (owner, Dec 3 evening).
 - Known limit he may care about: a first name that is also an ordinary word ("Hope", "Will") is taken as the name when it appears in a sign-off.
 
 **Practical**
@@ -147,7 +146,7 @@ From the verification pass and the audit. Suggested owner in brackets.
 
 - A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page. The sender's page shows pending or opened, and what comes back.
 - No login or accounts. The link is the key. A sender's gifts are listed in their browser (`/sent`), and a four-word code made on the first gift brings the list back on another device.
-- A sender can delete a gift, its photos and voice note and everything that came back, at any time; "Delete everything now" too.
+- A sender can delete a gift, its photos and voice note and everything that came back, at any time; "Delete everything now" on Gifts you've sent deletes them all and forgets the code.
 - Gifts, replies and sender lists are kept 30 days (`GIFT_LIMITS.keepDays`).
 - Anyone with the link can open a gift, unless the sender lets in only the first 1, 2, 3, 5 or 10 browsers (optional, off by default).
 - One reaction per person; replies replay each time the sender opens their page.
