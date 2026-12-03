@@ -464,6 +464,10 @@ export class ParcelScene {
   private readonly tagString: THREE.Mesh;
   private readonly backdropWatch: MutationObserver;
   private stringKey = "";
+  /** A picture taller than it is wide (a phone held upright): the dropped tag goes in front of the box. */
+  private narrow = false;
+  /** A pointer pressed beside the parcel while tearing: its stroke starts when it reaches the paper. */
+  private reaching: number | null = null;
   /** Small torn bits, one mesh; their state is position, velocity, spin, age (-1 = free). */
   private readonly bits: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
   /** The outline every bit is cut to, flat in x–z, unit size. */
@@ -1219,6 +1223,7 @@ export class ParcelScene {
 
   setMode(mode: PointerMode) {
     this.mode = mode;
+    if (mode !== "paper") this.reaching = null;
     this.renderer.domElement.style.cursor = mode === "none" ? "default" : "grab";
     if (mode !== "paper" && this.stroke) this.endStroke();
   }
@@ -1524,7 +1529,16 @@ export class ParcelScene {
     }
     this.ribbon.visible = ribbon.visible;
     const tagHome = this.tagMesh.userData.home as THREE.Vector3;
-    this.tagMesh.position.set(tagHome.x + ribbon.tag[0], tagHome.y + ribbon.tag[1], tagHome.z + ribbon.tag[2]);
+    const [tagX, tagY, tagZ] = ribbon.tag;
+    if (this.narrow) {
+      // On a tall, narrow screen the side of the box is the edge of the
+      // picture: the tag slides off the front edge instead (forward first,
+      // so it clears the box before it drops) and lies in front of it.
+      const along = Math.min(1, Math.abs(tagZ) / 0.2 / 0.22);
+      this.tagMesh.position.set(tagHome.x + tagX * 0.3, tagHome.y + tagY, tagHome.z + 0.34 * along);
+    } else {
+      this.tagMesh.position.set(tagHome.x + tagX, tagHome.y + tagY, tagHome.z + tagZ);
+    }
     this.tagMesh.rotation.z = -0.16 + ribbon.tagSpin;
 
     const paper = paperAt(pose.paper);
@@ -1820,6 +1834,11 @@ export class ParcelScene {
     if (w === 0 || h === 0) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    const narrow = w / h < 0.9;
+    if (narrow !== this.narrow) {
+      this.narrow = narrow;
+      this.applyPose(this.pose);
+    }
     const [x, y] = this.frameShift;
     if (x || y) this.camera.setViewOffset(w, h, -x * w, y * h, w, h);
     else this.camera.clearViewOffset();
@@ -1880,14 +1899,24 @@ export class ParcelScene {
       canvas.style.cursor = "grabbing";
     } else if (this.mode === "paper" && !this.stroke) {
       const point = this.paperPoint(event);
-      if (!point) return;
       this.capture(event.pointerId);
-      canvas.style.cursor = "grabbing";
-      const id = this.nextStrokeId++;
-      this.stroke = { id, pointerId: event.pointerId, pts: [point[0], point[1]], lens: [0], fed: 0, lastTime: performance.now() };
-      this.options.callbacks.onTearFront(id, [point[0], point[1]]);
+      // A swipe that starts beside the parcel tears from the edge it crosses
+      // onto (on a phone the parcel is small and swipes are long).
+      if (!point) {
+        this.reaching = event.pointerId;
+        return;
+      }
+      this.beginStroke(event.pointerId, point);
     }
   };
+
+  private beginStroke(pointerId: number, point: [number, number]) {
+    this.reaching = null;
+    this.renderer.domElement.style.cursor = "grabbing";
+    const id = this.nextStrokeId++;
+    this.stroke = { id, pointerId, pts: [point[0], point[1]], lens: [0], fed: 0, lastTime: performance.now() };
+    this.options.callbacks.onTearFront(id, [point[0], point[1]]);
+  }
 
   private readonly onPointerMove = (event: PointerEvent) => {
     if (this.pull && event.pointerId === this.pull.pointerId) {
@@ -1901,6 +1930,16 @@ export class ParcelScene {
       this.bow.scale.set(1 - 0.3 * give, 1 - 0.18 * give, 1);
       return;
     }
+    if (this.reaching === event.pointerId && !this.stroke) {
+      if (this.mode !== "paper") {
+        this.reaching = null;
+        return;
+      }
+      const point = this.paperPoint(event);
+      if (!point) return;
+      this.beginStroke(event.pointerId, point);
+      return;
+    }
     const stroke = this.stroke;
     if (!stroke || event.pointerId !== stroke.pointerId) return;
     const events = event.getCoalescedEvents?.() ?? [];
@@ -1908,18 +1947,14 @@ export class ParcelScene {
     for (const e of events.length ? events : [event]) {
       const point = this.paperPoint(e);
       if (!point) {
-        // Dragged off the edge of the parcel: the strip rips free.
-        this.endStroke();
+        // Dragged off the edge of the parcel: the tear runs out to the edge
+        // where the finger left, and the strip rips free.
+        const edge = this.edgePoint(e);
+        if (edge) this.appendPoint(stroke, edge);
+        this.ripStroke();
         return;
       }
-      const n = stroke.pts.length;
-      const du = point[0] - (stroke.pts[n - 2] ?? 0);
-      const dv = (point[1] - (stroke.pts[n - 1] ?? 0)) * (D / W);
-      const step = Math.hypot(du, dv);
-      if (step < MIN_MOVE) continue;
-      stroke.pts.push(point[0], point[1]);
-      stroke.lens.push((stroke.lens[stroke.lens.length - 1] ?? 0) + step);
-      advanced = true;
+      if (this.appendPoint(stroke, point)) advanced = true;
     }
     if (!advanced) return;
 
@@ -1933,6 +1968,9 @@ export class ParcelScene {
     }
     if (fresh.length) {
       this.options.callbacks.onTearFront(stroke.id, fresh);
+      // That may have been the tear that opens it: the stroke is over, and
+      // its strip must not be shaped and shown again over the opening box.
+      if (this.stroke !== stroke) return;
       // Now and then the tear flicks a little bit of paper up from its edge.
       this.untilBit -= (fresh.length / 2) * FEED_STEP;
       if (this.untilBit <= 0) {
@@ -1959,6 +1997,7 @@ export class ParcelScene {
 
   private readonly onPointerUp = (event: PointerEvent) => {
     const canvas = this.renderer.domElement;
+    if (this.reaching === event.pointerId) this.reaching = null;
     if (this.pull && event.pointerId === this.pull.pointerId) {
       const moved = this.pull.moved;
       this.pull = null;
@@ -1979,9 +2018,54 @@ export class ParcelScene {
     }
     if (this.stroke && event.pointerId === this.stroke.pointerId) {
       canvas.style.cursor = "grab";
-      this.endStroke();
+      this.ripStroke();
     }
   };
+
+  /** Adds a point to the stroke's path unless it is too close to the last; true if added. */
+  private appendPoint(stroke: Stroke, point: [number, number]): boolean {
+    const n = stroke.pts.length;
+    const du = point[0] - (stroke.pts[n - 2] ?? 0);
+    const dv = (point[1] - (stroke.pts[n - 1] ?? 0)) * (D / W);
+    const step = Math.hypot(du, dv);
+    if (step < MIN_MOVE) return false;
+    stroke.pts.push(point[0], point[1]);
+    stroke.lens.push((stroke.lens[stroke.lens.length - 1] ?? 0) + step);
+    return true;
+  }
+
+  /**
+   * Where a pointer that has left the parcel crosses the plane of its top,
+   * pulled back onto the paper's edge: the last point a drag off the side tore to.
+   */
+  private edgePoint(event: PointerEvent): [number, number] | null {
+    const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(H + 0.003));
+    const hit = this.ray(event).ray.intersectPlane(plane, new THREE.Vector3());
+    if (!hit) return null;
+    const u = Math.min(1, Math.max(0, hit.x / TOP_W + 0.5));
+    const v = Math.min(1, Math.max(0, hit.z / TOP_D + 0.5));
+    return [u, v];
+  }
+
+  /**
+   * The finger lets go (or leaves the paper): the strip it was pulling rips
+   * all the way to where the finger was, then comes away. Every stroke tears
+   * its whole length, so a phone, where a drag soon reaches the parcel's
+   * edge, needs no more strokes than a big screen.
+   */
+  private ripStroke() {
+    const stroke = this.stroke;
+    if (!stroke) return;
+    const total = stroke.lens[stroke.lens.length - 1] ?? 0;
+    const rest: number[] = [];
+    while (stroke.fed + FEED_STEP <= total) {
+      stroke.fed += FEED_STEP;
+      const p = this.pointAt(stroke, stroke.fed);
+      rest.push(p[0], p[1]);
+    }
+    if (rest.length && this.pose.paper === 0) this.options.callbacks.onTearFront(stroke.id, rest);
+    this.endStroke();
+  }
 
   private pointAt(stroke: Stroke, arc: number): [number, number] {
     const { pts, lens } = stroke;
