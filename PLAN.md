@@ -203,7 +203,14 @@ Several sessions share this one folder; each edits only its own paths. Nobody bu
 
 The lead (this main session): contracts, the 3D scene, coordination, commits, rules audit, final verification, deploys.
 
-New sessions from now on start in their own git worktree and branch. The four above share the main folder because they began before the first commit and test against one shared dev server.
+| landing-page | `local_e22b7232-75aa-434b-889f-445851feefb9` | Opus 5.5, high | Idle. Done: the landing page and a scene that runs both ways; merged as pull request 1 |
+
+**Keeping everyone on the same commit**
+- `main` on GitHub is the one line of work. Work from a session in its own worktree lands through a pull request, merged on GitHub, and the main folder is then pulled up to it.
+- A new session starts from the latest `main`.
+- Before an idle worktree session is given more work, its branch is first brought up to the latest `main`.
+- The sessions that share the main folder are on the same files by definition; the lead commits their paths as they hand back, so nothing sits uncommitted between briefs.
+- One dev server per copy of the code: `localhost:5273` is the main folder. A worktree session runs its own on another port only while it works, and it should be stopped after its branch is merged.
 
 ## 11. State of things (Dec 3, midday)
 
