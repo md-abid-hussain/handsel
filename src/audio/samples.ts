@@ -11,10 +11,10 @@
 
 /** The four recorded tears the granular player draws from. */
 export const TEAR_FILES = ["tear-1", "tear-2", "tear-3", "tear-4"] as const;
-export const SAMPLE_NAMES = [...TEAR_FILES, "rip", "ribbon", "lid", "tissue", "pop", "shimmer", "room"] as const;
+export const SAMPLE_NAMES = [...TEAR_FILES, "rip", "ribbon", "lid", "tissue", "pop", "shimmer"] as const;
 export type SampleName = (typeof SAMPLE_NAMES)[number];
-/** Loaded straight after unlock. The room bed is only fetched if it is asked for. */
-export const CORE_SAMPLES: readonly SampleName[] = SAMPLE_NAMES.filter((n) => n !== "room");
+/** Loaded straight after unlock: every recording. */
+export const CORE_SAMPLES: readonly SampleName[] = SAMPLE_NAMES;
 
 /** Longest stretch of a recording one tear grain can use (its length times its pitch). */
 export const TEAR_GRAIN_SPAN = 0.15;

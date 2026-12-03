@@ -5,7 +5,6 @@
  * Loading starts with the first unlock and never holds anything up; before
  * unlock, while muted and without Web Audio every call is a silent no-op.
  */
-import { createBed } from "./bed";
 import type { PaperSfx } from "./contract";
 import { audibleEngine, currentEngine, onEngine, reportOnce } from "./engine";
 import { SHOTS, type ShotName, playShot } from "./foley";
@@ -19,11 +18,6 @@ export interface FoleySfx extends PaperSfx {
   tissue(): void;
   /** A soft, airy shimmer for the moment the box opens. About 1.7 s; no fallback, so silent until loaded. */
   shimmer(): void;
-  /**
-   * Fades a very quiet room-and-fire bed in (true) or out (false). Off by
-   * default; its 105 KB file is only fetched the first time it is turned on.
-   */
-  ambience(on: boolean): void;
   /** Resolves once every recording asked for so far has loaded or failed. Never rejects. */
   whenLoaded(): Promise<void>;
 }
@@ -44,8 +38,6 @@ export function createPaperSfx(options: PaperSfxOptions = {}): FoleySfx {
   const synth = createSynthPaperSfx();
   const bank = createSampleBank(options.loader, options.baseUrl);
   const granulator = createTearGranulator();
-  const bed = createBed();
-  let wantBed = false;
   let tears: Sample[] = [];
   let tearsVersion = -1;
   let crowd = 0;
@@ -61,7 +53,6 @@ export function createPaperSfx(options: PaperSfxOptions = {}): FoleySfx {
 
   onEngine((e) => {
     void bank.load(CORE_SAMPLES, e.ctx);
-    if (wantBed) syncBed();
   });
 
   function readyTears(): Sample[] {
@@ -83,18 +74,6 @@ export function createPaperSfx(options: PaperSfxOptions = {}): FoleySfx {
     });
   }
 
-  function syncBed(): void {
-    if (!wantBed) {
-      bed.stop();
-      return;
-    }
-    // Not yet unlocked: the onEngine listener comes back here.
-    const e = currentEngine();
-    if (!e) return;
-    const room = bank.get("room");
-    if (room) bed.start(e, room);
-    else if (bank.state("room") === "idle") void bank.load(["room"], e.ctx).then(() => guard(syncBed));
-  }
 
   return {
     tear(intensity) {
@@ -125,12 +104,6 @@ export function createPaperSfx(options: PaperSfxOptions = {}): FoleySfx {
         crowd = crowd * Math.exp(-gap / POP_CROWD_TIME) + 1;
         lastPop = now;
         shot("pop", undefined, 1 / Math.sqrt(crowd), Math.random() * POP_SPREAD);
-      });
-    },
-    ambience(on) {
-      guard(() => {
-        wantBed = Boolean(on);
-        syncBed();
       });
     },
     whenLoaded: () => bank.settled(),

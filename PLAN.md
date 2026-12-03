@@ -284,7 +284,7 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 **No longer needed**
 - Music-box object and its crank (retired; code stays for old gifts).
 - Live watching, cursors and the stroke log (strokes are not sent).
-- The room-tone sound bed (leave off).
+- The room-tone sound bed: its file and code were removed on Dec 3 (it was never turned on).
 
 ## 12. What is next
 
