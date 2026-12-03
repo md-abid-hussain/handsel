@@ -2,7 +2,7 @@
 
 Checker session `flow-check`, against `http://localhost:5273` (main folder). Started on `74c57f0`; from 15:39 the server ran `7d81817`, from ~15:51 `43d3b4e`. No source changed. The dev server was down twice during the run (≈15:50–15:51 and from ≈15:56), restarted by other sessions.
 
-Status: **in progress** (written as I go).
+Status: **complete** (16:15). Run at 1440×900 and 375×812, with checks at 360×740 and 768×1024.
 
 Photos used (real photographs, CC0 on Wikimedia Commons, kept in the scratch folder, not committed):
 - `Portrait_of_a_labrador_retriever.jpg`: 6240×4160 landscape, 10.7 MB (the large file).
@@ -27,21 +27,27 @@ No blockers found: every flow completes. Screenshot names below are in the scree
 | 7 | Should fix | Make steps, look-over, sender's page | 1440 | Wide screens are poorly used: steps 1/4/6 are a narrow centred column while 2/3/5/7 hug the left, so content jumps sideways between steps; photos, look-over and sender's page leave 40–60 % of the width empty; the live 3D parcel on the wrapping step is a ~250 px box with its own lighter rectangle. | Walk the make flow at 1440×900 (`10-`, `11-`, `13-`, `23-`, `25-`, `27-`). | `src/make/*`, `src/views/GiverView.tsx`, `src/make/StepsFinish.tsx` |
 | 8 | Should fix | Recipient, coupons and note | all | Keyboard focus falls to `<body>` after pressing Redeem and after "Send note". | Tab to Redeem or Send note, press Enter, then Tab. | `src/gift/objects/` (coupons), `src/views/OpenView.tsx` (reply panel) |
 | 9 | Should fix | Draft quality | — | The drafted letter added a feeling the sender did not give ("got me through plenty of things I never say out loud"), and the promises heading came back as "Sam's Toast-Saving Promises" (reads as Sam's promises; odd title case). Length was fine (64 words, not cut). | Draft for Sam with the description in the notes below. | `netlify/server/gifts/prompts.ts` |
-| 10 | Small | Opening, 1440×900 | 1440 | After the box opens only the letter and half the photos are in view; nothing hints that the rest is below. | Open a gift at 1440×900. | `src/views/OpenView.tsx` |
-| 11 | Small | Make, step 1 | all | Character count on the tag ("3 / 24") is tiny and faint brown on brown. | Type a name. | `src/make/` |
-| 12 | Small | Make, step 3 Photos | all | At 4 of 4 the button still reads "Add more" (dimmed); captions all share the accessible name "Write a line on it"; portrait photos are cropped to landscape in the make step too. | Add 4 photos. | `src/make/` (photos step) |
-| 13 | Small | Make, wrapping | all | Until a ribbon is picked by hand, changing the paper silently changes the ribbon. Navy ribbon swatch nearly invisible on Midnight. | Pick Candy stripes before any ribbon. | `src/make/` (wrap step) |
-| 14 | Small | Look-over | all | The letter preview stops after the first paragraph with no fade or "…". | Write a two-paragraph letter. | `src/make/StepsFinish.tsx` |
-| 15 | Small | Coupons | all | The "Redeemed" stamp covers the coupon's words; header says "Tear one off" but the button says "Redeem". | Redeem a coupon (`43-…`). | `src/gift/objects/` (coupons) |
-| 16 | Small | Reply panel | all | Reactions give no "sent" text and nothing is announced to screen readers; after a reload the recipient no longer sees the note they sent. | Press Love; reload. | `src/views/OpenView.tsx` |
-| 17 | Small | Sender's page | all | No times on activity entries; reaction names look like buttons but do nothing; on arrival focus is on `<body>`; page uses Evergreen whatever table was chosen. | Open `/w/<id>`. | `src/views/GiverView.tsx` |
-| 18 | Small | Draft failure copy | all | When the server cannot be reached at all, the message says "The connection dropped before the draft was finished" (it never started). | Press Draft with the server stopped. | `src/make/` (draft) |
-| 19 | Small | Draft wait | all | For ~5 s after "Replace it" the letter sheet is empty apart from a pen icon. | Press Draft. | `src/make/` (letter step) |
-| 20 | Small | Time lock copy, unknown path | all | Locked page says "Thursday, December 3 at 3:56 PM" on the day itself (could be "today at"); any unknown path (`/something-else`) says "no gift at this address … ask whoever sent it". | Visit those. | `src/views/OpenView.tsx`, `src/App.tsx` |
-| 21 | Small | Photos in hand | all | Left/Right arrow keys don't flip photos; at 4 of 4 "Next" is dimmed but not disabled. | Pick up photos, press →. | `src/gift/objects/` (photos) |
-| 22 | Small | 360 px header | 360 | "Sound on" text is 4 px wider than its pill. | 360×740, any page. | `src/ui/` (header) |
+| 10 | Should fix | Recipient, after the ribbon | 375 | The tag slides to the right edge and is cut off ("for Ami… / from Sa…") for the rest of the tear and the opening. | Open a gift at 375×812, pull the ribbon (`91-open-ribbon-off-tag-clipped-375.jpg`). | `src/parcel3d/scene.ts` (tag position / camera framing on narrow screens) |
+| 11 | Should fix | Recipient, tearing | 375 | Tearing is slow on a phone: each finger-length drag tears a short strip; 11 strokes left the top about a third torn and still closed (about 7 at 1440). | Tear by hand at 375×812 (`92-open-tearing-11-strokes-375.jpg`). | `src/tear/` (strip length / ~42 % threshold) |
+| 12 | Small | Opening, 1440×900 | 1440 | After the box opens only the letter and half the photos are in view; nothing hints that the rest is below. | Open a gift at 1440×900. | `src/views/OpenView.tsx` |
+| 13 | Small | Make, step 1 | all | Character count on the tag ("3 / 24") is tiny and faint brown on brown. | Type a name. | `src/make/` |
+| 14 | Small | Make, step 3 Photos | all | At 4 of 4 the button still reads "Add more" (dimmed); captions all share the accessible name "Write a line on it"; portrait photos are cropped to landscape in the make step too. | Add 4 photos. | `src/make/` (photos step) |
+| 15 | Small | Make, wrapping | all | Until a ribbon is picked by hand, changing the paper silently changes the ribbon. Navy ribbon swatch nearly invisible on Midnight. | Pick Candy stripes before any ribbon. | `src/make/` (wrap step) |
+| 16 | Small | Look-over | all | The letter preview stops after the first paragraph with no fade or "…". | Write a two-paragraph letter. | `src/make/StepsFinish.tsx` |
+| 17 | Small | Coupons | all | The "Redeemed" stamp covers the coupon's words; header says "Tear one off" but the button says "Redeem". | Redeem a coupon (`43-…`). | `src/gift/objects/` (coupons) |
+| 18 | Small | Reply panel | all | Reactions give no "sent" text and nothing is announced to screen readers; after a reload the recipient no longer sees the note they sent. | Press Love; reload. | `src/views/OpenView.tsx` |
+| 19 | Small | Sender's page | all | No times on activity entries; reaction names look like buttons but do nothing; on arrival focus is on `<body>`; page uses Evergreen whatever table was chosen. | Open `/w/<id>`. | `src/views/GiverView.tsx` |
+| 20 | Small | Draft failure copy | all | When the server cannot be reached at all, the message says "The connection dropped before the draft was finished" (it never started). | Press Draft with the server stopped. | `src/make/` (draft) |
+| 21 | Small | Draft wait | all | For ~5 s after "Replace it" the letter sheet is empty apart from a pen icon. | Press Draft. | `src/make/` (letter step) |
+| 22 | Small | Time lock copy, unknown path | all | Locked page says "Thursday, December 3 at 3:56 PM" on the day itself (could be "today at"); any unknown path (`/something-else`) says "no gift at this address … ask whoever sent it". | Visit those. | `src/views/OpenView.tsx`, `src/App.tsx` |
+| 23 | Small | Photos in hand | all | Left/Right arrow keys don't flip photos; at 4 of 4 "Next" is dimmed but not disabled. | Pick up photos, press →. | `src/gift/objects/` (photos) |
+| 24 | Small | 360 px header | 360 | "Sound on" text is 4 px wider than its pill. | 360×740, any page. | `src/ui/` (header) |
+| 25 | Small | Make, photos | 375 | Earlier / Later / Remove under each print are 38–55 × 41 px with no extended hit area (under 44 px). | Add photos at 375. | `src/make/` (photos step) |
+| 26 | Small | Letter step vs letter received | all | An empty sign-off shows a grey script "Love," placeholder on the letter step, so the sender sees "Love, Sam", but the recipient's letter ends with just "Sam". | Leave the sign-off empty, compare the letter step with the opened letter. | `src/make/` (letter step) |
 
-### Running notes (raw, ranked into the table at the end)
+Totals: **0 blockers, 11 should fix, 15 small.**
+
+### Notes, in the order checked
 
 - Make step 1, 1440: the form is a ~420 px column starting left of centre; the right 60% of the window is empty felt, and the Next button in the bottom bar sits under the empty area, not under the column (`10-make1-names-1440.jpg`).
 - Make step 1: the "3 / 24" character count on the tag is tiny and very faint brown on brown.
@@ -117,12 +123,67 @@ No blockers found: every flow completes. Screenshot names below are in the scree
 
 - **Blank page when a page's code cannot load.** With the server down, pressing "Wrap a gift back" on an already-open gift changed the address to `/make` and left a completely empty page: `Uncaught TypeError: Failed to fetch dynamically imported module …/src/make/index.ts`, no message, no retry. The four pages are `lazy()` imports in `src/App.tsx:7-10` with no error boundary. On the real site the same happens to anyone holding a page open across a deploy (old chunk names gone) or on a flaky phone connection: they press "Make a gift" / "Wrap a gift back" / "Open it here" and get a blank screen. Should fix: an error boundary around the `Suspense` that says "Couldn't load this page" with a reload button.
 
+- **Server restart (lead confirmed, ≈15:56–16:01; main now `823227e`).** Pages open across it: the recipient page (`/g/6nveep9nbd`) showed "Reconnecting. Keep going, nothing is lost."; the time-locked page that tried to open at 15:56 showed "The gift didn't load / Check your connection, then try again / Try again"; both came back by themselves when the server returned (Vite reloaded them). The blank `/make` page (finding 3) also came back after the reload. The blank screen is still worth fixing: the cause here was the restart, but on the real site the same unhandled chunk-load error follows a deploy.
+- Draft notes above are from the prompt before `823227e` (which changes how drafts are written); the quality findings may already be out of date.
+- **Time lock, repeated after the restart** with gift `jtbkb2fx67` (made by `POST /api/gifts`, opens 16:04:00): the locked page loaded at 16:02:13, stayed locked, and at 16:04:05 turned into the wrapped parcel ("A gift for Noor, from Flow check / Pull the ribbon") **by itself, in the same page, without a reload**. Boughs paper, Cranberry ribbon, Oak table all right (`62-timelock-opened-by-itself-1440.jpg`). Fine.
+- Keyboard, wrapped parcel (`ec84e3rquu`): Tab goes logo → Sound → "Pull the ribbon" (now a visible pill with the gold outline, not hidden under the canvas: the known problem is fixed) → "Open it for me". Enter on "Open it for me" opens the box, and focus lands on the first object ("Letter from Amira. Pick it up"). Fine.
+- Phone 375, make: step 1 (with the "Your gift for Amira is wrapped. See if it's been opened" banner from an earlier gift), letter, photos (3 uploaded), promises: no sideways scroll, nothing clipped. Small: the photo print buttons Earlier / Later / Remove are 38–55 × 41 px with no extended hit area (under 44 px).
+
+- Phone 375, make (cont.): tickets (the "Admit one" stub takes ~55 px but fields stay usable), wrapping (live parcel shown large and centred — better than at 1440, though its canvas still has a visible lighter square), look-over. No sideways scroll anywhere. Sent as `4gb82kapcs`.
+- Look-over and recipient: with the sign-off left empty, the letter ends with just "Sam", but on the letter step the empty sign-off shows a grey script "Love," placeholder that reads like part of the letter. The sender sees "Love, Sam" while writing and the recipient gets "Sam". Small.
+- **Packing at 375 (foreground tab, ~0.3 s between frames):** things drop in, the tissue folds over, the tag appears beside the box — and then the sender's page. Again no lid, no paper, no ribbon (`87-packing-375-b-last-frame.jpg`). Confirms finding 1.
+- Sender's page at 375 before opening: QR, Copy, "Open it here", "Make another gift" all fit; fine (`88-sender-before-375.jpg`).
+- Recipient at 375 (`/g/4gb82kapcs`): wrapped parcel right (Confetti, Cranberry, tag). Pulling the ribbon by drag works. **After the ribbon comes off, the tag slides to the right edge and is cut off by the screen ("for Ami…/from Sa…") through tearing and opening** (`91-open-ribbon-off-tag-clipped-375.jpg`). Should fix (small screen only).
+- **Tearing at 375 is slow:** each finger-length drag (≈380 px) tears only a short strip; after 11 strokes about a third of the top was torn and it had not come away (`92-open-tearing-11-strokes-375.jpg`). At 1440 it took ~7. On a real phone this may feel like work rather than play. Should fix (tune the threshold or strip length for small screens), or at least the hint could say "keep tearing".
+- "Open it for me" at 375: finishes the tear, sides fall, box opens, objects appear; no dark lump this time. Fine (`94-open-done-375.jpg`).
+- Photos in hand at 375: same square crop (`95-open-photo-portrait-cropped-375.jpg`); a photo with no caption leaves a blank white band; the print in hand is barely larger than on the table.
+
+- **Keyboard only, make flow at 1440** (fresh gift in a second tab): each step puts focus on its heading; Tab then goes through the fields in visual order (For → From → Next; letter → sign-off → "few words" → Draft it for me → Back → Next; photos: Choose photos → Back → Skip this; wrapping: Paper, Ribbon, Table and Tune as radio groups that move with the arrow keys and update the live parcel, then Play the tune, then the open-when radios). Every stop had a visible gold ring, nothing was hidden under the bottom bar or off-screen, and Back/Forward and pressing the logo mid-flow lost nothing. "Underline this" is skipped while nothing is selected (right). Earlier in the run: Add a promise / remove a promise / add a ticket / the refused recording all put focus somewhere sensible.
+
 ## Checked and fine
+
+(Details for each are in the notes above.)
+
+- Names, letter typing, hand underline (draws correctly for the recipient across two lines), sign-off without a repeated name.
+- Four real photos at once, including 10.7 MB / 6240×4160: resized in the browser to 1600 px long edge, served at 196–321 KB each; captions; reorder (focus follows); remove (announced) and re-add.
+- Refresh and Back/Forward mid-flow, a reload after the server restart, and pressing the logo mid-flow: nothing lost.
+- Voice step with no microphone: clear refusal, focus to the message, privacy wording.
+- Promises add/remove with focus kept; tickets (scratch and question); the answer is not stored in the gift.
+- Wrapping pickers (all papers, ribbons, tables) update the live parcel; arrow keys work.
+- Look-over copy and privacy wording; "Nothing you wrote was sent to an AI" only when true.
+- Save, sender's page, QR, "Open it here".
+- Recipient: right paper, ribbon, table and tag; ribbon pull and tear by drag; "Open it for me" by mouse and by keyboard; letter, photos, scratch ticket, question ticket (wrong then right, case-insensitive), coupon redeem, four reactions, a note — each reached the sender's page live without a reload.
+- Reload of both pages: state kept; the gift does not unwrap again.
+- "Wrap a gift back" carries the names swapped.
+- Time lock: the locked page and the API hide everything; it opens by itself at the time, without a reload.
+- Missing and malformed addresses on `/g/` and `/w/`.
+- Keyboard: visible focus everywhere checked; dialog focus trap, Escape, focus return; "Pull the ribbon" focusable and visible.
+- No sideways scrolling at 375, 360, 768 or 1440 on any screen checked.
+- Pages open across the server restart showed "Reconnecting…" and recovered by themselves.
 
 ## Could not check, and why
 
+- **Recording a voice note**: the browser pane blocks the microphone. Only the refused state was seen; playback was not tested this run.
+- **Sound**: no audio reaches me; the tune, rip and music box were not heard.
+- **The packing animation's later stages**: never visible, because the page moves on first (finding 1), so I cannot say whether the lid, paper and ribbon look right.
+- **Smoothness of motion**: the app window was not in front for most of the run, so the pane may have been throttled. I judged end states and sampled frames, not frame rate. The first frame after every navigation was empty felt (entrance fade or dev-mode module loading; first contentful paint measured at 84 ms) — not judged.
+- **"Draft it again"**: not pressed (two-press limit; press 1 hit the server while it was down and never reached the model). Draft quality was judged on the prompt *before* `823227e`, which changed drafting after my draft.
+- **Real phone and touch**: phone sizes were emulated in a desktop browser with mouse drags, not a touchscreen.
+- **The landing page**: quick look only, as asked (another session owns it). At 1440 and 375 it renders, the parcel and story sections are in place, no sideways scroll. On the phone, part-way through the scroll, the sample letter dissolves into a blank white strip under the pinned box (by design, but it reads as empty) (`06-landing-375-letter-dissolve.jpg`).
+- **Some 1440 screenshots after 15:40**: the tool cropped background-tab screenshots at display scale 1.5; I worked round it (see the testing note), so a few desktop shots draw the bottom bar in the wrong place — my artifact, not the app's.
+
 ## Test gifts created
+
+All left in place on the local server:
+
+- `6nveep9nbd` — Sam → Amira: letter with underline, 4 photos, 3 promises (1 redeemed), 2 tickets (scratch; question "What did the dog steal at the beach?", answer "sandal"), all four reactions and a note. Night stars / Marigold / Midnight.
+- `ec84e3rquu` — Amira → Sam (wrap back), drafted letter and promises, time-locked to 15:56, then opened with "Open it for me" by keyboard.
+- `jtbkb2fx67` — Flow check → Noor, made by `POST /api/gifts`, time-locked to 16:04, opened by itself; still wrapped.
+- `4gb82kapcs` — Sam → Amira, made at 375: short letter, 3 photos; opened at 375 (tear by hand, then "Open it for me").
 
 ## Screenshots
 
-Saved outside the repo in `C:\Users\abid1\AppData\Local\Temp\claude\s\658082440358\scratchpad\shots\`.
+83 files, saved outside the repo (not committed) in:
+`C:\Users\abid1\AppData\Local\Temp\claude\s\658082440358\scratchpad\shots\`
+
+Names are numbered in run order: `0x` landing; `1x`–`2x` make at 1440; `3x`–`5x` recipient and sender at 1440; `5x`–`6x` draft, packing and time lock; `7x` after opening at 375, 360 and 768; `8x` make at 375; `9x` recipient at 375. Each problem in the table names its screenshot.
