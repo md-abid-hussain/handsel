@@ -18,6 +18,7 @@ import { browserMarks, revealKey } from "./logic/marks";
 import { linkHost, safeHttpsUrl } from "./logic/paper";
 import type { Revealed } from "./logic/reveals";
 import { sessionReveals } from "./logic/reveals";
+import { getClientId } from "../../live";
 import { browserFetch } from "./logic/server";
 import { type UnlockView, type Unlocker, createUnlocker } from "./logic/unlock";
 import type { GiftObjectEventHandler, ObjectProps } from "./types";
@@ -145,6 +146,7 @@ function useUnlocker(giftId: string, objectId: string, onEvent?: GiftObjectEvent
       giftId,
       objectId,
       memory: sessionReveals(),
+      clientId: getClientId(),
       onOpen: () => {
         sfx.pop();
         report.current?.({ objectId, kind: "reveal" });
@@ -173,6 +175,7 @@ function unlockMessage(view: UnlockView): string | null {
         ? "Couldn't reach the server. Check your connection and try again."
         : "Something went wrong on our side. Try again.";
     case "closed":
+      if (view.reason === "limit_reached") return "This gift has been opened by as many people as it allows, so this can't be opened here.";
       return view.reason === "locked" ? "This gift isn't ready to open yet." : "This ticket can't be opened any more.";
     default:
       return null;
