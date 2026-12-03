@@ -61,10 +61,15 @@ function giftBack(gift: Gift) {
 }
 
 /**
- * After the lid starts to lift, the confetti waits for the puff of sparks
- * from the box (the scene throws them at about a third of a second).
+ * How far the lid has come away when the confetti is thrown: it has lifted
+ * and is swinging back, so the mouth of the box is showing. Read from the
+ * scene, not a clock, so a slow device keeps the two together.
  */
-const CONFETTI_DELAY_MS = 320;
+const CONFETTI_AT_LID = 0.36;
+/** Without a 3D scene (the flat parcel), the same moment by the clock. */
+const CONFETTI_DELAY_MS = 480;
+/** Never later than this after the lid starts, whatever the scene says. */
+const CONFETTI_LATEST_MS = 2000;
 
 /**
  * Where the mouth of the box is on screen, and how wide it looks: from the
@@ -178,19 +183,25 @@ function Opening({ id, gift, state }: { id: string; gift: Gift; state: GiftState
   // Confetti as the lid comes off, only when the box is opened here and now:
   // a page that catches up with an opened gift goes straight to the contents
   // and never passes through the lid lifting.
-  const confettiTimer = useRef(0);
-  useEffect(() => () => window.clearTimeout(confettiTimer.current), []);
+  const confettiWatch = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(confettiWatch.current), []);
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (stage === "lifting") {
-      window.clearTimeout(confettiTimer.current);
-      confettiTimer.current = window.setTimeout(
-        () => {
-          const mouth = boxMouth(scene.current);
-          if (mouth) fx.current?.celebrate({ ...mouth, colors: openingPalette(look) });
-        },
-        reduce ? 0 : CONFETTI_DELAY_MS,
-      );
+      cancelAnimationFrame(confettiWatch.current);
+      const start = performance.now();
+      const watch = () => {
+        const live = scene.current;
+        const waited = performance.now() - start;
+        const due = live ? live.getPose().lid >= CONFETTI_AT_LID : reduce || waited >= CONFETTI_DELAY_MS;
+        if (!due && waited < CONFETTI_LATEST_MS) {
+          confettiWatch.current = requestAnimationFrame(watch);
+          return;
+        }
+        const mouth = boxMouth(live);
+        if (mouth) fx.current?.celebrate({ ...mouth, colors: openingPalette(look) });
+      };
+      watch();
     } else if (stage === "contents" && !reduce) {
       // The things are landing on the table: nothing may hang over them.
       fx.current?.settle(0.35);
