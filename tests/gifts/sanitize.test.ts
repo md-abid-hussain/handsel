@@ -304,6 +304,7 @@ describe("letter word limit", () => {
     const stream = new LetterStream();
     feed(stream, [body]);
     expect(stream.finish("Sam")?.body).toBe(body);
-    expect(LETTER_LENGTH.maxWords).toBeLessThan(LETTER_WORD_LIMIT * 0.8);
+    const promptMax = Number(/(\d+)$/.exec(LETTER_LENGTH.words)?.[1]);
+    expect(promptMax).toBeLessThan(LETTER_WORD_LIMIT * 0.8);
   });
 });

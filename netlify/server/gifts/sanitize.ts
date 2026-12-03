@@ -13,6 +13,7 @@ import {
   SCALES,
   Tune,
 } from "../../../shared/gift.ts";
+import type { Brief } from "./prompts.ts";
 import type { WrappingChoice } from "./templates.ts";
 
 /** Normalises line endings, drops control characters and zero-width marks, trims. */
@@ -117,6 +118,47 @@ export function checkWrapping(raw: unknown): Checked<WrappingChoice> {
   if (!parsed.data.suitable) return { kind: "declined" };
   const { paper, ribbon, melody } = parsed.data;
   return { kind: "ok", value: { paper, ribbon, melody } };
+}
+
+/* ---------- Brief ---------- */
+
+const BriefReply = z.object({
+  language: z.string(),
+  relationship: z.string(),
+  tone: z.string(),
+  facts: z.array(z.string()),
+});
+
+export const BRIEF_LIMITS = { language: 40, relationship: 60, tone: 60, fact: 160, facts: 10 } as const;
+
+/**
+ * The brief from a reply, cleaned and bounded, or null when there is none to
+ * use. A missing brief is not a failure: the letter and coupons are then
+ * written from the description alone.
+ */
+export function readBrief(raw: unknown): Brief | null {
+  const parsed = BriefReply.safeParse(raw);
+  if (!parsed.success) return null;
+  const short = (s: string, max: number) => clampWords(cleanLine(s), max) ?? "";
+  const language = short(parsed.data.language, BRIEF_LIMITS.language);
+  if (!language) return null;
+  const facts = parsed.data.facts
+    .map(cleanLine)
+    .filter((f) => f.length > 0 && f.length <= BRIEF_LIMITS.fact)
+    .slice(0, BRIEF_LIMITS.facts);
+  return {
+    language,
+    relationship: short(parsed.data.relationship, BRIEF_LIMITS.relationship),
+    tone: short(parsed.data.tone, BRIEF_LIMITS.tone) || "warm",
+    facts,
+  };
+}
+
+/** A brief on its own (the re-roll call): declines like the other steps, and needs a usable brief. */
+export function checkBrief(raw: unknown): Checked<Brief> {
+  if (typeof raw === "object" && raw !== null && (raw as { suitable?: unknown }).suitable === false) return { kind: "declined" };
+  const brief = readBrief(raw);
+  return brief ? { kind: "ok", value: brief } : { kind: "invalid", reason: "brief schema" };
 }
 
 /* ---------- Coupons ---------- */

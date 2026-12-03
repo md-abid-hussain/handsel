@@ -48,7 +48,25 @@ export function clientFromEnv(env: NodeJS.ProcessEnv = process.env): { client: M
   return { client: key ? createAnthropicClient(key) : null, model };
 }
 
-/** Shared request fields. Low effort: these are short, warm pieces of writing, and the giver is watching. */
+export type Effort = "low" | "medium" | "high";
+
+/**
+ * How hard the model thinks, per part. Reading the description and writing
+ * the letter and coupons are where care pays off (stating only what the giver
+ * wrote, in their tone), so they think more; the tune is mechanical. Thinking
+ * counts toward max_tokens, hence the room left below.
+ */
+export const STEP_EFFORT = {
+  brief: "high",
+  wrapping: "high",
+  letter: "high",
+  coupons: "high",
+  tune: "low",
+} as const satisfies Record<string, Effort>;
+
+const MAX_TOKENS = { json: 12_000, text: 12_000 } as const;
+
+/** Shared request fields. */
 function baseParams(model: string, prompt: string, maxTokens: number) {
   return {
     model,
@@ -67,11 +85,12 @@ export async function callJson(
   prompt: string,
   schema: Record<string, unknown>,
   signal: AbortSignal,
+  effort: Effort = "low",
 ): Promise<CallResult<unknown>> {
   const message = await client.messages.create(
     {
-      ...baseParams(model, prompt, 4000),
-      output_config: { effort: "low", format: { type: "json_schema", schema } },
+      ...baseParams(model, prompt, MAX_TOKENS.json),
+      output_config: { effort, format: { type: "json_schema", schema } },
     },
     { signal },
   );
@@ -96,10 +115,11 @@ export async function streamText(
   prompt: string,
   signal: AbortSignal,
   onText: (text: string) => boolean,
+  effort: Effort = "low",
 ): Promise<CallResult<null>> {
   const stop = new AbortController();
   const stream = client.messages.stream(
-    { ...baseParams(model, prompt, 3000), output_config: { effort: "low" } },
+    { ...baseParams(model, prompt, MAX_TOKENS.text), output_config: { effort } },
     { signal: AbortSignal.any([signal, stop.signal]) },
   );
   // Ask for the final message up front: an aborted stream with nothing

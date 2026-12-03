@@ -13,9 +13,10 @@ import { bodyLimit } from "hono/body-limit";
 import { GenerateRequest, RerollRequest, type GenerateEvent } from "../../../shared/gift.ts";
 import type { GiftsContext } from "./context.ts";
 import { json, MAX_BODY_BYTES, readBody, retryAfter } from "./http.ts";
-import { rerollProblem, runGenerate, runReroll, type JobSettings } from "./job.ts";
+import { BriefCache, rerollProblem, runGenerate, runReroll, type JobSettings } from "./job.ts";
 import { DailyCap, describeWait, WindowLimiter } from "./limits.ts";
 import type { ModelClient } from "./model.ts";
+import type { Brief } from "./prompts.ts";
 import { sseResponse, type StreamJob } from "./sse.ts";
 
 export interface MakeRouteOptions {
@@ -30,6 +31,8 @@ export interface MakeRouteOptions {
   pauseMs: number;
   deltaPauseMs: number;
   newObjectId: () => string;
+  /** Development only: sees each job's brief. */
+  onBrief?: (brief: Brief | null) => void;
 }
 
 export function registerMakeRoutes(app: Hono, ctx: GiftsContext, options: MakeRouteOptions): void {
@@ -37,6 +40,7 @@ export function registerMakeRoutes(app: Hono, ctx: GiftsContext, options: MakeRo
   const generateLimiter = new WindowLimiter(options.generateLimit.limit, options.generateLimit.windowMs);
   const rerollLimiter = new WindowLimiter(options.rerollLimit.limit, options.rerollLimit.windowMs);
   const dailyCap = new DailyCap(options.dailyCap);
+  const briefs = new BriefCache();
   const limitBody = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => json(c, { error: "too_large" }, 413) });
 
   /** Settings for one job; the daily cap decides whether it may use the model. */
@@ -51,6 +55,8 @@ export function registerMakeRoutes(app: Hono, ctx: GiftsContext, options: MakeRo
       pauseMs: options.pauseMs,
       deltaPauseMs: options.deltaPauseMs,
       newObjectId: options.newObjectId,
+      briefs,
+      onBrief: options.onBrief,
     };
   };
 
