@@ -1,0 +1,63 @@
+{
+  "id": "sender-status",
+  "desc": "The sender's page shows only whether the gift is not opened yet or opened, plus what came back; it does not show the opening as it happens.",
+  "keywords": [
+    "opening it now",
+    "hasn't opened it yet",
+    "opened it",
+    "live"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "The sender's page shows only whether the gift is not opened yet or opened, plus what came back; it does not show the opening as it happens.",
+      "at": "2026-12-03T13:28:02.478Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "src/views/GiverView.tsx",
+      "rev": 1,
+      "anchor": "return opened ? `${to} opened it` : `${to} hasn't opened it yet`;",
+      "line": 111,
+      "block": "6a5c8ae5384d",
+      "note": "sender page headline"
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: the sender's page says only \"hasn't opened it yet\" or \"opened it\"; the \"is opening it now\" headline was removed",
+      "line": 356
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- Dec 3: no live opening signal or tear progress on the sender's page; pending or opened, and replies, is enough.",
+      "line": 346
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "the sender's page says only \"hasn't opened it yet\" or \"opened it\"; \"is opening it now\" is gone.",
+      "line": 17
+    },
+    {
+      "id": "m5",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page.",
+      "line": 147
+    }
+  ],
+  "next": 6
+}

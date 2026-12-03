@@ -22,7 +22,7 @@
       "path": "src/views/GiverView.tsx",
       "rev": 1,
       "anchor": "Its photos, voice note and every reply go too, for you and for {to}.",
-      "line": 401,
+      "line": 398,
       "note": "sender's page: delete this gift"
     },
     {
@@ -31,7 +31,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "The gift, its photos and voice note, and everything that came back are deleted, and its",
-      "line": 573,
+      "line": 574,
       "note": "gifts you've sent: delete one"
     },
     {
@@ -40,7 +40,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "notes and replies, and forget your code? This can't be undone.",
-      "line": 254,
+      "line": 255,
       "note": "delete everything: question"
     },
     {
@@ -49,7 +49,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "{count > 0 || hasCode ? \", or you can delete everything now.\" : \".\"}",
-      "line": 247,
+      "line": 248,
       "block": "703f80c2a15b",
       "note": "sent page privacy line"
     },
@@ -59,7 +59,7 @@
       "path": "src/views/SentView.tsx",
       "rev": 1,
       "anchor": "Type it on another phone or computer to see and delete these gifts there. Anyone with it can.",
-      "line": 396,
+      "line": 397,
       "note": "code: works elsewhere"
     },
     {
@@ -104,8 +104,8 @@
       "kind": "text",
       "path": "HANDOFF.md",
       "rev": 1,
-      "anchor": "- A sender can delete a gift, its photos and voice note and everything that came back, at any time; \"Delete everything now\" too.",
-      "line": 150
+      "anchor": "- A sender can delete a gift, its photos and voice note and everything that came back, at any time; \"Delete everything now\" on Gifts you've sent deletes them all and forgets the code.",
+      "line": 149
     },
     {
       "id": "m11",
@@ -113,7 +113,7 @@
       "path": "PLAN.md",
       "rev": 1,
       "anchor": "- Dec 3: a sender can delete a gift, its photos and voice note and everything that came back, at any time, from the browser that made it or with their code; \"Delete everything now\" too.",
-      "line": 353
+      "line": 350
     },
     {
       "id": "m12",
@@ -129,10 +129,27 @@
       "kind": "text",
       "path": "src/views/GiftNotice.tsx",
       "rev": 1,
-      "note": "no gift here (sender)",
       "anchor": "or the gift was deleted or is more than {days} days old.",
-      "line": 47
+      "line": 47,
+      "note": "no gift here (sender)"
+    },
+    {
+      "id": "m14",
+      "kind": "text",
+      "path": "src/views/GiverView.tsx",
+      "rev": 1,
+      "anchor": "delete this gift",
+      "line": 385,
+      "note": "sender page: closing line action"
+    },
+    {
+      "id": "m15",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "\"Kept for 30 days, or delete this gift now\": the sender can delete the gift at any time",
+      "line": 107
     }
   ],
-  "next": 14
+  "next": 16
 }

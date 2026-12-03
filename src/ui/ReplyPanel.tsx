@@ -140,7 +140,7 @@ export function ReplyPanel({ to, giftId, onReact, onNote, onGiftBack, canWrite =
 
         {!canWrite ? (
           <p className="mt-4 text-sm opacity-70">
-            Notes can be written from the device this gift was first opened on. Reactions work from anywhere.
+            Notes can be written from the browser this gift was first opened in. Reactions work from anywhere.
           </p>
         ) : left > 0 ? (
           <form onSubmit={send} className="mt-4">

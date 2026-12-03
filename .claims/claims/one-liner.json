@@ -1,0 +1,41 @@
+{
+  "id": "one-liner",
+  "desc": "What Handsel is, in a line: one person packs a small box for another and sends one link; the other unties the ribbon and tears the paper open. It promises no live watching.",
+  "keywords": [
+    "pack a small box",
+    "one link",
+    "tear it open",
+    "be there"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "What Handsel is, in a line: one person packs a small box for another and sends one link; the other unties the ribbon and tears the paper open. It promises no live watching.",
+      "at": "2026-12-03T13:28:00.659Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "code",
+      "path": "index.html",
+      "rev": 1,
+      "note": "meta description",
+      "anchor": "content=\"Handsel: pack a small box for one person and send one link. They untie the ribbon and tear the paper open.\"",
+      "line": 9,
+      "block": "5973f7c4567d"
+    },
+    {
+      "id": "m2",
+      "kind": "code",
+      "path": "index.html",
+      "rev": 1,
+      "note": "og:description",
+      "anchor": "content=\"Pack a small box for one person and send one link. They untie the ribbon and tear the paper open.\"",
+      "line": 17,
+      "block": "ed1f1fe5e0c0"
+    }
+  ],
+  "next": 3
+}

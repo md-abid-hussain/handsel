@@ -19,40 +19,40 @@
       "kind": "code",
       "path": "index.html",
       "rev": 1,
-      "note": "og site name",
       "anchor": "<meta property=\"og:site_name\" content=\"Handsel\" />",
       "line": 12,
-      "block": "05b0f5c712bc"
+      "block": "05b0f5c712bc",
+      "note": "og site name"
     },
     {
       "id": "m2",
       "kind": "code",
       "path": "src/ui/Logo.tsx",
       "rev": 1,
-      "note": "header wordmark",
       "anchor": "<span className=\"hs-name\">Handsel</span>",
-      "line": 135,
-      "block": "c53c09f01170"
+      "line": 140,
+      "block": "c53c09f01170",
+      "note": "header wordmark"
     },
     {
       "id": "m3",
       "kind": "code",
       "path": "src/views/SentView.tsx",
       "rev": 1,
-      "note": "sent page tab title",
       "anchor": "document.title = \"Gifts you've sent · Handsel\";",
-      "line": 130,
-      "block": "62979ab660d8"
+      "line": 131,
+      "block": "62979ab660d8",
+      "note": "sent page tab title"
     },
     {
       "id": "m4",
       "kind": "code",
       "path": "src/gift/sample.ts",
       "rev": 1,
-      "note": "landing sample gift",
       "anchor": "signoff: \"From the people who made Handsel\",",
       "line": 18,
-      "block": "6d1b76f34ca3"
+      "block": "6d1b76f34ca3",
+      "note": "landing sample gift"
     },
     {
       "id": "m5",
@@ -84,9 +84,9 @@
       "kind": "text",
       "path": "public/audio/CREDITS.md",
       "rev": 1,
-      "note": "old name kept on purpose: says where it went",
-      "anchor": "Every file in this folder was generated for Handsel (then called Tear Here)",
-      "line": 3
+      "anchor": "Every file in this folder was generated for Handsel",
+      "line": 3,
+      "note": "old name kept on purpose: says where it went"
     }
   ],
   "next": 9
