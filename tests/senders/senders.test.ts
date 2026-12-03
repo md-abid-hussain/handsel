@@ -13,7 +13,7 @@ import { createGiftsApp } from "../../netlify/server/gifts/index.ts";
 import { GiftStore } from "../../netlify/server/gifts/store.ts";
 import { deriveCodeKeys, newSenderCode, normaliseSenderCode } from "../../netlify/server/senders/code.ts";
 import { createSendersApp } from "../../netlify/server/senders/index.ts";
-import { decryptList, encryptList, SENDER_TTL_MS } from "../../netlify/server/senders/store.ts";
+import { decryptList, encryptList, SENDER_TTL_MS, SenderStore } from "../../netlify/server/senders/store.ts";
 import { SENDER_WORDS } from "../../netlify/server/senders/words.ts";
 
 const DAY = 86_400_000;
@@ -281,7 +281,7 @@ describe("DELETE /api/senders", () => {
 });
 
 describe("expiry", () => {
-  it("keeps a list 60 days after the sender last saved to it, then forgets it", async () => {
+  it("keeps a list 30 days after the sender last saved to it, then forgets it", async () => {
     const s = setup();
     const code = await s.newCode();
     const a = await s.saveGift("Ammi");
@@ -295,15 +295,27 @@ describe("expiry", () => {
     s.clock.advance(1);
     expect((await s.list(code)).status).toBe(401);
     expect(s.senderBlobs.entries.size).toBe(0);
-    expect(SENDER_TTL_MS).toBe(60 * DAY);
+    expect(SENDER_TTL_MS).toBe(30 * DAY);
   });
 
-  it("forgets a code never saved to 60 days after it was made", async () => {
+  it("forgets a code never saved to 30 days after it was made", async () => {
     const s = setup();
     const code = await s.newCode();
     s.clock.advance(SENDER_TTL_MS - 1);
     expect((await s.list(code)).status).toBe(200);
     s.clock.advance(1);
     expect((await s.list(code)).status).toBe(401);
+  });
+
+  it("lets a list stored under the old 60 days go 30 days after it was last saved to", async () => {
+    let now = Date.UTC(2026, 11, 3, 12);
+    const backend = new MemoryBlobs();
+    const keys = await deriveCodeKeys(newSenderCode(), COST);
+    await new SenderStore({ backend, now: () => now, ttlMs: 60 * DAY }).create(keys);
+    const store = new SenderStore({ backend, now: () => now });
+    now += 30 * DAY - 1;
+    expect(await store.open(keys)).toMatchObject({ gifts: [] });
+    now += 1;
+    expect(await store.open(keys)).toBeNull();
   });
 });

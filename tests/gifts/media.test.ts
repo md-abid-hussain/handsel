@@ -252,10 +252,11 @@ describe("media in saved gifts", () => {
       expect(stored(`meta/${key}`, media)).toMatchObject({ expiresAt, giftIds: [id] });
     }
 
-    clock.advance(30 * DAY);
+    // Kept as long as the gift: 30 days.
+    clock.advance(GIFT_LIMITS.keepDays * DAY - HOUR);
     expect((await app.request(`/media/${photo}`)).status).toBe(200);
     expect((await app.request(`/media/${voice}`)).status).toBe(200);
-    clock.advance(31 * DAY);
+    clock.advance(HOUR);
     expect((await app.request(`/media/${photo}`)).status).toBe(404);
   });
 

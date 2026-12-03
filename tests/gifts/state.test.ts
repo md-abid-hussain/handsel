@@ -118,9 +118,9 @@ describe("time lock", () => {
     expect((await s.post(`/${s.id}/redeem`, { objectId: "coup0001", index: 0 })).status).toBe(200);
   });
 
-  it("keeps a time-locked gift for 60 days after it opens", async () => {
-    const s = await saved({ ...GIFT, openAt: new Date(NOW + 30 * DAY).toISOString() });
-    expect(s.stored(s.id)?.expiresAt).toBe(NOW + 90 * DAY);
+  it("keeps a time-locked gift for 30 days after it opens", async () => {
+    const s = await saved({ ...GIFT, openAt: new Date(NOW + 45 * DAY).toISOString() });
+    expect(s.stored(s.id)?.expiresAt).toBe(NOW + 75 * DAY);
   });
 
   it("treats a past openAt as no lock, and refuses one more than a year ahead", async () => {

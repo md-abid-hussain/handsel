@@ -178,7 +178,9 @@ export class GiftStore {
     const parsed = StoredGift.safeParse(found.value);
     if (!parsed.success || parsed.data.id !== id) return null;
     const stored = parsed.data;
-    if (stored.expiresAt <= this.now()) {
+    // A gift stored under a longer keep goes when the current one says.
+    const expiresAt = Math.min(stored.expiresAt, Math.max(stored.createdAt, openAtMs(stored.gift) ?? stored.createdAt) + this.ttlMs);
+    if (expiresAt <= this.now()) {
       this.backend.delete(id).catch(() => {});
       return null;
     }
@@ -189,7 +191,7 @@ export class GiftStore {
       id,
       gift: sealed.gift,
       createdAt: stored.createdAt,
-      expiresAt: stored.expiresAt,
+      expiresAt,
       secret: sealed.secret,
       state: stored.state ?? emptyState(),
       owner: stored.owner ?? null,

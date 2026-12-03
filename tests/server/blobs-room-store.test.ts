@@ -73,8 +73,26 @@ describe("BlobsRoomStore loading", () => {
     const r = roomWithTear();
     store.put(r, "prompt");
     await store.flush();
-    vi.setSystemTime(Date.now() + 61 * DAY);
+    vi.setSystemTime(Date.now() + 31 * DAY);
 
+    const later = makeStore(blobs).store;
+    await later.hydrate(ROOM);
+    expect(later.get(ROOM)).toBeUndefined();
+    await vi.runAllTimersAsync();
+    expect(blobs.deletes).toEqual([ROOM]);
+  });
+
+  it("lets a room stored under the old 60 days go 30 days after it was made", async () => {
+    const { blobs } = makeStore();
+    const made = Date.now();
+    const stored = { v: STORED_VERSION, id: ROOM, createdAt: made, lastActiveAt: made, phase: "wrapped", events: [], openerClientId: null };
+    blobs.data.set(ROOM, JSON.stringify({ ...stored, expiresAt: made + 60 * DAY }));
+    vi.setSystemTime(made + 30 * DAY - 1);
+    const early = makeStore(blobs).store;
+    await early.hydrate(ROOM);
+    expect(early.get(ROOM)).toBeDefined();
+
+    vi.setSystemTime(made + 30 * DAY);
     const later = makeStore(blobs).store;
     await later.hydrate(ROOM);
     expect(later.get(ROOM)).toBeUndefined();
@@ -84,7 +102,7 @@ describe("BlobsRoomStore loading", () => {
 });
 
 describe("BlobsRoomStore writing", () => {
-  it("stores a compact, versioned shape with an expiry 60 days out", async () => {
+  it("stores a compact, versioned shape with an expiry 30 days out", async () => {
     const { store, blobs } = makeStore();
     const r = roomWithTear();
     r.openerClientId = "opener-client";
@@ -95,7 +113,7 @@ describe("BlobsRoomStore writing", () => {
       id: ROOM,
       createdAt: r.createdAt,
       lastActiveAt: r.lastActiveAt,
-      expiresAt: r.createdAt + 60 * DAY,
+      expiresAt: r.createdAt + 30 * DAY,
       phase: "wrapped",
       events: r.events,
       openerClientId: "opener-client",
@@ -331,7 +349,7 @@ describe("BlobsRoomStore remove", () => {
 
   it("waits for a load under way, so a hydrate cannot bring it back either", async () => {
     const { store, blobs } = makeStore();
-    blobs.data.set(ROOM, JSON.stringify({ v: 1, id: ROOM, createdAt: 1, lastActiveAt: 1, expiresAt: Date.now() + DAY, phase: "open", events: [], openerClientId: "x" }));
+    blobs.data.set(ROOM, JSON.stringify({ v: 1, id: ROOM, createdAt: Date.now(), lastActiveAt: Date.now(), expiresAt: Date.now() + DAY, phase: "open", events: [], openerClientId: "x" }));
     const loading = store.hydrate(ROOM);
     await store.remove(ROOM);
     await loading;
@@ -345,7 +363,7 @@ describe("BlobsRoomStore reading rooms written with hashed seats", () => {
     const { store, blobs } = makeStore();
     blobs.data.set(
       ROOM,
-      JSON.stringify({ v: 1, id: ROOM, createdAt: 1, lastActiveAt: 1, expiresAt: Date.now() + DAY, phase: "open", events: [{ k: "phase", at: 2, phase: "open" }], openers: ["hash"] }),
+      JSON.stringify({ v: 1, id: ROOM, createdAt: Date.now(), lastActiveAt: Date.now(), expiresAt: Date.now() + DAY, phase: "open", events: [{ k: "phase", at: 2, phase: "open" }], openers: ["hash"] }),
     );
     await store.hydrate(ROOM);
     expect(store.get(ROOM)).toMatchObject({ phase: "open", openerClientId: null });

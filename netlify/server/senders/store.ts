@@ -96,13 +96,15 @@ export class SenderStore {
     if (!found) return null;
     const parsed = StoredSender.safeParse(found.value);
     if (!parsed.success) return null;
-    if (parsed.data.expiresAt <= this.now()) {
+    // A list stored under a longer keep goes when the current one says.
+    const expiresAt = Math.min(parsed.data.expiresAt, parsed.data.updatedAt + this.ttlMs);
+    if (expiresAt <= this.now()) {
       this.backend.delete(keys.lookupId).catch(() => {});
       return null;
     }
     const gifts = decryptList(keys, parsed.data);
     if (!gifts) return null;
-    return { gifts, createdAt: parsed.data.createdAt, expiresAt: parsed.data.expiresAt, etag: found.etag };
+    return { gifts, createdAt: parsed.data.createdAt, expiresAt, etag: found.etag };
   }
 
   /**

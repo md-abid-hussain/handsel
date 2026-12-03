@@ -62,8 +62,8 @@ export const GIFT_LIMITS = {
   tuneNotesMax: 40,
   /** Times a giver may ask for a fresh version of a part, per gift. */
   rerolls: 5,
-  /** Days a stored gift is kept. */
-  keepDays: 60,
+  /** Days a stored gift is kept (past its opening time, for a time-locked gift), with its media and room log. */
+  keepDays: 30,
   /** Most browsers a gift can be limited to (Gift.openLimit). */
   openLimitMax: 20,
 } as const;
@@ -401,8 +401,8 @@ export interface DeleteGiftRefusal {
 export const SENDER_LIMITS = {
   /** Gifts in one sender's list, and in one PUT. */
   gifts: 200,
-  /** A sender's list is kept this long after it was last saved to. */
-  keepDays: 60,
+  /** A sender's list is kept this long after it was last saved to: as long as a gift. */
+  keepDays: GIFT_LIMITS.keepDays,
 } as const;
 
 /** One gift in a sender's list. `to` and `createdAt` are taken from the stored gift. */

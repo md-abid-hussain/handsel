@@ -1,3 +1,4 @@
+import { GIFT_LIMITS } from "../../shared/gift.ts";
 import { PHASES, type Phase, type RoomEvent } from "../../shared/protocol.ts";
 import type { BlobBackend } from "./blob-backend.ts";
 import { countCoords, type RoomRecord, type RoomStore, type Urgency } from "./room-store.ts";
@@ -62,7 +63,7 @@ export class BlobsRoomStore implements RoomStore {
     this.now = options.now ?? Date.now;
     this.promptMs = options.promptMs ?? 200;
     this.lazyMs = options.lazyMs ?? 2000;
-    this.ttlMs = options.ttlMs ?? 60 * DAY;
+    this.ttlMs = options.ttlMs ?? GIFT_LIMITS.keepDays * DAY;
     this.warn =
       options.warn ??
       ((message, error) => console.warn(message, error instanceof Error ? `${error.name}: ${error.message}` : error));
@@ -170,7 +171,8 @@ export class BlobsRoomStore implements RoomStore {
     if (this.rooms.has(id)) return;
     const stored = decodeRoom(raw);
     if (!stored) return;
-    if (stored.expiresAt <= this.now()) {
+    // A room stored under a longer keep goes when the current one says.
+    if (Math.min(stored.expiresAt, stored.createdAt + this.ttlMs) <= this.now()) {
       backend.delete(id).catch(() => {});
       return;
     }

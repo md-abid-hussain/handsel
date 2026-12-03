@@ -35,7 +35,7 @@ describe("POST / and GET /:id", () => {
       id,
       gift: GIFT,
       createdAt: clock.now(),
-      expiresAt: clock.now() + 60 * DAY,
+      expiresAt: clock.now() + GIFT_TTL_MS,
       secret: { tickets: {} },
       state: { redeemed: {}, unlocked: [] },
       // The sender's key only as a salted hash; places start empty.
@@ -101,6 +101,27 @@ describe("POST / and GET /:id", () => {
     clock.advance(1);
     expect((await app.request(`/${id}`)).status).toBe(404);
     await vi.waitFor(() => expect(blobs.has(id)).toBe(false));
+  });
+
+  it("keeps gifts 30 days, and lets a gift stored under the old 60 days go 30 days after it was made", async () => {
+    expect(GIFT_TTL_MS).toBe(30 * DAY);
+    const { app, blobs, clock } = setup();
+    const made = clock.now();
+    const old = { v: 1, gift: GIFT, createdAt: made, expiresAt: made + 60 * DAY };
+    await blobs.setJSON("efghjkmnpq", { ...old, id: "efghjkmnpq" });
+    // A time-locked one counts from its opening time.
+    const opens = made + 10 * DAY;
+    await blobs.setJSON("fghjkmnpqr", { ...old, id: "fghjkmnpqr", gift: { ...GIFT, openAt: new Date(opens).toISOString() }, expiresAt: opens + 60 * DAY });
+
+    clock.advance(30 * DAY - 1);
+    expect((await app.request("/efghjkmnpq")).status).toBe(200);
+    clock.advance(1);
+    expect((await app.request("/efghjkmnpq")).status).toBe(404);
+    await vi.waitFor(() => expect(blobs.has("efghjkmnpq")).toBe(false));
+    clock.advance(10 * DAY - 1);
+    expect((await app.request("/fghjkmnpqr")).status).toBe(200);
+    clock.advance(1);
+    expect((await app.request("/fghjkmnpqr")).status).toBe(404);
   });
 
   it("still loads a record saved before state and sealing existed", async () => {
