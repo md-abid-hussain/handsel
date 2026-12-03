@@ -1,0 +1,111 @@
+import { useEffect, useRef, type RefObject } from "react";
+import type { ParcelControl } from "../parcel3d/Parcel3D";
+import { WRAPPED, type Pose } from "../parcel3d/pose";
+import { beatAt, keepOpened, momentAt, type Layout } from "./story";
+
+/** Below this beat the parcel is the visitor's to open; above it the scroll poses it. */
+export const HERO_ZONE = 0.04;
+
+interface Options {
+  control: RefObject<ParcelControl | null>;
+  sections: RefObject<Array<HTMLElement | null>>;
+  reduced: boolean;
+  /** True once the scene is running; the story starts then. */
+  ready: boolean;
+  /** Told whether the parcel is in the visitor's hands (the canvas takes touches only then). */
+  onLive(live: boolean): void;
+}
+
+/**
+ * Drives the one parcel from the scroll: each frame the page has moved, the
+ * beat is worked out from where the sections are and the scene is posed to
+ * match. At the very top the visitor can open it themselves; scrolling away
+ * takes it from them, and coming back wraps it again.
+ */
+export function useStory({ control, sections, reduced, ready, onLive }: Options) {
+  const liveRef = useRef(onLive);
+  liveRef.current = onLive;
+
+  useEffect(() => {
+    if (!ready) return;
+    let frame = 0;
+    let centres: number[] = [];
+    let layout: Layout = "wide";
+    let held = false;
+    let theirs: Pose | null = null;
+
+    const measure = () => {
+      layout = window.matchMedia("(min-width: 900px)").matches ? "wide" : "narrow";
+      centres = (sections.current ?? []).map((el) => {
+        if (!el) return 0;
+        const rect = el.getBoundingClientRect();
+        return rect.top + window.scrollY + rect.height / 2;
+      });
+      // The first beat is the top of the page, whatever the hero's height.
+      if (centres.length) centres[0] = window.innerHeight / 2;
+    };
+
+    const update = () => {
+      frame = 0;
+      const c = control.current;
+      if (!c) return;
+      const beat = beatAt(window.scrollY + window.innerHeight / 2, centres);
+      const moment = momentAt(beat, layout, reduced);
+      c.scene.setFrame(moment.frame.x, moment.frame.y);
+
+      if (beat <= HERO_ZONE) {
+        if (held) {
+          held = false;
+          theirs = null;
+          c.scene.setCamera({ ...moment.camera, radius: moment.camera.radius * moment.frame.zoom });
+          c.rewrap();
+          liveRef.current(true);
+        }
+        return;
+      }
+      if (!held) {
+        held = true;
+        const pose = c.scene.getPose();
+        theirs = pose.ribbon > 0 ? pose : null;
+        c.hold();
+        liveRef.current(false);
+      }
+      if (beat >= 1) theirs = null;
+      const pose = keepOpened(moment.pose, theirs, beat);
+      c.scene.setPose(pose);
+      c.scene.setCamera({ ...moment.camera, radius: moment.camera.radius * moment.frame.zoom });
+      // Mend the paper while it is off the parcel, so the next wrapping is whole.
+      if (pose.paper >= 1) c.freshPaper();
+    };
+
+    const request = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    const remeasure = () => {
+      measure();
+      request();
+    };
+
+    measure();
+    const c = control.current;
+    if (c) {
+      const first = momentAt(0, layout, reduced);
+      c.scene.setFrame(first.frame.x, first.frame.y);
+      c.scene.setCamera({ ...first.camera, radius: first.camera.radius * first.frame.zoom });
+      c.scene.setPose(WRAPPED);
+    }
+    request();
+    const observer = new ResizeObserver(remeasure);
+    // Things in the story change size (the letter unfolds), which moves every section below.
+    const story = sections.current?.[0]?.parentElement;
+    if (story) observer.observe(story);
+    window.addEventListener("scroll", request, { passive: true });
+    window.addEventListener("resize", remeasure);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("scroll", request);
+      window.removeEventListener("resize", remeasure);
+    };
+  }, [control, sections, reduced, ready]);
+}

@@ -1,60 +1,203 @@
-import { useEffect, useRef, useState } from "react";
-import { GiftContents, giftMelody } from "../gift/objects";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "motion/react";
+import { giftMelody } from "../gift/objects";
 import { SAMPLE_GIFT } from "../gift/sample";
 import { lookOf } from "../gift/wrapping";
+import { Inside, Reply, Uses } from "../landing/sections";
+import { useStory } from "../landing/useStory";
+import "../landing/landing.css";
 import { navigate, paths } from "../lib/router";
-import { Parcel3D as Parcel, type ParcelHandle, type Stage } from "../parcel3d/Parcel3D";
-import { ParcelStage, Unpacked } from "../parcel/ParcelStage";
-import { musicBox } from "../sound";
-import { Shell } from "../ui/Shell";
+import { Parcel3D, type ParcelControl, type ParcelHandle, type Stage } from "../parcel3d/Parcel3D";
+import { musicBox, toggleMuted, useMuted } from "../sound";
 
 const HINT: Record<Stage, string> = {
-  ribbon: "Pull the ribbon",
-  paper: "Now tear the paper",
+  ribbon: "Or open this one: pull the ribbon.",
+  paper: "Now tear the paper off with your finger.",
   falling: "",
   lifting: "",
-  contents: "",
+  contents: "That's how it feels on their side. Scroll on to see how you make one.",
 };
 
 const LOOK = lookOf(SAMPLE_GIFT.wrapping);
 const TAG = { to: SAMPLE_GIFT.to, from: SAMPLE_GIFT.from };
 
-/** The front door is itself a gift: the first thing a visitor does is open it. */
+function MakeButton({ className = "" }: { className?: string }) {
+  return (
+    <button type="button" className={`btn btn-primary land-make ${className}`} onClick={() => navigate(paths.make)}>
+      Make a gift
+    </button>
+  );
+}
+
+/**
+ * The front page: one parcel on one table, carried through the whole story
+ * by the scroll. At the top it is a real gift the visitor can open.
+ */
 export function Landing() {
   const parcel = useRef<ParcelHandle>(null);
+  const control = useRef<ParcelControl | null>(null);
+  const sections = useRef<Array<HTMLElement | null>>([]);
   const [stage, setStage] = useState<Stage>("ribbon");
+  const [ready, setReady] = useState(false);
+  const [live, setLive] = useState(true);
+  const reduced = Boolean(useReducedMotion());
+  const muted = useMuted();
 
   useEffect(() => {
     musicBox.setMelody(giftMelody(SAMPLE_GIFT));
   }, []);
 
+  const onControl = useCallback((c: ParcelControl | null) => {
+    control.current = c;
+    setReady(c !== null);
+  }, []);
+
+  useStory({ control, sections, reduced, ready, onLive: setLive });
+
+  const at = (i: number) => (el: HTMLElement | null) => {
+    sections.current[i] = el;
+  };
+
   return (
-    <Shell>
-      <h1 className="sr-only">Tear Here: make a gift they get to tear open</h1>
-      <ParcelStage
-        stage={stage}
-        hint={HINT[stage]}
-        parcel={parcel}
-        contents={
-          <>
-            <GiftContents gift={SAMPLE_GIFT} />
-            <Unpacked tilt={0.6}>
-              <article className="sheet px-6 py-7">
-                <h2 className="font-display text-[1.9rem] leading-[1.05]">Make one for someone</h2>
-                <p className="mt-3 max-w-[36ch] text-[1.05rem] leading-relaxed">
-                  Say who it's for and a little about them. A letter and a few promises are drafted for you to
-                  change, and you can add the real present. Then send the link; they tear it open themselves.
-                </p>
-                <button type="button" className="btn btn-primary mt-5" onClick={() => navigate(paths.make)}>
-                  Make a gift
-                </button>
-              </article>
-            </Unpacked>
-          </>
-        }
-      >
-        <Parcel ref={parcel} paper={LOOK.paper} ribbonColor={LOOK.ribbonColor} tag={TAG} interactive onStage={setStage} />
-      </ParcelStage>
-    </Shell>
+    <div className="land">
+      <div className="land-stage scene" data-live={live} aria-hidden={!live || undefined}>
+        <Parcel3D
+          ref={parcel}
+          paper={LOOK.paper}
+          ribbonColor={LOOK.ribbonColor}
+          tag={TAG}
+          interactive
+          onStage={setStage}
+          onControl={onControl}
+        />
+      </div>
+
+      <header className="land-bar">
+        <a href="/" className="font-display text-xl leading-none text-cream no-underline" aria-current="page">
+          Tear Here
+        </a>
+        <button
+          type="button"
+          onClick={toggleMuted}
+          aria-pressed={muted}
+          className="rounded-full bg-felt-deep/60 px-3 py-1.5 text-sm font-medium text-cream/85 ring-1 ring-cream/30 hover:text-cream"
+        >
+          {muted ? "Sound off" : "Sound on"}
+        </button>
+      </header>
+
+      <main className="land-story">
+        <section ref={at(0)} className="land-beat land-hero" aria-labelledby="hero-title">
+          <div className="land-hero-words">
+            <h1 id="hero-title" className="font-display">
+              Send a present they get to tear open
+            </h1>
+            <p>
+              Pack a small box with a letter, photos, your voice, a few promises and the real gift. Send it as one link.
+              It arrives on their screen wrapped and tied, and they open it with their own hands.
+            </p>
+            <div className="land-hero-actions">
+              <MakeButton />
+              <p className="land-hint" aria-live="polite">
+                {HINT[stage]}
+              </p>
+            </div>
+            {stage === "ribbon" || stage === "paper" ? (
+              <button type="button" className="land-skip" onClick={() => parcel.current?.autoOpen()}>
+                Open it for me
+              </button>
+            ) : null}
+          </div>
+        </section>
+
+        <section ref={at(1)} className="land-beat land-inside" aria-labelledby="inside-title">
+          <Inside titleId="inside-title" />
+        </section>
+
+        <section ref={at(2)} className="land-beat" data-side="left" aria-labelledby="packed-title">
+          <article className="sheet land-note" style={{ rotate: "-1.2deg" }}>
+            <h2 id="packed-title" className="font-display">
+              Packed, wrapped, tied
+            </h2>
+            <p>
+              When it's all there, everything goes in the box and the lid goes on. You pick the paper and the ribbon, and a
+              tune that plays when they lift the lid. You can also keep it shut until a date, so it opens on the birthday
+              and not before.
+            </p>
+          </article>
+        </section>
+
+        <section ref={at(3)} className="land-beat" data-side="right" aria-labelledby="link-title">
+          <article className="land-label">
+            <span className="land-label-hole" aria-hidden />
+            <h2 id="link-title" className="font-display">
+              One link to send
+            </h2>
+            <p className="land-link" aria-label="A gift's link looks like this">
+              {window.location.host}/g/7kqm3xwp2d
+            </p>
+            <p>
+              Send it the way you usually talk to them: a message, an email, a QR code inside a card. There is nothing for
+              them to install and no account to make.
+            </p>
+          </article>
+        </section>
+
+        <section ref={at(4)} className="land-beat" data-side="left" aria-labelledby="opened-title">
+          <article className="sheet land-note" style={{ rotate: "0.9deg" }}>
+            <h2 id="opened-title" className="font-display">
+              They tear it open
+            </h2>
+            <p>
+              The parcel is waiting for them, with their name on the tag. They pull the ribbon, tear the paper off in strips
+              with a finger, and lift the lid. Then they take things out one at a time: unfold the letter, look at the
+              photos, play your voice, tear off a promise, scratch the foil off the present.
+            </p>
+          </article>
+        </section>
+
+        <section ref={at(5)} className="land-beat" data-side="right" aria-labelledby="reply-title">
+          <Reply titleId="reply-title" reduced={reduced} />
+        </section>
+
+        <section ref={at(6)} className="land-beat land-uses" aria-labelledby="uses-title">
+          <Uses titleId="uses-title" reduced={reduced} />
+        </section>
+
+        <section ref={at(7)} className="land-beat" data-side="left" aria-labelledby="safe-title">
+          <article className="sheet land-note land-safe" style={{ rotate: "-0.6deg" }}>
+            <h2 id="safe-title" className="font-display">
+              How it's kept safe
+            </h2>
+            <ul>
+              <li>
+                <strong>No accounts.</strong> You don't sign up, and neither do they. The link is the key.
+              </li>
+              <li>
+                <strong>The code stays hidden.</strong> A gift card code or booking link stays on our server until they
+                scratch the foil or answer your question. It never sits in the page waiting to be found.
+              </li>
+              <li>
+                <strong>Gone after 60 days.</strong> The gift, its photos and the voice note are deleted.
+              </li>
+              <li>
+                <strong>One honest limit.</strong> Anyone who has the link can open the gift, so send it only to them.
+              </li>
+            </ul>
+          </article>
+        </section>
+
+        <section ref={at(8)} className="land-beat land-close" aria-labelledby="close-title">
+          <div className="land-close-words">
+            <h2 id="close-title" className="font-display">
+              Make one for someone
+            </h2>
+            <p>Say who it's for, fill the box, wrap it. It takes a few minutes.</p>
+            <MakeButton />
+          </div>
+          <footer className="land-foot">Built for Netlify Unwrapped 2026. Runs on Netlify Server.</footer>
+        </section>
+      </main>
+    </div>
   );
 }
