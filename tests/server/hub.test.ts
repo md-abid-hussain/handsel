@@ -523,3 +523,98 @@ describe("RoomHub server events (redeemed coupons, unlocked tickets)", () => {
     expect(await hub.addServerEvent(ROOM_B, { k: "unlock", objectId: "x" })).toBe(false);
   });
 });
+
+describe("RoomHub: one browser, sender's page and recipient's page", () => {
+  // Both pages of one browser send the same private clientId.
+  const BROWSER = "same-browser-client-1";
+
+  it("seats the watcher and the opener side by side, as two peers that both get the traffic", () => {
+    const { join, hub, clock } = setup();
+    const sender = join(BROWSER, "watcher", "Sam");
+    const recipient = join(BROWSER, "opener", "Ammi");
+    expect(sender.socket.closed).toBeNull();
+    expect(recipient.socket.closed).toBeNull();
+
+    const senderId = sender.socket.last("welcome")!.you.id;
+    const recipientWelcome = recipient.socket.last("welcome")!;
+    expect(recipientWelcome.you.role).toBe("opener");
+    expect(recipientWelcome.you.id).not.toBe(senderId);
+    expect(recipientWelcome.peers.map((p) => p.id)).toEqual([senderId]);
+    expect(sender.socket.last("peer-join")?.peer).toEqual(recipientWelcome.you);
+    expect(hub.info(ROOM)).toMatchObject({ hasOpener: true, watchers: 1 });
+    expect(hub.stats().sockets).toBe(2);
+
+    clock.advance(10);
+    recipient.send({ t: "tear", s: 0, pts: [0.2, 0.2] });
+    recipient.send({ t: "note", text: "Thank you!" });
+    sender.send({ t: "react", kind: "heart" });
+    expect(sender.socket.last("tear")).toMatchObject({ s: 0, pts: [0.2, 0.2] });
+    expect(sender.socket.last("note")).toMatchObject({ id: recipientWelcome.you.id, text: "Thank you!" });
+    expect(recipient.socket.last("react")).toMatchObject({ id: senderId, kind: "heart" });
+    for (const raw of [...sender.socket.raw, ...recipient.socket.raw]) expect(raw).not.toContain(BROWSER);
+  });
+
+  it("works whichever page joins first", () => {
+    const { join, hub } = setup();
+    const recipient = join(BROWSER, "opener");
+    const sender = join(BROWSER, "watcher");
+    expect(recipient.socket.closed).toBeNull();
+    expect(sender.socket.last("welcome")?.peers.map((p) => p.role)).toEqual(["opener"]);
+    expect(hub.info(ROOM)).toMatchObject({ hasOpener: true, watchers: 1 });
+  });
+
+  it("still lets a second tab with the same role replace the first", () => {
+    const { join } = setup();
+    const recipient = join(BROWSER, "opener");
+    const firstSender = join(BROWSER, "watcher");
+    const secondSender = join(BROWSER, "watcher");
+    expect(firstSender.socket.closed?.code).toBe(CLOSE_CODES.replaced);
+    expect(secondSender.socket.closed).toBeNull();
+    expect(recipient.socket.closed).toBeNull();
+    expect(secondSender.socket.last("welcome")?.you.id).toBe(firstSender.socket.last("welcome")?.you.id);
+
+    const secondRecipient = join(BROWSER, "opener");
+    expect(recipient.socket.closed?.code).toBe(CLOSE_CODES.replaced);
+    expect(secondRecipient.socket.last("welcome")?.you.role).toBe("opener");
+    expect(secondSender.socket.closed).toBeNull();
+  });
+
+  it("lets the recipient's page reclaim the opener seat after a reload while the sender's page stays", () => {
+    const { join, hub } = setup();
+    const sender = join(BROWSER, "watcher");
+    const recipient = join(BROWSER, "opener");
+    recipient.conn.close();
+    expect(hub.info(ROOM)).toMatchObject({ hasOpener: false, watchers: 1 });
+
+    const stranger = join(BOB, "opener");
+    expect(stranger.socket.last("welcome")?.you.role).toBe("watcher");
+    const reloaded = join(BROWSER, "opener");
+    expect(reloaded.socket.of("error")).toEqual([]);
+    expect(reloaded.socket.last("welcome")?.you.role).toBe("opener");
+    expect(sender.socket.closed).toBeNull();
+  });
+
+  it("never treats the sender's page as the opener, nor lets it block one", () => {
+    const { join, hub } = setup();
+    const sender = join(BROWSER, "watcher");
+    expect(hub.info(ROOM).hasOpener).toBe(false);
+    sender.send({ t: "tear", s: 0, pts: [0.5, 0.5] });
+    expect(sender.socket.last("error")?.code).toBe("not_opener");
+    // A recipient in another browser can still take the seat.
+    const elsewhere = join(BOB, "opener");
+    expect(elsewhere.socket.last("welcome")?.you.role).toBe("opener");
+    expect(elsewhere.socket.of("error")).toEqual([]);
+  });
+
+  it("delivers a server-recorded redeem or unlock to the sender's page of the opener's browser", async () => {
+    const { join, hub } = setup();
+    const sender = join(BROWSER, "watcher");
+    const recipient = join(BROWSER, "opener");
+    await hub.addServerEvent(ROOM, { k: "redeem", objectId: "coup0001", index: 1 });
+    await hub.addServerEvent(ROOM, { k: "unlock", objectId: "tick0001" });
+    for (const page of [sender, recipient]) {
+      expect(page.socket.last("redeem")).toMatchObject({ objectId: "coup0001", index: 1 });
+      expect(page.socket.last("unlock")).toMatchObject({ objectId: "tick0001" });
+    }
+  });
+});

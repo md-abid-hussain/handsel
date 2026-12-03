@@ -62,16 +62,28 @@ const HOUR = 3_600_000;
 const RATE_ERROR_INTERVAL_MS = 1000;
 
 interface Member {
-  clientId: string;
+  /** Private: the browser's clientId and the role it asked for (see seatKey). */
+  key: string;
   peer: Peer;
   conn: Conn;
+}
+
+/**
+ * A browser holds one seat per role it asks for. The sender's page (watcher)
+ * and the recipient's page (opener) open in one browser are two peers that
+ * never replace each other; a second tab asking for the same role replaces
+ * the first. Keyed by the requested role, which a client never changes, not
+ * the granted one (an opener request may be seated as a watcher).
+ */
+function seatKey(clientId: string, requested: Role): string {
+  return `${requested}:${clientId}`;
 }
 
 interface LiveRoom {
   record: RoomRecord;
   /** Every attached socket, including ones that have not sent hello yet. */
   conns: Set<Conn>;
-  /** Joined peers by private clientId. */
+  /** Joined peers by seat key (private clientId and requested role). */
   members: Map<string, Member>;
 }
 
@@ -294,7 +306,9 @@ export class RoomHub {
   private join(conn: Conn, hello: Msg<"hello">, now: number): void {
     const { room } = conn;
     const { record } = room;
-    const previous = room.members.get(hello.clientId);
+    const key = seatKey(hello.clientId, hello.role);
+    const previous = room.members.get(key);
+    // The opener seat belongs to a browser: the same clientId reclaims it after a reload.
     const seatFree = record.openerClientId === null || record.openerClientId === hello.clientId;
     const role: Role = hello.role === "opener" && seatFree ? "opener" : "watcher";
 
@@ -309,13 +323,15 @@ export class RoomHub {
     const claimsSeat = role === "opener" && record.openerClientId === null;
     if (claimsSeat) record.openerClientId = hello.clientId;
 
-    const id = peerIdFor(record.id, hello.clientId);
+    // One-way and salted with the room id, so it reveals neither the clientId nor
+    // that the two pages of one browser belong together.
+    const id = peerIdFor(record.id, key);
     const peer: Peer = { id, name: cleanName(hello.name), role, hue: hueFor(id) };
     if (previous) this.retire(previous.conn, CLOSE_CODES.replaced, "Replaced by a newer connection");
 
-    const member: Member = { clientId: hello.clientId, peer, conn };
+    const member: Member = { key, peer, conn };
     conn.member = member;
-    room.members.set(hello.clientId, member);
+    room.members.set(key, member);
     record.lastActiveAt = now;
     if (claimsSeat) this.store.put(record, "prompt");
 
@@ -416,8 +432,8 @@ export class RoomHub {
     room.conns.delete(conn);
     this.socketCount--;
     const member = conn.member;
-    if (member && room.members.get(member.clientId) === member) {
-      room.members.delete(member.clientId);
+    if (member && room.members.get(member.key) === member) {
+      room.members.delete(member.key);
       room.record.lastActiveAt = this.now();
       this.broadcast(room, { t: "peer-leave", id: member.peer.id });
     }
