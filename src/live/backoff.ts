@@ -15,7 +15,8 @@ export function backoffDelay(attempt: number, random: () => number = Math.random
  * welcome, so a server restart is retried at once only the first time.
  */
 export function reconnectDelay(code: number, attempt: number, random: () => number = Math.random): number | null {
-  if (code === CLOSE_CODES.replaced) return null;
+  // Another tab took over, or the sender deleted the gift: nothing to come back to.
+  if (code === CLOSE_CODES.replaced || code === CLOSE_CODES.gone) return null;
   if (code === CLOSE_CODES.restarting && attempt === 0) return 0;
   return backoffDelay(attempt, random);
 }

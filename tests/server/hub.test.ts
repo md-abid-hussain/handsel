@@ -654,10 +654,10 @@ describe("RoomHub deleting a room", () => {
 });
 
 describe("the gone close code and browsers built before it", () => {
-  it("is new, and today's client treats it as a dropped connection: one reconnect, into an empty room", async () => {
+  it("is its own code, and the client does not reconnect after it", async () => {
     const { reconnectDelay } = await import("../../src/live/backoff.ts");
     expect(Object.values(CLOSE_CODES).filter((c) => c === CLOSE_CODES.gone)).toHaveLength(1);
-    expect(reconnectDelay(CLOSE_CODES.gone, 0, () => 0)).toBe(200);
+    expect(reconnectDelay(CLOSE_CODES.gone, 0, () => 0)).toBeNull();
     expect(reconnectDelay(CLOSE_CODES.replaced, 0)).toBeNull();
   });
 });

@@ -373,6 +373,28 @@ describe("reconnecting", () => {
     expect(room.getState()).toMatchObject({ status: "closed", error: "replaced" });
   });
 
+  it("stops when the sender deleted the gift, and says so with error \"gone\"", () => {
+    const { connect, current, sockets, room } = setup({ role: "watcher" });
+    connect();
+    current().serverClose(CLOSE_CODES.gone);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(1);
+    expect(room.getState()).toMatchObject({ status: "closed", error: "gone" });
+  });
+
+  it("stops on gone even while it was reconnecting", () => {
+    const { connect, current, sockets, room } = setup();
+    connect();
+    current().serverClose(1006);
+    expect(room.getState().status).toBe("reconnecting");
+    vi.advanceTimersByTime(1000);
+    current().open();
+    current().serverClose(CLOSE_CODES.gone);
+    vi.advanceTimersByTime(60_000);
+    expect(sockets).toHaveLength(2);
+    expect(room.getState()).toMatchObject({ status: "closed", error: "gone" });
+  });
+
   it("pings on the heartbeat and drops a silent connection", () => {
     const { connect, sockets, room } = setup();
     const socket = connect();

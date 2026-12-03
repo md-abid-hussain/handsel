@@ -5,8 +5,9 @@
  * - Notes go out about one per 2 s; up to 5 wait while offline and are sent
  *   after reconnecting. The server keeps at most 5 per room.
  * - `state.error` holds a code: "opener_taken", "room_full", "not_opener",
- *   "replaced" (same browser opened the room in another tab; this one stops)
- *   or "invalid_room".
+ *   "replaced" (same browser opened the room in another tab; this one stops),
+ *   "gone" (the sender deleted the gift; this one stops, and the page should
+ *   say so) or "invalid_room".
  * - Redeemed coupons and unlocked tickets are recorded by the server (through
  *   the gift endpoints), never sent from here. They reach everyone in the
  *   room through `onRedeem` / `onUnlock`, and appear in `onSync` like every
