@@ -52,7 +52,9 @@ interface Hold {
   started: number;
 }
 
-export function MusicBox({ object, gift, preview, onEvent }: ObjectProps<MusicBoxObject>) {
+export function MusicBox({ object, gift, preview, held, onEvent }: ObjectProps<MusicBoxObject>) {
+  // Lying on the table it is only looked at: the crank and the button work once it is picked up.
+  const live = !preview && held !== false;
   const titleId = useId();
   const hintId = useId();
   const melody = useMemo(() => giftMelody(gift), [gift]);
@@ -180,10 +182,10 @@ export function MusicBox({ object, gift, preview, onEvent }: ObjectProps<MusicBo
               viewBox={`${-CRANK_SIZE / 2} ${-CRANK_SIZE / 2} ${CRANK_SIZE} ${CRANK_SIZE}`}
               aria-hidden
               data-turning={holding || undefined}
-              onPointerDown={preview ? undefined : onCrankDown}
-              onPointerMove={preview ? undefined : onCrankMove}
-              onPointerUp={preview ? undefined : onCrankUp}
-              onPointerCancel={preview ? undefined : onCrankUp}
+              onPointerDown={live ? onCrankDown : undefined}
+              onPointerMove={live ? onCrankMove : undefined}
+              onPointerUp={live ? onCrankUp : undefined}
+              onPointerCancel={live ? onCrankUp : undefined}
             >
               <Crank angle={crankAngle} preview={preview} />
             </svg>
@@ -196,7 +198,7 @@ export function MusicBox({ object, gift, preview, onEvent }: ObjectProps<MusicBo
           </div>
         </div>
       </div>
-      {!preview && (
+      {live && (
         <figcaption className="gobj-mb-controls">
           <button
             type="button"

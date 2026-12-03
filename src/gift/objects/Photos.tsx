@@ -16,7 +16,9 @@ type Shuffle = { index: number; way: "out" | "in" } | null;
  * and a line written under the picture. Flip through with the buttons, a tap
  * on the top print, or a flick sideways.
  */
-export function Photos({ object, preview }: ObjectProps<PhotosObject>) {
+export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
+  // Lying on the table the stack is only looked at; it can be flipped through once picked up.
+  const live = !preview && held !== false;
   const titleId = useId();
   const reduce = useReducedMotion() ?? false;
   const count = object.photos.length;
@@ -77,11 +79,11 @@ export function Photos({ object, preview }: ObjectProps<PhotosObject>) {
               initial={false}
               animate={aside ?? { x: pose.x, y: pose.y, rotate: pose.rotate }}
               transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 28 }}
-              drag={!preview && top && count > 1 && !reduce ? "x" : false}
+              drag={live && top && count > 1 && !reduce ? "x" : false}
               dragSnapToOrigin
               dragElastic={0.5}
               onDragEnd={onFlick}
-              onClick={!preview && top && count > 1 ? () => go("next") : undefined}
+              onClick={live && top && count > 1 ? () => go("next") : undefined}
               aria-hidden={!top || undefined}
             >
               <PrintPhoto src={GIFT_API.media(photo.key)} alt={photoAlt(photo.caption)} eager={depth < 2} />
@@ -90,7 +92,8 @@ export function Photos({ object, preview }: ObjectProps<PhotosObject>) {
           );
         })}
       </div>
-      {!preview && count > 1 && (
+      {!preview && !live && count > 1 && <p className="gobj-photos-controls gobj-photos-count">{count} photos</p>}
+      {live && count > 1 && (
         <div className="gobj-photos-controls">
           <button type="button" className="gobj-photo-turn" aria-label="Previous photo" onClick={() => go("previous")}>
             <Arrow way="left" />

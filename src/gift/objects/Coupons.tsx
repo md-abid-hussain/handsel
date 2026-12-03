@@ -112,7 +112,7 @@ function useRedemptions(
   return { redeemed, redeem, said, problem: failureMessage(server.failed) };
 }
 
-export function Coupons({ object, preview, giftId, state, onEvent }: ObjectProps<CouponsObject>) {
+export function Coupons({ object, preview, held, giftId, state, onEvent }: ObjectProps<CouponsObject>) {
   const titleId = useId();
   const { redeemed, redeem, said, problem } = useRedemptions(object, preview, giftId, state, onEvent);
 
@@ -135,6 +135,8 @@ export function Coupons({ object, preview, giftId, state, onEvent }: ObjectProps
             index={i}
             redeemed={redeemed[i] ?? false}
             preview={preview}
+            // Lying on the table it is only looked at: no buttons until it is picked up.
+            live={!preview && held !== false}
             onRedeem={() => redeem(i)}
           />
         ))}
@@ -158,6 +160,8 @@ interface CouponProps {
   index: number;
   redeemed: boolean;
   preview: boolean;
+  /** Can be torn off here and now (not a preview, not lying on the table). */
+  live: boolean;
   onRedeem: () => void;
 }
 
@@ -173,7 +177,7 @@ interface Pull {
  * One coupon, joined to the booklet's spine by a perforation. Pull it to the
  * right and the perforation gives; or press Redeem.
  */
-function Coupon({ promise, index, redeemed, preview, onRedeem }: CouponProps) {
+function Coupon({ promise, index, redeemed, live, onRedeem }: CouponProps) {
   const reduce = useReducedMotion();
   const leafRef = useRef<HTMLDivElement>(null);
   const pullRef = useRef<Pull | null>(null);
@@ -226,7 +230,7 @@ function Coupon({ promise, index, redeemed, preview, onRedeem }: CouponProps) {
   }
 
   function onPointerDown(e: ReactPointerEvent<HTMLDivElement>) {
-    if (redeemed || preview || e.button !== 0) return;
+    if (redeemed || !live || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button")) return;
     const el = leafRef.current;
     if (!el) return;
@@ -267,7 +271,7 @@ function Coupon({ promise, index, redeemed, preview, onRedeem }: CouponProps) {
         onPointerCancel={onPointerEnd}
       >
         <p className="gobj-coupon-promise font-hand">{promise}</p>
-        {!preview && !redeemed && (
+        {live && !redeemed && (
           <button type="button" className="gobj-paper-btn" onClick={tearOff}>
             Redeem<span className="sr-only">: {promise}</span>
           </button>

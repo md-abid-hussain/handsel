@@ -22,6 +22,11 @@
   position: relative;
 }
 
+/* Parts hidden while an object lies on the table stay hidden whatever their display. */
+.gobj [hidden] {
+  display: none !important;
+}
+
 /* Guidance printed on the table, under an object. */
 .gobj-hint {
   margin: 0.7rem 0 0;
@@ -661,7 +666,7 @@
   -webkit-user-select: all;
 }
 .gobj-open {
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   padding: 0.5rem 1.1rem;
   font-size: 0.95rem;
   text-decoration: none;
@@ -691,7 +696,7 @@
   pointer-events: none;
 }
 .gobj-reveal {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   font-size: 0.85rem;
 }
 .gobj-foil-preview {

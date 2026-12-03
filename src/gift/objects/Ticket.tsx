@@ -33,7 +33,9 @@ const FOIL = "#EFA72B";
 const FOIL_PRINT = "#D48E17";
 const INK = "#1B1A17";
 
-export function Ticket({ object, gift, preview, giftId, state, onEvent }: ObjectProps<TicketObject>) {
+export function Ticket({ object, gift, preview, held, giftId, state, onEvent }: ObjectProps<TicketObject>) {
+  // Lying on the table it is only looked at: no buttons or field until it is picked up.
+  const onTable = held === false;
   const titleId = useId();
   const url = safeHttpsUrl(object.url);
   const code = object.code.trim();
@@ -64,6 +66,7 @@ export function Ticket({ object, gift, preview, giftId, state, onEvent }: Object
           hasCode={hasCode}
           question={question}
           openedBefore={state?.unlocked.includes(object.id) ?? false}
+          onTable={onTable}
           onEvent={onEvent}
         />
       );
@@ -71,7 +74,7 @@ export function Ticket({ object, gift, preview, giftId, state, onEvent }: Object
       // Held by the server, but this page was not told which saved gift it is.
       panel = <p className="gobj-unlock-before">Open the gift from its link to see this.</p>;
     } else {
-      panel = <LocalPanel objectId={object.id} code={code} url={url} onEvent={onEvent} />;
+      panel = <LocalPanel objectId={object.id} code={code} url={url} onTable={onTable} onEvent={onEvent} />;
     }
   }
 
@@ -99,11 +102,13 @@ function LocalPanel({
   objectId,
   code,
   url,
+  onTable,
   onEvent,
 }: {
   objectId: string;
   code: string;
   url: string | null;
+  onTable: boolean;
   onEvent?: GiftObjectEventHandler | undefined;
 }) {
   const marks = browserMarks();
@@ -122,9 +127,9 @@ function LocalPanel({
       label={code ? "Scratch to see the code" : "Scratch to see the link"}
       open={open}
       onThreshold={reveal}
-      button={open ? null : { label: code ? "Reveal the code" : "Reveal the link", onClick: reveal }}
+      button={open || onTable ? null : { label: code ? "Reveal the code" : "Reveal the link", onClick: reveal }}
     >
-      <Secret code={code} url={url ?? ""} />
+      <Secret code={code} url={url ?? ""} onTable={onTable} />
     </ScratchPanel>
   );
 }
@@ -180,6 +185,7 @@ function SealedPanel({
   hasCode,
   question,
   openedBefore,
+  onTable,
   onEvent,
 }: {
   giftId: string;
@@ -187,6 +193,7 @@ function SealedPanel({
   hasCode: boolean;
   question: string | null;
   openedBefore: boolean;
+  onTable: boolean;
   onEvent?: GiftObjectEventHandler | undefined;
 }) {
   const [unlocker, view] = useUnlocker(giftId, objectId, onEvent);
@@ -201,7 +208,7 @@ function SealedPanel({
     return (
       <>
         {before}
-        <QuestionPanel question={question} unlocker={unlocker} view={view} hasCode={hasCode} />
+        <QuestionPanel question={question} unlocker={unlocker} view={view} hasCode={hasCode} onTable={onTable} />
       </>
     );
   }
@@ -216,7 +223,7 @@ function SealedPanel({
         open={open}
         onThreshold={() => void unlocker.unlock()}
         button={
-          open || view.phase === "closed"
+          open || onTable || view.phase === "closed"
             ? null
             : {
                 label: retry ? "Try again" : hasCode ? "Reveal the code" : "Reveal the link",
@@ -227,7 +234,7 @@ function SealedPanel({
         status={message}
         tone={view.phase}
       >
-        {open ? <Secret code={view.code} url={view.url} /> : null}
+        {open ? <Secret code={view.code} url={view.url} onTable={onTable} /> : null}
       </ScratchPanel>
     </>
   );
@@ -238,11 +245,13 @@ function QuestionPanel({
   unlocker,
   view,
   hasCode,
+  onTable,
 }: {
   question: string;
   unlocker: Unlocker;
   view: UnlockView;
   hasCode: boolean;
+  onTable: boolean;
 }) {
   const fieldId = useId();
   const noteId = useId();
@@ -260,7 +269,17 @@ function QuestionPanel({
   if (view.phase === "open") {
     return (
       <div ref={secretRef} className="gobj-question-open">
-        <Secret code={view.code} url={view.url} />
+        <Secret code={view.code} url={view.url} onTable={onTable} />
+      </div>
+    );
+  }
+
+  // On the table: the question, and how to get at the answer field. What was typed stays.
+  if (onTable) {
+    return (
+      <div className="gobj-question">
+        <p className="gobj-question-text font-hand">{question}</p>
+        <p className="gobj-question-label">Pick it up to answer.</p>
       </div>
     );
   }
@@ -320,7 +339,7 @@ function QuestionPanel({
 
 /* ---------- The code and the link, once revealed ---------- */
 
-function Secret({ code, url }: Revealed) {
+function Secret({ code, url, onTable = false }: Revealed & { onTable?: boolean }) {
   const [copy, setCopy] = useState<"idle" | "copied" | "selected">("idle");
   const codeRef = useRef<HTMLParagraphElement>(null);
   const link = url ? safeHttpsUrl(url) : null;
@@ -350,17 +369,21 @@ function Secret({ code, url }: Revealed) {
           <p ref={codeRef} className="gobj-code">
             {code}
           </p>
-          <button type="button" className="gobj-paper-btn" onClick={() => void copyCode()}>
-            {copy === "copied" ? "Copied" : "Copy"}
-          </button>
+          {!onTable && (
+            <button type="button" className="gobj-paper-btn" onClick={() => void copyCode()}>
+              {copy === "copied" ? "Copied" : "Copy"}
+            </button>
+          )}
         </div>
       )}
       {link && (
         <div className="gobj-secret-link">
-          <a className="btn btn-ink gobj-open" href={link} target="_blank" rel="noopener noreferrer">
-            Open link
-          </a>
-          <span className="gobj-host">{linkHost(link)}</span>
+          {!onTable && (
+            <a className="btn btn-ink gobj-open" href={link} target="_blank" rel="noopener noreferrer">
+              Open link
+            </a>
+          )}
+          <span className="gobj-host">{onTable ? `Link to ${linkHost(link)}` : linkHost(link)}</span>
         </div>
       )}
       {copy === "selected" && (

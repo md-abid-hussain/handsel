@@ -12,6 +12,8 @@ type Status = "idle" | "loading" | "error";
  * should; only one sound at a time, so the music box stops when it starts.
  */
 export function VoiceNote({ object, gift, preview, held }: ObjectProps<VoiceObject>) {
+  // Lying on the table it is only looked at: the player appears once it is picked up.
+  const onTable = held === false;
   const titleId = useId();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
@@ -121,7 +123,7 @@ export function VoiceNote({ object, gift, preview, held }: ObjectProps<VoiceObje
               setStatus("error");
             }}
           />
-          <div className="gobj-voice-controls">
+          <div className="gobj-voice-controls" hidden={onTable}>
             <button
               type="button"
               className="gobj-voice-play"
@@ -153,7 +155,7 @@ export function VoiceNote({ object, gift, preview, held }: ObjectProps<VoiceObje
               {clockTime(time)} / {clockTime(length)}
             </span>
           </div>
-          <p className="gobj-voice-status" aria-live="polite">
+          <p className="gobj-voice-status" aria-live="polite" hidden={onTable}>
             {statusText}
           </p>
         </>
