@@ -232,19 +232,16 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - Phone size (375 to 390 px): every make step, the gift page before and after opening, each object in hand, the reply panel, the sender's page. No sideways scrolling.
 - Edge cases: missing and invalid links, empty box, letter at its limit, http links refused, an 9 MB photo shrunk to about 290 KB.
 
-**Known problems (from that pass), not yet fixed**
-1. "Wrap a gift back" opens an empty tag: the names are not carried over (`src/views/OpenView.tsx` passes nothing).
-2. Keyboard focus: the hidden "Pull the ribbon" button sits under the 3D canvas so focus is invisible there; focus falls to the page body after opening the parcel, after adding the fourth promise, after removing a promise, and after a refused recording; "Add a promise" does not focus the new line.
-3. Small tap targets on phones: "Open it for me" (about 90 by 20 px) and the logo link.
-4. Copy: the wrapping step promises a countdown the recipient never sees; "Draft it again" shows when nothing was drafted; the sign-off can repeat the sender's name; the "no gift here" page tells a sender to "ask whoever sent it".
+**Known problems from that pass: fixed Dec 3** (commits `74c57f0` and `7d81817`; 693 tests pass)
+1. "Wrap a gift back" now starts the make flow with the names swapped (`startReplyGift` in `src/make/reply.ts`).
+2. Keyboard focus is kept on the recipient's page and in the make steps.
+3. Tap areas are at least 44 px on the shared shell, the recipient's page and the sender's page. The landing page's own header is still small at 375 px.
+4. Copy corrected: no countdown promised, "Draft it again" only after a draft, the sender's name printed once, two versions of the "no gift here" notice.
+5. Drafted letters are short and are asked for again rather than cut; the prompt forbids inventing or hinting at facts.
+6. Privacy wording is on the photos step, the voice step, the last step and the reply panel. The sender's page keeps the same id as the gift link, and the pages say so.
 
-**In progress (updated Dec 3, later)**
-- Landing session, round 2: merged as pull request 2 (`main` at `9a56904`, 645 tests pass). It is still making frame sheets of the landing scroll in its own worktree. The recipient's opening and the make flow's send step both changed in that merge and have not been re-verified by the lead.
-- Section 12 A, the known problems above plus draft quality and privacy wording, briefed to three sessions:
-  - interaction-polish (`src/make/**`): `startReplyGift({ to, from })` exported from `src/make/index.ts`, focus in the promises and voice steps, the countdown and "Draft it again" copy, the repeated sign-off name, privacy lines on the photos, voice and last steps.
-  - make-flow (`src/views/**` except `Landing.tsx`, `src/App.tsx`, `src/ui/*.tsx`, small edits in `ParcelStage.tsx` and `Parcel3D.tsx`): the wrap-back call, focus on the recipient's page, tap targets, the "no gift here" notices, privacy wording in the reply panel.
-  - gift-server (`netlify/server/gifts/**`): letter length, no invented facts, the sign-off, the model label in `try-generate.ts`.
-- The sender's page keeps the same id as the gift link; the reply panel says that anyone with the link can see replies.
+**In progress (Dec 3, 3:30 pm)**
+- Two sessions in their own worktrees, started and then stopped at the owner's request, waiting to carry on: `open-and-share` (12 C: confetti when the box opens, share buttons) and `flow-check` (12 B: the whole flow with real photos at desktop and phone size, findings in `docs/flow-check.md`).
 
 **Not yet verified by anyone**
 - Recording a voice note with a real microphone.
@@ -261,7 +258,7 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 
 The owner's instruction (Dec 3): commit first; let the running session finish; then work through this list. Sub-sessions build, the lead coordinates and verifies. Keep Netlify cost at zero if possible, and never above the 9 dollar plan.
 
-**A. Fix what verification found** (section 11, problems 1 to 4).
+**A. Fix what verification found**: done Dec 3 (section 11).
 
 **B. Validate the whole workflow again with pictures**
 - Use real sample photos so the result shows properly. Skip audio for now.
