@@ -14,7 +14,7 @@ import { capturePointer } from "./dom";
 import { browserMarks, redeemKey } from "./logic/marks";
 import { tearProgress } from "./logic/paper";
 import { type RedeemView, type Redeemer, createRedeemer } from "./logic/redeem";
-import { getClientId } from "../../live";
+import { askerHeaders } from "../api";
 import { browserFetch } from "./logic/server";
 import type { GiftObjectEventHandler, ObjectProps } from "./types";
 
@@ -78,7 +78,8 @@ function useRedemptions(
           giftId,
           objectId: object.id,
           confirmed: state?.redeemed[object.id] ?? [],
-          clientId: getClientId(),
+          // The same headers the gift was loaded with: the sender's own browser answers as the sender.
+      asker: () => askerHeaders(giftId),
           onConfirmed: (index) => {
             setSaid(`Redeemed: ${object.promises[index] ?? ""}`);
             report.current?.({ objectId: object.id, kind: "redeem", index });

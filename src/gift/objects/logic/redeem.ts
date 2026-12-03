@@ -4,7 +4,7 @@
  * back and a message says why. What the server says is redeemed stays
  * redeemed, from any device. Pure apart from the fetch.
  */
-import { type FetchLike, type RedeemResult, requestRedeem } from "./server";
+import { type AskerHeaders, type FetchLike, type RedeemResult, requestRedeem } from "./server";
 
 export interface RedeemView {
   /** Confirmed by the server, or waiting for it: shown stamped. */
@@ -30,15 +30,15 @@ export interface RedeemerOptions {
   objectId: string;
   /** What the gift's state said when the page loaded. */
   confirmed: readonly number[];
-  /** This browser's id, sent so a gift limited to a number of browsers knows it. */
-  clientId?: string;
+  /** Who is asking, looked up for each request (see AskerHeaders). */
+  asker?: () => AskerHeaders;
   /** Called once per coupon, when the server confirms it. */
   onConfirmed?: (index: number) => void;
 }
 
 const union = (a: readonly number[], b: readonly number[]) => [...new Set([...a, ...b])].sort((x, y) => x - y);
 
-export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, clientId, onConfirmed }: RedeemerOptions): Redeemer {
+export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, asker, onConfirmed }: RedeemerOptions): Redeemer {
   let confirmed = union(initial, []);
   let pending: number[] = [];
   let failed: RedeemView["failed"] = null;
@@ -56,7 +56,7 @@ export function createRedeemer({ fetch, giftId, objectId, confirmed: initial, cl
     pending = [...pending, index];
     failed = null;
     publish();
-    const result = await requestRedeem(fetch, giftId, objectId, index, clientId);
+    const result = await requestRedeem(fetch, giftId, objectId, index, asker?.());
     pending = pending.filter((i) => i !== index);
     if (result.ok) {
       confirmed = union(confirmed, result.state.redeemed[objectId] ?? []);
