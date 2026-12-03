@@ -460,6 +460,7 @@ export class ParcelScene {
   private readonly topFlat: Float32Array;
   private readonly edgeShade: THREE.Group;
   private readonly tagString: THREE.Mesh;
+  private readonly backdropWatch: MutationObserver;
   private stringKey = "";
   /** Small torn bits, one instanced draw: position, velocity, spin, age (-1 = free). */
   private readonly bits: THREE.InstancedMesh;
@@ -591,6 +592,18 @@ export class ParcelScene {
       true,
     );
     pool.position.set(-0.25, 0.002, 0.15);
+    // Warm lamplight added to a cold cloth turns grey: on a blue table the
+    // pool is kept faint. Follows the page's backdrop as it changes.
+    const poolMaterial = pool.material as THREE.MeshBasicMaterial;
+    const tintPool = () => {
+      const felt = getComputedStyle(container).getPropertyValue("--color-felt").trim();
+      const hex = /^#([0-9a-f]{6})$/i.exec(felt)?.[1];
+      const [r, , b] = hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [0, 0, 0];
+      poolMaterial.opacity = (b ?? 0) > (r ?? 0) + 16 ? 0.2 : 0.5;
+    };
+    tintPool();
+    this.backdropWatch = new MutationObserver(tintPool);
+    this.backdropWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-backdrop"] });
     // Where the box meets the table, the light cannot reach.
     const contact = flat(
       radialTexture([
@@ -1396,6 +1409,7 @@ export class ParcelScene {
     cancelAnimationFrame(this.frame);
     this.observer.disconnect();
     this.visibility.disconnect();
+    this.backdropWatch.disconnect();
     document.removeEventListener("visibilitychange", this.wake);
     const canvas = this.renderer.domElement;
     canvas.removeEventListener("pointerdown", this.onPointerDown);
