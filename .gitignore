@@ -6,3 +6,4 @@ dist
 # Local tooling and scratch
 .claude/settings.local.json
 *.log
+.claude/worktrees/
