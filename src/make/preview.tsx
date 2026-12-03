@@ -6,7 +6,7 @@
  * mode), laid out at a fixed width and drawn smaller to fit whatever slot it
  * is given, so it keeps its proportions in the box on the making screen.
  */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Gift, GiftObject, Wrapping } from "../../shared/gift";
 import type { Melody } from "../audio";
 import { GiftObjectView, giftMelody } from "../gift/objects";
@@ -55,6 +55,42 @@ export function ObjectPreview({ object, gift }: ObjectPreviewProps) {
         <GiftObjectView object={object} gift={gift} mode="preview" />
       </div>
     </div>
+  );
+}
+
+interface SidePreviewProps {
+  /** Who the gift is for, for the heading "How Sam finds it"; empty if not known yet. */
+  to: string;
+  gift: Gift;
+  objects: GiftObject[];
+  /** Said in place of the preview while there is nothing to show. */
+  blank: string;
+  children?: ReactNode;
+}
+
+/**
+ * Beside a step, on a wide screen: what is being made, as the recipient
+ * will find it in the box. Hidden on narrow screens, where the step itself
+ * is all there is room for; anything in `children` shows at every size.
+ */
+export function SidePreview({ to, gift, objects, blank, children }: SidePreviewProps) {
+  const label = to ? `How ${to} finds it` : "How they find it";
+  return (
+    <aside className="mk-media-side" aria-label={label}>
+      <div className="mk-side-preview" aria-hidden="true">
+        <p className="mk-side-label">{label}</p>
+        {objects.length > 0 ? (
+          <div className="grid gap-6">
+            {objects.map((object) => (
+              <ObjectPreview key={object.id} object={object} gift={gift} />
+            ))}
+          </div>
+        ) : (
+          <p className="mk-side-blank">{blank}</p>
+        )}
+      </div>
+      {children}
+    </aside>
   );
 }
 

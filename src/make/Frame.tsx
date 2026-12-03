@@ -9,7 +9,7 @@ export const BAR_END = "mk-bar-end";
 export function ActionBar({ children }: { children: ReactNode }) {
   return (
     <div className="mk-actionbar">
-      <div className="mx-auto flex w-full max-w-[40rem] items-center justify-between gap-3">{children}</div>
+      <div className="mx-auto flex w-full max-w-[62rem] items-center justify-between gap-3">{children}</div>
     </div>
   );
 }
@@ -20,7 +20,6 @@ interface StepFrameProps {
   lead?: ReactNode;
   /** Shown beside the count on steps that can be left empty. */
   optional?: boolean;
-  wide?: boolean;
   children: ReactNode;
   onBack?: (() => void) | undefined;
   /** Left out on the last step, which has its own way to finish. */
@@ -29,10 +28,10 @@ interface StepFrameProps {
   nextDisabled?: boolean;
 }
 
-export function StepFrame({ step, title, lead, optional, wide, children, onBack, onNext, nextLabel = "Next", nextDisabled }: StepFrameProps) {
+export function StepFrame({ step, title, lead, optional, children, onBack, onNext, nextLabel = "Next", nextDisabled }: StepFrameProps) {
   const n = stepNumber(step);
   return (
-    <section className={`mk-step ${wide ? "mk-step-wide" : ""}`} aria-labelledby="make-heading">
+    <section className="mk-step" aria-labelledby="make-heading">
       <p className="mk-step-count">
         Step {n} of {STEPS.length}
         {optional ? <span className="mk-step-optional">Optional</span> : null}

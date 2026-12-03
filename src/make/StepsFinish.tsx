@@ -9,7 +9,8 @@ import { PackingTable } from "../parcel3d/PackingTable";
 import { ParcelPreview } from "../parcel3d/ParcelPreview";
 import { BACKDROP_NAME, backdropOrDefault, centreOf, revealBackdrop } from "../ui/effects";
 import { saveGift, type SaveResult } from "./api";
-import { STEP_NAME, describeContents } from "./copy";
+import { STEP_NAME, capitalised, describeContents } from "./copy";
+import { directional } from "./direction";
 import { BAR_END, type StepProps } from "./Frame";
 import { buildGift, parseLocalTime, ribbonClashes, toLocalTime, type Action, type Draft, type Step } from "./draft";
 import { MiniParcel, PaperCanvas, RIBBON_NAME, paperName } from "./paper";
@@ -22,11 +23,13 @@ import { firstProblemStep, readyGift } from "./validate";
  * when the choice changes it travels from the old option to the new one,
  * arriving from whichever side it left.
  */
-function Marker({ group, className }: { group: string; className: string }) {
+function Marker({ group, className, radius }: { group: string; className: string; radius?: number }) {
   return (
     <motion.span
       layoutId={`mk-marker-${group}`}
       className={className}
+      // Given here rather than in CSS so the corners keep their shape while the mark stretches between options of different widths.
+      style={radius === undefined ? undefined : { borderRadius: radius }}
       aria-hidden="true"
       transition={{ type: "spring", stiffness: 520, damping: 38, mass: 0.7 }}
     />
@@ -64,8 +67,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
   const opens = parseLocalTime(draft.openAt);
 
   return (
-    <div className="mk-wrap-panel grid items-start gap-10 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-14">
-      <div className="flex justify-center py-2 lg:sticky lg:top-6">
+    <div className="mk-wrap-panel grid items-start gap-10 lg:gap-14">
+      <div className="mk-wrap-parcel flex justify-center py-2 lg:sticky lg:top-6">
         <ParcelPreview
           wrapping={wrapping}
           to={draft.to}
@@ -80,8 +83,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             Paper <span className="mk-legend-value">{paperName(wrapping.paper)}</span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2.5">
-            {PAPER_IDS.map((id) => (
-              <label key={id} className="mk-swatch" data-checked={wrapping.paper === id || undefined}>
+            {PAPER_IDS.map((id, i) => (
+              <label key={id} className="mk-swatch" data-checked={wrapping.paper === id || undefined} {...directional(i)}>
                 <input
                   type="radio"
                   name="paper"
@@ -91,6 +94,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                   onChange={() => dispatch({ type: "set-paper", paper: id })}
                 />
                 <PaperCanvas paper={id} className="mk-swatch-paper" />
+                <span className="mk-wash" aria-hidden="true" />
                 {wrapping.paper === id && <Marker group="paper" className="mk-marker mk-marker-paper" />}
                 <span className="sr-only">{paperName(id)}</span>
               </label>
@@ -107,9 +111,10 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
             </span>
           </legend>
           <div className="mt-2 flex flex-wrap gap-2.5">
-            {RIBBON_IDS.map((id) => (
+            {RIBBON_IDS.map((id, i) => (
               <label
                 key={id}
+                {...directional(i)}
                 className="mk-ribbon-swatch"
                 data-checked={wrapping.ribbon === id || undefined}
                 data-clash={ribbonClashes(wrapping.paper, id) || undefined}
@@ -122,6 +127,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                   checked={wrapping.ribbon === id}
                   onChange={() => dispatch({ type: "set-ribbon", ribbon: id })}
                 />
+                <span className="mk-wash" aria-hidden="true" />
                 <span className="mk-ribbon-chip" style={{ background: RIBBONS[id] }} />
                 {wrapping.ribbon === id && <Marker group="ribbon" className="mk-marker mk-marker-ribbon" />}
                 <span className="sr-only">
@@ -139,8 +145,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
           </legend>
           <p className="mt-1 text-sm text-cream/70">What the parcel sits on when they open it. This page shows it too.</p>
           <div className="mt-2.5 flex flex-wrap gap-2.5">
-            {BACKDROP_IDS.map((id) => (
-              <label key={id} className="mk-table-swatch" data-checked={backdrop === id || undefined}>
+            {BACKDROP_IDS.map((id, i) => (
+              <label key={id} className="mk-table-swatch" data-checked={backdrop === id || undefined} {...directional(i)}>
                 <input
                   type="radio"
                   name="backdrop"
@@ -154,6 +160,7 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                   }}
                 />
                 <span className="mk-table-chip" data-backdrop={id} />
+                <span className="mk-wash" aria-hidden="true" />
                 {backdrop === id && <Marker group="table" className="mk-marker mk-marker-table" />}
                 <span className="sr-only">{BACKDROP_NAME[id]}</span>
               </label>
@@ -168,10 +175,10 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
           <p className="mt-1 text-sm text-cream/70">A music box plays it when the lid lifts.</p>
           <div className="mt-2.5 flex flex-wrap gap-2">
             {[...(hasWritten ? [{ id: "written" as const, name: `Written for ${to}` }] : []), ...MELODIES.map((m) => ({ id: m.id, name: m.name }))].map(
-              (option) => {
+              (option, i) => {
                 const checked = tuneChoice === option.id;
                 return (
-                  <label key={option.id} className="mk-tune-option" data-checked={checked || undefined}>
+                  <label key={option.id} className="mk-tune-option" data-checked={checked || undefined} {...directional(i)}>
                     <input
                       type="radio"
                       name="tune"
@@ -180,7 +187,8 @@ export function WrappingStep({ draft, dispatch, errorFor, touch }: WrappingStepP
                       checked={checked}
                       onChange={() => dispatch({ type: "set-melody", melody: option.id as MelodyId | "written" })}
                     />
-                    {checked && <Marker group="tune" className="mk-marker mk-marker-tune" />}
+                    {checked && <Marker group="tune" className="mk-marker mk-marker-tune" radius={20} />}
+                    <span className="mk-wash" aria-hidden="true" />
                     <span className="mk-tune-name">{option.name}</span>
                   </label>
                 );
@@ -354,7 +362,7 @@ export function SendStep({ draft, uploading, onGo, onSent }: SendStepProps) {
           <>
             <h2 className="font-display text-xl text-cream">In the box</h2>
             <p className="mt-1 text-cream/80">
-              {describeContents(built.gift.objects)}. {to === "them" ? "They pull" : `${to} pulls`} the ribbon and tears the paper to get to
+              {capitalised(describeContents(built.gift.objects))}. {to === "them" ? "They pull" : `${to} pulls`} the ribbon and tears the paper to get to
               {built.gift.objects.length === 1 ? " it" : " them"}.
             </p>
             <ul className="mk-review">
