@@ -1,6 +1,6 @@
 # Handsel: requirements audit for Netlify Unwrapped (week 1)
 
-> **Snapshot.** This describes the app as of the morning of Dec 3 2026. Since then it was renamed Handsel, gifts are kept 30 days (not 60), a sender can delete a gift at any time, can let in only the first 1, 2, 3, 5 or 10 browsers, and gets a four-word code for their list; drafts run at high effort (about 19 s). `PLAN.md` has the current state.
+> **Snapshot.** This describes the app as of the morning of Dec 3 2026. Since then it was renamed Handsel, gifts are kept 30 days (not 60), a sender can delete a gift at any time, can let in only the first 1, 2, 3, 5 or 10 browsers, and gets a four-word code for their list; drafts run at high effort (about 19 s). Production was deployed on Dec 3 from `da88317`, and the Netlify project, then `under-wraps-889`, was renamed `handsel-gift`: the site is live at https://handsel-gift.netlify.app. `PLAN.md` has the current state, and `final-check.md` the current status against the rules.
 
 Written Thu Dec 3 2026 by a read-only audit session. Every source below was read on Dec 3 2026. Quotes are exact. Anything marked **(inferred)** is my reading, not something a page says.
 

@@ -6,6 +6,8 @@ Handsel lets one person pack a small box for another and send it as one link. In
 
 Built for Netlify Unwrapped 2026 (theme: gifting), on Netlify Server.
 
+Live at https://handsel-gift.netlify.app.
+
 ## How it works
 
 **The sender** (`/make`) goes through a few short steps:
@@ -65,7 +67,7 @@ npm run build        # the pages, into dist/
 
 ## Deploy
 
-On Netlify, `netlify.toml` builds with `npm run build` on Node 24 and publishes `dist/`. `netlify/server/index.ts` runs as Netlify Server on `/api/*`. Gifts, media, room logs and sender lists are kept in Netlify Blobs. Set `TEAR_HERE_ANTHROPIC_KEY` in the site's environment variables before the deploy that should use it.
+The live site is the Netlify project `handsel-gift`. On Netlify, `netlify.toml` builds with `npm run build` on Node 24 and publishes `dist/`. `netlify/server/index.ts` runs as Netlify Server on `/api/*`. Gifts, media, room logs and sender lists are kept in Netlify Blobs. Set `TEAR_HERE_ANTHROPIC_KEY` in the site's environment variables before the deploy that should use it.
 
 ## Folders
 
