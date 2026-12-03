@@ -795,7 +795,7 @@
  * Table.tsx before the page is painted); with a mouse they also lie askew.
  */
 .gobj-table:is([data-layout="spread"], [data-layout="loose"]) {
-  --table-w: min(100vw - 3rem, 86rem);
+  --table-w: min(100vw - 2 * var(--page-gutter), var(--page-wide));
   width: var(--table-w);
   margin-left: calc(50% - var(--table-w) / 2);
   padding-bottom: 3.5rem;
