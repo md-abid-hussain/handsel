@@ -5,6 +5,7 @@ import {
   initialOrder,
   nextOrder,
   photoAlt,
+  pixelSteps,
   previousOrder,
   printPose,
 } from "../../src/gift/objects/logic/photos";
@@ -99,5 +100,28 @@ describe("clockTime", () => {
     expect(clockTime(65)).toBe("1:05");
     expect(clockTime(Number.POSITIVE_INFINITY)).toBe("0:00");
     expect(clockTime(Number.NaN)).toBe("0:00");
+  });
+});
+
+describe("pixelSteps", () => {
+  it("goes from coarse blocks to fine, quickly", () => {
+    const steps = pixelSteps(320, 240);
+    expect(steps.length).toBeGreaterThanOrEqual(3);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!.cols).toBeGreaterThan(steps[i - 1]!.cols);
+    expect(steps.reduce((t, s) => t + s.ms, 0)).toBeLessThanOrEqual(450);
+  });
+
+  it("keeps the blocks square whatever the picture's shape", () => {
+    for (const [w, h] of [
+      [300, 400],
+      [400, 225],
+      [300, 300],
+    ] as const) {
+      for (const step of pixelSteps(w, h)) expect(Math.abs(w / step.cols - h / step.rows)).toBeLessThan(w / step.cols / 2 + 1);
+    }
+  });
+
+  it("gives nothing to draw for an empty picture", () => {
+    expect(pixelSteps(0, 200)).toEqual([]);
   });
 });

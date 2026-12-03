@@ -383,7 +383,7 @@ function Secret({ code, url, onTable = false }: Revealed & { onTable?: boolean }
               Open link
             </a>
           )}
-          <span className="gobj-host">{onTable ? `Link to ${linkHost(link)}` : linkHost(link)}</span>
+          <span className="gobj-link-host">{onTable ? `Link to ${linkHost(link)}` : linkHost(link)}</span>
         </div>
       )}
       {copy === "selected" && (

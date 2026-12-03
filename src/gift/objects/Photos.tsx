@@ -1,20 +1,34 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { type PanInfo, motion, useReducedMotion } from "motion/react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type PanInfo,
+  animate,
+  motion,
+  useMotionValue,
+  useReducedMotion,
+  useTransform,
+} from "motion/react";
 import { GIFT_API, type PhotosObject } from "../../../shared/gift";
-import { initialOrder, nextOrder, photoAlt, previousOrder, printPose } from "./logic/photos";
+import { initialOrder, nextOrder, photoAlt, pixelSteps, previousOrder, printPose } from "./logic/photos";
 import type { ObjectProps } from "./types";
 
-/** How long a print takes to slide out from the stack before it changes place. */
-const SLIDE_MS = 190;
-/** A flick at least this far (CSS px) sends the top print to the back. */
+/** A flick at least this far (CSS px), or this fast (px/s), sends the top print to the back. */
 const FLICK = 56;
+const FLICK_SPEED = 420;
+/** How far aside a print is lifted before it goes under or onto the stack, as a share of its width. */
+const ASIDE = 0.62;
 
-type Shuffle = { index: number; way: "out" | "in" } | null;
+const SETTLE = { type: "spring", stiffness: 300, damping: 28 } as const;
+const LIFT_OUT = { duration: 0.24, ease: [0.25, 0.1, 0.25, 1] } as const;
+
+type Way = "left" | "right";
+/** One print on its way: lifted aside ("out"), then laid where it now belongs ("home"). */
+type Moving = { index: number; way: Way; to: "back" | "top"; stage: "out" | "home" } | null;
 
 /**
- * Prints of moments shared: a small fanned stack, each with a white border
- * and a line written under the picture. Flip through with the buttons, a tap
- * on the top print, or a flick sideways.
+ * Prints of moments shared: a small stack, each with a white border, the
+ * picture at its own shape and a line written under it. Flip through with
+ * the buttons, the arrow keys, a tap on the top print, or a flick: the top
+ * print is lifted off and tucked under, and the next one is there.
  */
 export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
   // Lying on the table the stack is only looked at; it can be flipped through once picked up.
@@ -23,31 +37,50 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
   const reduce = useReducedMotion() ?? false;
   const count = object.photos.length;
   const [order, setOrder] = useState(() => initialOrder(count));
-  const [shuffle, setShuffle] = useState<Shuffle>(null);
-  const timer = useRef<number | undefined>(undefined);
+  const [moving, setMoving] = useState<Moving>(null);
   const title = object.title.trim();
   const front = order[0] ?? 0;
 
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
-  function go(way: "next" | "previous") {
-    if (count < 2 || shuffle) return;
+  function go(way: "next" | "previous", side?: Way) {
+    if (count < 2 || moving) return;
     if (reduce) {
       setOrder(way === "next" ? nextOrder : previousOrder);
       return;
     }
-    // The top print slides out and is tucked under; or the bottom one slides out and is laid on top.
-    const index = way === "next" ? front : (order[order.length - 1] ?? front);
-    setShuffle({ index, way: way === "next" ? "out" : "in" });
-    timer.current = window.setTimeout(() => {
-      setOrder(way === "next" ? nextOrder : previousOrder);
-      setShuffle(null);
-    }, SLIDE_MS);
+    if (way === "next") {
+      // The top print comes off, to the side it was pushed, and is tucked under the rest.
+      setMoving({ index: front, way: side ?? "left", to: "back", stage: "out" });
+    } else {
+      // The bottom print is drawn out from under, to the left, and laid on top.
+      setMoving({ index: order[order.length - 1] ?? front, way: side ?? "left", to: "top", stage: "out" });
+    }
+    setOrder(way === "next" ? nextOrder : previousOrder);
   }
 
-  function onFlick(_: unknown, info: PanInfo) {
-    if (Math.abs(info.offset.x) >= FLICK) go(info.offset.x > 0 ? "next" : "previous");
+  function arrived(index: number) {
+    setMoving((was) => {
+      if (!was || was.index !== index) return was;
+      return was.stage === "out" ? { ...was, stage: "home" } : null;
+    });
   }
+
+  // Picked up, the arrow keys turn the prints (unless something is being typed).
+  const goRef = useRef(go);
+  goRef.current = go;
+  useEffect(() => {
+    if (held !== true || count < 2) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (event.key === "ArrowRight") goRef.current("next", "left");
+      else if (event.key === "ArrowLeft") goRef.current("previous", "left");
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [held, count]);
 
   return (
     <article
@@ -55,6 +88,7 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
       data-preview={preview || undefined}
       aria-labelledby={title ? titleId : undefined}
       aria-label={title ? undefined : count === 1 ? "A photograph" : `${count} photographs`}
+      aria-roledescription={count > 1 ? "stack of photos" : undefined}
     >
       {title && (
         <p id={titleId} className="gobj-photos-label font-hand">
@@ -64,31 +98,23 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
       <div className="gobj-photos-stack">
         {object.photos.map((photo, i) => {
           const depth = Math.max(0, order.indexOf(i));
-          const pose = printPose(i, depth);
-          const top = depth === 0;
-          const aside =
-            shuffle && shuffle.index === i
-              ? { x: shuffle.way === "out" ? "58%" : "-58%", rotate: shuffle.way === "out" ? 9 : -9 }
-              : null;
+          const mine = moving && moving.index === i ? moving : null;
           return (
-            <motion.figure
+            <Print
               key={`${photo.key}-${i}`}
-              className="gobj-print"
-              data-top={top || undefined}
-              style={{ zIndex: count - depth }}
-              initial={false}
-              animate={aside ?? { x: pose.x, y: pose.y, rotate: pose.rotate }}
-              transition={reduce ? { duration: 0 } : { type: "spring", stiffness: 300, damping: 28 }}
-              drag={live && top && count > 1 && !reduce ? "x" : false}
-              dragSnapToOrigin
-              dragElastic={0.5}
-              onDragEnd={onFlick}
-              onClick={live && top && count > 1 ? () => go("next") : undefined}
-              aria-hidden={!top || undefined}
-            >
-              <PrintPhoto src={GIFT_API.media(photo.key)} alt={photoAlt(photo.caption)} eager={depth < 2} />
-              <figcaption className="gobj-print-caption font-hand">{photo.caption}</figcaption>
-            </motion.figure>
+              index={i}
+              depth={depth}
+              count={count}
+              moving={mine}
+              src={GIFT_API.media(photo.key)}
+              caption={photo.caption}
+              eager={!preview}
+              reduce={reduce}
+              canFlick={live && depth === 0 && count > 1 && !moving}
+              onArrived={() => arrived(i)}
+              onFlick={(side) => go("next", side)}
+              onTap={() => go("next", "left")}
+            />
           );
         })}
       </div>
@@ -110,6 +136,122 @@ export function Photos({ object, preview, held }: ObjectProps<PhotosObject>) {
   );
 }
 
+interface PrintProps {
+  index: number;
+  depth: number;
+  count: number;
+  moving: Moving;
+  src: string;
+  caption: string;
+  eager: boolean;
+  reduce: boolean;
+  /** The top print of a stack that is in the hand: it can be flicked or tapped. */
+  canFlick: boolean;
+  onArrived(): void;
+  onFlick(side: Way): void;
+  onTap(): void;
+}
+
+/** One print: where it lies in the stack, and how it is lifted off and laid back. */
+function Print({ index, depth, count, moving, src, caption, eager, reduce, canFlick, onArrived, onFlick, onTap }: PrintProps) {
+  const ref = useRef<HTMLElement>(null);
+  const pose = printPose(index, depth);
+  const x = useMotionValue(pose.x);
+  const y = useMotionValue(pose.y);
+  const rotate = useMotionValue(pose.rotate);
+  const scale = useMotionValue(1);
+  // 0 lying in the stack, 1 held up off it: a deeper, softer shadow.
+  const lift = useMotionValue(0);
+  const shadow = useTransform(
+    lift,
+    (l) =>
+      `0 ${1 + l * 3}px ${1 + l * 3}px rgb(0 0 0 / ${0.25 - l * 0.07}), 0 ${8 + l * 18}px ${18 + l * 22}px rgb(0 0 0 / ${0.3 + l * 0.08})`,
+  );
+  const [ratio, setRatio] = useState<number | null>(null);
+  const arrivedRef = useRef(onArrived);
+  arrivedRef.current = onArrived;
+
+  // Lay the print where it belongs whenever its place in the stack changes, or it is on its way.
+  const stage = moving?.stage ?? null;
+  useEffect(() => {
+    const all = [x, y, rotate, scale, lift];
+    if (reduce) {
+      x.jump(pose.x);
+      y.jump(pose.y);
+      rotate.jump(pose.rotate);
+      scale.jump(1);
+      lift.jump(0);
+      return;
+    }
+    if (moving && stage === "out") {
+      const width = ref.current?.offsetWidth ?? 300;
+      const sign = moving.way === "right" ? 1 : -1;
+      const runs = [
+        animate(x, sign * width * ASIDE, LIFT_OUT),
+        animate(y, pose.y - 22, LIFT_OUT),
+        animate(rotate, pose.rotate + sign * 9, LIFT_OUT),
+        animate(scale, 1.04, LIFT_OUT),
+        animate(lift, 1, LIFT_OUT),
+      ];
+      void runs[0]?.then(() => arrivedRef.current());
+      return () => runs.forEach((r) => r.stop());
+    }
+    const runs = [
+      animate(x, pose.x, SETTLE),
+      animate(y, pose.y, SETTLE),
+      animate(rotate, pose.rotate, SETTLE),
+      animate(scale, 1, SETTLE),
+      animate(lift, 0, { duration: 0.35 }),
+    ];
+    if (moving && stage === "home") void runs[0]?.then(() => arrivedRef.current());
+    return () => runs.forEach((r) => r.stop());
+    // A new pose is a new depth or a new stage; the values are stable.
+  }, [depth, stage, reduce]);
+
+  // While it is lifted aside it stays on top (going to the back) or under (coming to the top),
+  // and changes layer only once it is clear of the stack.
+  let z = count - depth;
+  if (moving && stage === "out") z = moving.to === "back" ? count + 1 : 0;
+
+  function onDragEnd(_: unknown, info: PanInfo) {
+    const far = Math.abs(info.offset.x) >= FLICK || Math.abs(info.velocity.x) >= FLICK_SPEED;
+    if (far) onFlick(info.offset.x > 0 ? "right" : "left");
+    else {
+      void animate(x, pose.x, SETTLE);
+      void animate(lift, 0, { duration: 0.25 });
+    }
+  }
+
+  const top = depth === 0;
+  return (
+    <motion.figure
+      ref={ref}
+      className="gobj-print"
+      data-top={top || undefined}
+      data-shape={ratio === null ? undefined : ratio > 1.05 ? "wide" : ratio < 0.95 ? "tall" : "square"}
+      style={{
+        x,
+        y,
+        rotate,
+        scale,
+        boxShadow: shadow,
+        zIndex: z,
+        ["--ar" as string]: ratio ?? 1,
+      }}
+      drag={canFlick && !reduce ? "x" : false}
+      dragElastic={0.5}
+      dragMomentum={false}
+      onDragStart={() => void animate(lift, 0.6, { duration: 0.15 })}
+      onDragEnd={onDragEnd}
+      onTap={canFlick ? onTap : undefined}
+      aria-hidden={!top || undefined}
+    >
+      <PrintPhoto src={src} alt={photoAlt(caption)} eager={eager || depth < 2} reduce={reduce} onShape={setRatio} />
+      <figcaption className="gobj-print-caption font-hand">{caption}</figcaption>
+    </motion.figure>
+  );
+}
+
 function Arrow({ way }: { way: "left" | "right" }) {
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden>
@@ -127,32 +269,109 @@ function Arrow({ way }: { way: "left" | "right" }) {
 
 type PhotoState = "loading" | "ready" | "failed";
 
-/** The picture itself: space kept while it loads, and a plain note if it will not. */
-function PrintPhoto({ src, alt, eager }: { src: string; alt: string; eager: boolean }) {
+/**
+ * The picture itself, at its own shape (never stretched, never cropped). While
+ * it loads the print keeps its space; once it has, it resolves from coarse
+ * blocks to the full picture, the way a print comes up in the developer.
+ */
+function PrintPhoto({
+  src,
+  alt,
+  eager,
+  reduce,
+  onShape,
+}: {
+  src: string;
+  alt: string;
+  eager: boolean;
+  reduce: boolean;
+  onShape(ratio: number): void;
+}) {
   const [state, setState] = useState<PhotoState>("loading");
   const [attempt, setAttempt] = useState(0);
+  const [developing, setDeveloping] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const url = attempt > 0 ? `${src}?try=${attempt}` : src;
+  const shapeRef = useRef(onShape);
+  shapeRef.current = onShape;
+
+  function ready() {
+    const img = imgRef.current;
+    if (!img || !(img.naturalWidth > 0)) return;
+    shapeRef.current(img.naturalWidth / img.naturalHeight);
+    setState("ready");
+    if (!reduce) setDeveloping(true);
+  }
 
   // A picture already in the cache may have finished before React was listening.
   useEffect(() => {
     const img = imgRef.current;
-    if (img?.complete) setState(img.naturalWidth > 0 ? "ready" : "failed");
+    if (img?.complete) {
+      if (img.naturalWidth > 0) ready();
+      else setState("failed");
+    }
   }, [url]);
+
+  // Coarse blocks to fine, a few steps, then the picture itself.
+  useLayoutEffect(() => {
+    if (!developing) return;
+    const img = imgRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!img || !canvas || !ctx) {
+      setDeveloping(false);
+      return;
+    }
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!(w > 0) || !(h > 0)) {
+      setDeveloping(false);
+      return;
+    }
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    const small = document.createElement("canvas");
+    const sctx = small.getContext("2d");
+    const steps = pixelSteps(w, h);
+    let i = 0;
+    let timer = 0;
+    const draw = () => {
+      const step = steps[i];
+      if (!step || !sctx) {
+        setDeveloping(false);
+        return;
+      }
+      small.width = step.cols;
+      small.height = step.rows;
+      sctx.imageSmoothingEnabled = true;
+      sctx.drawImage(img, 0, 0, step.cols, step.rows);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(small, 0, 0, canvas.width, canvas.height);
+      i += 1;
+      timer = window.setTimeout(draw, step.ms);
+    };
+    draw();
+    return () => window.clearTimeout(timer);
+  }, [developing]);
 
   return (
     <div className="gobj-print-photo" data-state={state}>
       {state !== "failed" ? (
-        <img
-          ref={imgRef}
-          src={url}
-          alt={alt}
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          draggable={false}
-          onLoad={() => setState("ready")}
-          onError={() => setState("failed")}
-        />
+        <>
+          <img
+            ref={imgRef}
+            src={url}
+            alt={alt}
+            loading={eager ? "eager" : "lazy"}
+            decoding="async"
+            draggable={false}
+            onLoad={ready}
+            onError={() => setState("failed")}
+          />
+          {developing && <canvas ref={canvasRef} className="gobj-print-develop" aria-hidden />}
+        </>
       ) : (
         <div className="gobj-print-missing" role="img" aria-label={`${alt} (didn't load)`}>
           <p>This photo didn't load.</p>

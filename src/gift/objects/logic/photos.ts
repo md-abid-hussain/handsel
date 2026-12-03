@@ -52,6 +52,32 @@ export function printPose(photoIndex: number, depth: number): PrintPose {
   return { rotate: lean * (1 + d * 0.35), x: sx * (0.6 + d * 0.4), y: sy * 0.5 + d * 3 };
 }
 
+export interface PixelStep {
+  /** The picture drawn this many blocks across and down. */
+  cols: number;
+  rows: number;
+  /** How long this step shows, ms. */
+  ms: number;
+}
+
+/** Block sizes, CSS px, coarse to fine. */
+const BLOCKS = [30, 16, 9, 5] as const;
+const STEP_MS = 85;
+
+/**
+ * How a picture `width` by `height` px comes up from coarse blocks: a few
+ * steps, each finer, about a third of a second in all. Square blocks
+ * whatever the picture's shape.
+ */
+export function pixelSteps(width: number, height: number): PixelStep[] {
+  if (!(width > 0) || !(height > 0)) return [];
+  return BLOCKS.map((block) => ({
+    cols: Math.max(1, Math.ceil(width / block)),
+    rows: Math.max(1, Math.ceil(height / block)),
+    ms: STEP_MS,
+  }));
+}
+
 /** Alt text for a print: its caption, or a plain word. */
 export function photoAlt(caption: string): string {
   return caption.trim() || "Photo";

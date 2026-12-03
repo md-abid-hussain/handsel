@@ -7,9 +7,10 @@
  * scratched, cranked). Escape, "Put it back" or a press on the table puts
  * it back where it was.
  *
- * On a wide screen with a mouse the objects lie loosely and can be pushed
- * about; on a phone they stay in one column, where dragging would fight
- * scrolling.
+ * On a tablet or a laptop the objects lie side by side, packed into two or
+ * three columns the way things are put down on a table; with a mouse they
+ * also lie loosely askew and can be pushed about. On a phone they stay in
+ * one column, where dragging would fight scrolling.
  *
  * Each object is rendered once, into an element of its own that is moved
  * between its place on the table and the hand. So whatever state it is in
@@ -19,6 +20,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -37,7 +39,16 @@ import {
 import type { Gift, GiftObject, GiftState } from "../../../shared/gift";
 import { useFinePointer, useMediaQuery } from "../../ui/effects/pointer";
 import { GiftObjectView, tiltFor } from "./GiftObjectView";
-import { flipOffset, heldScale, looseColumns, looseRest, pointerLean } from "./logic/table";
+import {
+  HELD_MAX_BY_TYPE,
+  HELD_MAX_SCALE,
+  flipOffset,
+  heldScale,
+  looseRest,
+  packColumns,
+  pointerLean,
+  tablePlan,
+} from "./logic/table";
 import type { GiftObjectEventHandler } from "./types";
 
 const LIFT = { type: "spring", stiffness: 240, damping: 27, mass: 0.9 } as const;
@@ -46,6 +57,8 @@ const TILT = { stiffness: 170, damping: 20, mass: 0.6 } as const;
 const TILT_Y = 4;
 const TILT_X = 3;
 const CLOSE_MS = 320;
+/** The paper surfaces a pointer's light falls on, inside whatever is under it. */
+const LIT = ".gobj-letter-box, .gobj-print[data-top], .gobj-coupons, .gobj-ticket, .gobj-voice, .gobj-mb-box";
 const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 function nameOf(object: GiftObject, gift: Gift): string {
@@ -68,6 +81,24 @@ function nameOf(object: GiftObject, gift: Gift): string {
 function centreOf(el: Element) {
   const box = el.getBoundingClientRect();
   return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/**
+ * A soft light where the pointer is, on each paper surface of `host`: the
+ * lamp the foil sheen and the lean already answer to, brought close.
+ */
+function shine(host: HTMLElement, x: number, y: number) {
+  host.dataset.spot = "";
+  for (const el of Array.from(host.querySelectorAll<HTMLElement>(LIT))) {
+    const box = el.getBoundingClientRect();
+    if (!(box.width > 0) || !(box.height > 0)) continue;
+    el.style.setProperty("--spot-x", `${(((x - box.left) / box.width) * 100).toFixed(1)}%`);
+    el.style.setProperty("--spot-y", `${(((y - box.top) / box.height) * 100).toFixed(1)}%`);
+  }
+}
+
+function unshine(host: HTMLElement) {
+  delete host.dataset.spot;
 }
 
 /** Stops the page behind from scrolling, without the layout jumping where scrollbars take room. */
@@ -103,12 +134,77 @@ export interface GiftTableProps {
 
 export function GiftTable({ gift, giftId, state, onEvent }: GiftTableProps) {
   const fine = useFinePointer();
+  const roomy = useMediaQuery("(min-width: 720px)");
   const wide = useMediaQuery("(min-width: 900px)");
-  const three = useMediaQuery("(min-width: 1240px)");
-  const loose = fine && wide;
+  const count = gift.objects.length;
+  // Side by side from a tablet up; loose and pushable only with a mouse on a wide screen.
+  const spread = roomy && count > 1;
+  const loose = spread && fine && wide;
   const tableRef = useRef<HTMLDivElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
   const [order, setOrder] = useState<string[]>([]);
-  const columns = looseColumns(three ? 1240 : 900, gift.objects.length);
+
+  // Packs the things into columns. Written straight to the page, before it is
+  // painted, so whoever measures where they lie (the box handing them over)
+  // finds them there; and again whenever one changes size (a letter unfolds).
+  useLayoutEffect(() => {
+    const table = tableRef.current;
+    const items = itemsRef.current;
+    if (!table || !items) return;
+    const slots = () => Array.from(items.children).filter((el): el is HTMLElement => el.classList.contains("gobj-slot"));
+    if (!spread) {
+      items.style.removeProperty("height");
+      items.style.removeProperty("--gobj-col-w");
+      for (const slot of slots()) {
+        slot.style.removeProperty("--gx");
+        slot.style.removeProperty("--gy");
+      }
+      return;
+    }
+    let frame = 0;
+    let last = "";
+    const lay = () => {
+      frame = 0;
+      const width = items.clientWidth;
+      const plan = tablePlan(width, count);
+      items.style.setProperty("--gobj-col-w", `${plan.columnWidth}px`);
+      const all = slots();
+      const packed = packColumns(
+        all.map((slot) => slot.offsetHeight),
+        plan,
+      );
+      const left = Math.max(0, (width - packed.width) / 2);
+      const key = packed.at.map((p) => `${p.x},${p.y}`).join(" ") + ` ${packed.height} ${left}`;
+      if (key === last) return;
+      last = key;
+      all.forEach((slot, i) => {
+        const at = packed.at[i];
+        if (!at) return;
+        slot.style.setProperty("--gx", `${Math.round(left + at.x)}px`);
+        slot.style.setProperty("--gy", `${Math.round(at.y)}px`);
+      });
+      items.style.height = `${Math.ceil(packed.height)}px`;
+    };
+    lay();
+    const again = () => {
+      if (!frame) frame = requestAnimationFrame(lay);
+    };
+    const observer = new ResizeObserver(again);
+    observer.observe(table);
+    for (const slot of slots()) observer.observe(slot);
+    // From here on, things that move over slide across the table rather than jump.
+    let settle = requestAnimationFrame(() => {
+      settle = requestAnimationFrame(() => {
+        items.dataset.settled = "";
+      });
+    });
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(settle);
+      delete items.dataset.settled;
+    };
+  }, [spread, count]);
 
   const raise = (id: string) => setOrder((was) => (was[was.length - 1] === id ? was : [...was.filter((x) => x !== id), id]));
 
@@ -116,13 +212,12 @@ export function GiftTable({ gift, giftId, state, onEvent }: GiftTableProps) {
     <div
       ref={tableRef}
       className="gobj-table"
-      data-layout={loose ? "loose" : "stack"}
-      style={{ ["--gobj-cols" as string]: columns }}
+      data-layout={loose ? "loose" : spread ? "spread" : "stack"}
     >
       <p className="gobj-hint gobj-table-hint">
         {loose ? "Pick anything up to use it, or push things about the table." : "Tap anything to pick it up."}
       </p>
-      <div className="gobj-table-items">
+      <div ref={itemsRef} className="gobj-table-items">
         {gift.objects.map((object, i) => (
           <TableItem
             key={object.id}
@@ -163,6 +258,12 @@ interface Held {
   width: number;
   height: number;
   scale: number;
+  /**
+   * The most it has been, or will be, tall in the hand (a folded letter's
+   * unfolded height). The hand keeps that much room, so the object never
+   * jumps as it grows or shrinks.
+   */
+  room: number;
 }
 
 function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, state, onEvent }: TableItemProps) {
@@ -203,10 +304,17 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
   const tiltX = useSpring(0, TILT);
   const tiltY = useSpring(0, TILT);
 
-  useLayoutEffect(() => {
-    placeRef.current?.appendChild(host);
-    return () => host.remove();
-  }, [host]);
+  // The host goes into its place as soon as the place exists: a ref is set
+  // before the object's own layout effects run, so the object (a folded
+  // letter measuring itself) is already in the page when it measures.
+  const setPlace = useCallback(
+    (el: HTMLDivElement | null) => {
+      placeRef.current = el;
+      if (el && !host.isConnected) el.appendChild(host);
+    },
+    [host],
+  );
+  useLayoutEffect(() => () => host.remove(), [host]);
 
   // Back in one column, nothing stays pushed aside.
   useEffect(() => {
@@ -228,7 +336,9 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
     if (phase !== "held") return;
     const observer = new ResizeObserver(() => {
       const height = host.offsetHeight;
-      setHeld((was) => (was && Math.abs(was.height - height) > 0.5 ? { ...was, height } : was));
+      setHeld((was) =>
+        was && Math.abs(was.height - height) > 0.5 ? { ...was, height, room: Math.max(was.room, height) } : was,
+      );
     });
     observer.observe(host);
     return () => observer.disconnect();
@@ -263,12 +373,18 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
     const rotation = slotRotate.get();
     // A folded letter is as tall as it will be unfolded, for this purpose.
     const full = Math.max(height, host.scrollHeight);
-    const scale = heldScale(width, full, document.documentElement.clientWidth, window.innerHeight);
+    const scale = heldScale(
+      width,
+      full,
+      document.documentElement.clientWidth,
+      window.innerHeight,
+      HELD_MAX_BY_TYPE[object.type] ?? HELD_MAX_SCALE,
+    );
     const container = place.closest(".scene") ?? document.body;
 
     flushSync(() => {
       setScene(container);
-      setHeld({ width, height, scale });
+      setHeld({ width, height, scale, room: full });
       setPhase("held");
     });
     const stage = stageRef.current;
@@ -301,6 +417,7 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
     const from = centreOf(host);
     tiltX.jump(0);
     tiltY.jump(0);
+    unshine(host);
     host.style.width = "";
     host.style.transform = "";
     host.style.removeProperty("--sheen");
@@ -353,6 +470,7 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
   function lean(event: ReactPointerEvent<HTMLDivElement>) {
     const stage = stageRef.current;
     if (!fine || reduce || event.pointerType === "touch" || pressed.current || phase !== "held" || !stage) return;
+    shine(host, event.clientX, event.clientY);
     const at = pointerLean(event.clientX, event.clientY, stage.getBoundingClientRect());
     tiltY.set(at.x * TILT_Y);
     tiltX.set(-at.y * TILT_X);
@@ -363,6 +481,28 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
   function level() {
     tiltX.set(0);
     tiltY.set(0);
+    unshine(host);
+  }
+
+  // Escape puts it back even when focus has fallen out of the hand (a button
+  // that went away as it was used).
+  const putBackRef = useRef(putBack);
+  putBackRef.current = putBack;
+  useEffect(() => {
+    if (phase !== "held") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      putBackRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [phase]);
+
+  /** The light follows a mouse over the object where it lies. Never on touch. */
+  function spot(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!fine || reduce || event.pointerType === "touch" || phase !== "table") return;
+    shine(host, event.clientX, event.clientY);
   }
 
   const name = nameOf(object, gift);
@@ -387,6 +527,8 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
         dragTransition={{ power: 0.14, timeConstant: 220, bounceStiffness: 320, bounceDamping: 30 }}
         whileDrag={{ scale: 1.03 }}
         onPointerDown={onRaise}
+        onPointerMove={spot}
+        onPointerLeave={() => unshine(host)}
         onDragStart={() => {
           dragged.current = Number.POSITIVE_INFINITY;
         }}
@@ -394,7 +536,7 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
           dragged.current = performance.now();
         }}
       >
-        <div ref={placeRef} className="gobj-place" style={held ? { minHeight: held.height } : undefined} />
+        <div ref={setPlace} className="gobj-place" style={held ? { minHeight: held.height } : undefined} />
         {!isHeld && (
           <button
             ref={pickRef}
@@ -468,7 +610,11 @@ function TableItem({ object, gift, index, loose, bounds, z, onRaise, giftId, sta
               <div
                 ref={stageRef}
                 className="gobj-held-stage"
-                style={held ? { width: held.width * held.scale, height: held.height * held.scale } : undefined}
+                style={
+                  held
+                    ? { width: held.width * held.scale, height: Math.max(held.height, held.room) * held.scale }
+                    : undefined
+                }
               />
             </div>
           </div>,

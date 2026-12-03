@@ -32,14 +32,23 @@ export function lineIndexes(tops: readonly number[], tolerance = 4): number[] {
   return out;
 }
 
-/** Milliseconds between one line appearing and the next: unhurried, but a long letter is never a long wait. */
+/** How long each line takes to appear, ms. */
+export const LINE_FADE_MS = 420;
+
+/**
+ * Milliseconds between one line appearing and the next: brisk for a short
+ * note, quicker for a long letter, so the whole of any letter is down within
+ * about a second and a half and nobody waits to read it.
+ */
 export function lineStep(lines: number): number {
   if (lines <= 1) return 0;
-  return Math.round(Math.max(45, Math.min(120, 2600 / lines)));
+  return Math.round(Math.max(28, Math.min(110, 1150 / (lines - 1))));
 }
 
-/** How long each line takes to appear, ms. */
-export const LINE_FADE_MS = 520;
+/** How long a letter of `lines` lines takes to be written out, ms. */
+export function writingTime(lines: number): number {
+  return Math.max(0, lines - 1) * lineStep(lines) + (lines > 0 ? LINE_FADE_MS : 0);
+}
 
 export function readKey(objectId: string): string {
   return `tear-here:read:${objectId}`;
