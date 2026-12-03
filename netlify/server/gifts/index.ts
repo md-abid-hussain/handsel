@@ -29,7 +29,8 @@ import { registerMakeRoutes } from "./routes-make.ts";
 import { registerMediaRoutes } from "./routes-media.ts";
 import { GiftConflictError, GiftStore } from "./store.ts";
 
-export { MemoryBlobs, ResilientBlobs, type BlobsBackend } from "./blobs.ts";
+export { MemoryBlobs, netlifyBlobs, ResilientBlobs, type BlobsBackend } from "./blobs.ts";
+export { GiftStore } from "./store.ts";
 export type { GiftRoomEvent } from "./context.ts";
 export { defaultClientIp, MAX_BODY_BYTES } from "./http.ts";
 export type { ModelClient } from "./model.ts";

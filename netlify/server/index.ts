@@ -11,7 +11,8 @@ import { netlifyBlobsBackend } from "./blob-backend.ts";
 import { BlobsRoomStore } from "./blobs-room-store.ts";
 import { RoomHub } from "./hub.ts";
 import { createApp } from "./routes.ts";
-import { createGiftsApp } from "./gifts/index.ts";
+import { createGiftsApp, GiftStore, netlifyBlobs, ResilientBlobs } from "./gifts/index.ts";
+import { createSendersApp } from "./senders/index.ts";
 
 /** Assumed socket capacity of one instance, for the utilization report. */
 const SOCKET_CAPACITY = 200;
@@ -34,16 +35,23 @@ const app = createApp({
   },
 });
 
+// Gifts, and the senders' lists that point at them, share one gifts store.
+const giftBlobs = new ResilientBlobs({ primary: () => netlifyBlobs("gifts"), label: "gifts" });
+
 // Making, saving and loading gifts. Redeemed coupons and unlocked tickets are
 // also logged in the gift's live room (same id), so the giver sees them; a
 // deleted gift takes its room with it.
 app.route(
   "/api/gifts",
   createGiftsApp({
+    giftBlobs,
     onRoomEvent: (roomId, event) => hub.addServerEvent(roomId, event),
     onGiftDeleted: (giftId) => hub.deleteRoom(giftId),
   }),
 );
+
+// Sender codes: bring back the list of gifts a sender has made, on another browser.
+app.route("/api/senders", createSendersApp({ gifts: new GiftStore({ backend: giftBlobs }) }));
 
 onShutdown(async ({ drained }) => {
   // Save everything before telling clients to move, so the next instance

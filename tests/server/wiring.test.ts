@@ -52,6 +52,28 @@ describe("server entry wiring", () => {
   });
 });
 
+describe("sender codes through the server entry", () => {
+  it("bring back a gift saved through the gift API, and stop when it is deleted", async () => {
+    const made = await app.request("/api/senders", { method: "POST" });
+    expect(made.status).toBe(201);
+    const { code } = (await made.json()) as { code: string };
+    const saved = await post("/api/gifts", { gift: GIFT });
+    const { id, ownerKey } = (await saved.json()) as { id: string; ownerKey: string };
+
+    const headers = { "X-Tear-Here-Sender": code };
+    const put = await app.request("/api/senders/gifts", { method: "PUT", headers, body: JSON.stringify({ gifts: [{ id, to: "", createdAt: 0, ownerKey }] }) });
+    expect(await put.json()).toEqual({ count: 1 });
+    expect(await (await app.request("/api/senders/gifts", { headers })).json()).toEqual({
+      gifts: [{ id, to: "Ammi", createdAt: expect.any(Number), ownerKey }],
+    });
+
+    await app.request(`/api/gifts/${id}`, { method: "DELETE", headers: { authorization: `Bearer ${ownerKey}` } });
+    expect(await (await app.request("/api/senders/gifts", { headers })).json()).toEqual({ gifts: [] });
+    expect((await app.request("/api/senders", { method: "DELETE", headers })).status).toBe(204);
+    expect((await app.request("/api/senders/gifts", { headers })).status).toBe(401);
+  });
+});
+
 describe("deleting through the server entry", () => {
   it("removes the gift and the room's log with it", async () => {
     const saved = await post("/api/gifts", { gift: GIFT });

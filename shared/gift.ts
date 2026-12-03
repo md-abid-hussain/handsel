@@ -387,12 +387,64 @@ export const GIFT_HEADERS = {
   clientId: "X-Tear-Here-Client",
   /** `Bearer <ownerKey>`. */
   authorization: "Authorization",
+  /** A sender's code (POST /api/senders), for the list of gifts they have sent. */
+  sender: "X-Tear-Here-Sender",
 } as const;
 
 /** Why a DELETE was refused. A gift that does not exist (or no longer does) answers 204. */
 export interface DeleteGiftRefusal {
   error: "unauthorized" | "wrong_key" | "too_many_tries";
 }
+
+/* ---------- Senders: a code that brings back the list of gifts sent ---------- */
+
+export const SENDER_LIMITS = {
+  /** Gifts in one sender's list, and in one PUT. */
+  gifts: 200,
+  /** A sender's list is kept this long after it was last saved to. */
+  keepDays: 60,
+} as const;
+
+/** One gift in a sender's list. `to` and `createdAt` are taken from the stored gift. */
+export const SenderGift = z.object({
+  id: z.string().max(20),
+  to: z.string().max(100),
+  createdAt: z.number(),
+  ownerKey: z.string().max(200),
+});
+export type SenderGift = z.infer<typeof SenderGift>;
+
+/** POST /api/senders -> 201. Four lowercase words joined by hyphens, e.g. "amber-otter-maple-seven". */
+export interface CreateSenderResponse {
+  code: string;
+}
+
+/** PUT /api/senders/gifts, with the code in X-Tear-Here-Sender. */
+export const SaveSenderGiftsRequest = z.object({ gifts: z.array(SenderGift).max(SENDER_LIMITS.gifts) });
+export type SaveSenderGiftsRequest = z.infer<typeof SaveSenderGiftsRequest>;
+
+/** How many gifts the sender's list holds after the merge. */
+export interface SaveSenderGiftsResponse {
+  count: number;
+}
+
+/** GET /api/senders/gifts: the list, without gifts that no longer exist. */
+export interface SenderGiftsResponse {
+  gifts: SenderGift[];
+}
+
+/** unknown_code: 401, for a code that is unknown, expired or malformed alike. */
+export interface SenderRefusal {
+  error: "unknown_code" | "too_many_tries" | "rate_limited";
+}
+
+export const SENDER_API = {
+  /** POST to make a code; DELETE (with the header) to forget it. */
+  senders: "/api/senders",
+  /** GET or PUT, with the header. */
+  gifts: "/api/senders/gifts",
+} as const;
+
 
 export const GIFT_API = {
   generate: "/api/gifts/generate",
