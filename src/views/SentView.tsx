@@ -276,14 +276,14 @@ function SentTag({ gift, status, onRemove }: { gift: SentGift; status: SentStatu
         <p className="sent-tag-when">Wrapped {wrappedWhen(gift.at)}</p>
       </div>
       <p className="sent-tag-status">
-        <span className="sent-dot" aria-hidden="true" />
-        <span>
+        <span className="sent-tag-state">
+          <span className="sent-dot" aria-hidden="true" />
           {statusLine(status)}
-          {detail && <span className="sent-tag-detail">{detail}</span>}
         </span>
+        {detail && <span className="sent-tag-detail">{detail}</span>}
       </p>
       <button type="button" className="sent-remove" onClick={onRemove} aria-label={`Remove the gift for ${name} from this list`}>
-        {gone ? "Remove from list" : "Remove"}
+        Remove
       </button>
     </li>
   );
