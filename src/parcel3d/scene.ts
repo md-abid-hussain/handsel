@@ -68,6 +68,44 @@ const FLAKE = 6;
  */
 const PIXEL_BUDGET = { full: 1_600_000, lowPower: 650_000 };
 
+/**
+ * The charcoal table's swirl of gold: a loose, tilted ring of glitter going
+ * round the parcel, each grain twinkling on its own beat. Every grain has four
+ * random numbers (aSeed) and a size; where it is comes from those and the
+ * time alone, worked out on the graphics card.
+ */
+const FX_VERTEX = /* glsl */ `
+attribute vec4 aSeed;
+attribute float aSize;
+uniform float uTime;
+uniform float uScale;
+varying float vAlpha;
+void main() {
+  float t = uTime;
+  float ang = aSeed.x * 6.2832 + t * (0.16 + aSeed.w * 0.07);
+  float rad = 1.02 + (aSeed.z - 0.5) * 0.42 + sin(ang * 3.0 + aSeed.y * 6.0) * 0.05;
+  float y = 0.3 + (aSeed.y - 0.5) * 0.2 + sin(ang + 1.1) * 0.24;
+  vec3 p = vec3(cos(ang) * rad, y, sin(ang) * rad * 0.9);
+  vAlpha = 0.5 + 0.5 * sin(t * (1.2 + aSeed.w * 2.2) + aSeed.y * 40.0);
+  float size = 0.05 + aSize * 0.08;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  float depth = max(-mv.z, 0.1);
+  // Never a big blur across the lens: capped in size, gone before they reach it.
+  gl_PointSize = min(size * uScale / depth, uScale * 0.04);
+  vAlpha *= clamp(1.5 - (depth - 3.0) * 0.18, 0.3, 1.0) * smoothstep(1.8, 3.2, depth);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+const FX_FRAGMENT = /* glsl */ `
+uniform vec3 uColor;
+varying float vAlpha;
+void main() {
+  float d = length(gl_PointCoord - 0.5);
+  float a = smoothstep(0.5, 0.0, d);
+  gl_FragColor = vec4(uColor, a * a * vAlpha * 0.9);
+}
+`;
+
 export interface SceneCallbacks {
   /** The bow was pulled far enough (or tapped) to untie. */
   onBowPull(): void;
@@ -522,6 +560,9 @@ export class ParcelScene {
   private readonly glowSprite: THREE.Sprite;
   private readonly lights: Array<{ sprite: THREE.Sprite; base: number; rate: number; phase: number }> = [];
   private readonly dust: THREE.Points;
+  /** The charcoal table's gold swirl (see FX_VERTEX). */
+  private readonly fx: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+  private readonly fxMaterial: THREE.ShaderMaterial;
   private readonly sparks: THREE.Points;
   private readonly sparkVelocity = new Float32Array(SPARKS * 3);
   private sparkAge = -1;
@@ -640,7 +681,10 @@ export class ParcelScene {
       poolMaterial.opacity = (b ?? 0) > (r ?? 0) + 16 ? 0.2 : 0.5;
     };
     tintPool();
-    this.backdropWatch = new MutationObserver(tintPool);
+    this.backdropWatch = new MutationObserver(() => {
+      tintPool();
+      this.applyLook();
+    });
     this.backdropWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-backdrop"] });
     // Where the box meets the table, the light cannot reach.
     const contact = flat(
@@ -713,6 +757,39 @@ export class ParcelScene {
     this.dust = new THREE.Points(dustGeometry, dustMaterial);
     this.disposables.push(dustMaterial);
     this.scene.add(this.dust);
+
+    // The charcoal table's swirl of gold: where each grain is is worked out on
+    // the graphics card from the time, so nothing is moved here.
+    const fxCount = lowPower ? 120 : 200;
+    const seeds = new Float32Array(fxCount * 4);
+    const sizes = new Float32Array(fxCount);
+    for (let i = 0; i < fxCount; i++) {
+      for (let k = 0; k < 4; k++) seeds[i * 4 + k] = Math.random();
+      sizes[i] = Math.random();
+    }
+    const fxGeometry = new THREE.BufferGeometry();
+    // Positions are made in the shader; this only gives three.js a count and bounds.
+    fxGeometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(fxCount * 3), 3));
+    fxGeometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 4));
+    fxGeometry.setAttribute("aSize", new THREE.BufferAttribute(sizes, 1));
+    this.fxMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uScale: { value: 400 },
+        uColor: { value: new THREE.Color(0xffd38f) },
+      },
+      vertexShader: FX_VERTEX,
+      fragmentShader: FX_FRAGMENT,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.fx = new THREE.Points(fxGeometry, this.fxMaterial);
+    this.fx.frustumCulled = false;
+    this.fx.visible = false;
+    this.disposables.push(this.fxMaterial);
+    this.scene.add(this.fx);
+    this.applyLook();
 
     // Gold sparks for the moment the lid comes off.
     const sparkGeometry = new THREE.BufferGeometry();
@@ -1638,6 +1715,17 @@ export class ParcelScene {
   /* ---------- Frame loop ---------- */
 
   /** Starts the frame loop again if the page is showing and the canvas is on screen. */
+  /** The gold swirl on the charcoal table (its id is "oak"); the plain dust elsewhere. */
+  private applyLook() {
+    const table = this.options.container.closest("[data-backdrop]")?.getAttribute("data-backdrop");
+    const swirl = table === "oak";
+    this.fx.visible = swirl;
+    // The plain dust would only muddy it.
+    this.dust.visible = !swirl;
+    // Still, for reduced motion: a moment part-way through, not everything at its start.
+    if (this.options.reducedMotion) this.fxMaterial.uniforms.uTime!.value = 37;
+  }
+
   /** The room the satin and the foil reflect, drawn into a texture on the GPU. */
   private reflectRoom() {
     const old = this.scene.environment;
@@ -1959,6 +2047,7 @@ export class ParcelScene {
       const twinkle = moving ? 0.82 + 0.18 * Math.sin(this.clock * light.rate + light.phase) : 1;
       light.sprite.material.opacity = light.base * twinkle;
     }
+    if (this.fx.visible && moving) this.fxMaterial.uniforms.uTime!.value += dt;
     if (moving) {
       this.dust.rotation.y += dt * 0.025;
       this.dust.position.y = Math.sin(this.clock * 0.23) * 0.03;
@@ -2002,6 +2091,7 @@ export class ParcelScene {
     const ratio = this.pixelRatioFor(w, h);
     if (ratio !== this.renderer.getPixelRatio()) this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
+    this.fxMaterial.uniforms.uScale!.value = this.renderer.domElement.height / 2;
     this.camera.aspect = w / h;
     const narrow = w / h < 0.9;
     if (narrow !== this.narrow) {

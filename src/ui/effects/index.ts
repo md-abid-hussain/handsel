@@ -4,6 +4,7 @@
  */
 import "./backdrops.css";
 import "./effects.css";
+import "./tablefx.css";
 
 export {
   BACKDROP_NAME,

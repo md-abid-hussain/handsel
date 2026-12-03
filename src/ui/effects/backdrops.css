@@ -4,20 +4,24 @@
  * scene, the body behind it, the hole in a gift tag) follows.
  *
  * Every table is a place with a surface you could touch: felt with its
- * fibres and uneven dye, oak boards with grain running away from you, a dark
- * cloth under a night sky with thin cloud. The room beyond falls into shadow
- * at the top and the corners darken. The 3D parcel adds the lamp's warm
- * pool, its contact shadow and the out-of-focus lights behind it.
+ * fibres and uneven dye (evergreen, cranberry, charcoal), or a dark cloth
+ * under a night sky with thin cloud (midnight). The room beyond falls into
+ * shadow at the top and the corners darken. The 3D parcel adds the lamp's
+ * warm pool, its contact shadow and the out-of-focus lights behind it.
+ *
+ * Each table also has one quiet thing of its own (tablefx.css): evergreen a
+ * dotted glow, cranberry lines of ribbon-light, charcoal a swirl of gold
+ * round the parcel (in the 3D scene), midnight its snow.
  *
  * The textures are SVG noise drawn by the browser (no image files), each a
  * small tile that repeats seamlessly; they are painted once and never move.
  * Nothing here brightens the felt, so cream text keeps its contrast.
  *
- * Wherever a parcel is on the table (the gift page, the front page, the
- * packing), snow falls gently in front of the room and behind the parcel and
- * the words: soft, out-of-focus flakes at two depths, moved only by
- * transform, and none at all for reduced motion. It belongs to the season,
- * Christmas through New Year, without saying so.
+ * On midnight, wherever a parcel is on the table (the gift page, the front
+ * page, the packing), snow falls gently in front of the room and behind the
+ * parcel and the words: soft, out-of-focus flakes at two depths, moved only
+ * by transform, and none at all for reduced motion. It belongs to the
+ * season, Christmas through New Year, without saying so.
  *
  * The attribute may sit on the root element (applyBackdrop does this) or on
  * a .scene itself.
@@ -33,10 +37,11 @@
   --color-felt-lit: #962338;
   --color-felt-deep: #3f0b16;
 }
+/* Charcoal (its id is still "oak", so gifts already sent keep their table). */
 [data-backdrop="oak"] {
-  --color-felt: #5b3a20;
-  --color-felt-lit: #6f4627;
-  --color-felt-deep: #33200f;
+  --color-felt: #26211d;
+  --color-felt-lit: #3a322b;
+  --color-felt-deep: #12100e;
 }
 
 /* The room, shared by every table, and the textures the tables are made of. */
@@ -44,7 +49,6 @@
 .scene[data-backdrop] {
   --tx-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.8 0 0 0 -.37'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23a)'/%3E%3Cfilter id='b' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.7 0 0 0 -.36'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23b)'/%3E%3C/svg%3E");
   --tx-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23m)'/%3E%3C/svg%3E");
-  --tx-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='900'%3E%3Cfilter id='w' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .0025' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .05 0 0 0 0 .02 1.1 0 0 0 -.46'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23w)'/%3E%3Cfilter id='p' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .03' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.8 0 0 0 -.38'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23p)'/%3E%3C/svg%3E");
   --tx-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='400'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.35' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Cmask id='k'%3E%3Crect width='100%' height='100%' fill='url(%23g)'/%3E%3C/mask%3E%3Cfilter id='c' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .011' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .8 0 0 0 0 1 0.75 0 0 0 -.36'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='100%' height='100%' filter='url(%23c)' mask='url(%23k)'/%3E%3C/svg%3E");
   --room:
     linear-gradient(180deg, rgb(0 0 0 / 0.34) 0%, rgb(0 0 0 / 0.12) 14%, transparent 30%),
@@ -54,36 +58,18 @@
 }
 
 /*
- * Felt (evergreen and cranberry): fine fibres, dark and pale, over dye that
- * is never quite even.
+ * Felt (evergreen, cranberry, charcoal): fine fibres, dark and pale, over
+ * dye that is never quite even.
  */
 :root:not([data-backdrop]) .scene,
 [data-backdrop="cranberry"] .scene,
-.scene[data-backdrop="evergreen"],
-.scene[data-backdrop="cranberry"] {
-  background:
-    var(--room),
-    var(--tx-fibre) 0 0 / 180px 180px,
-    var(--tx-mottle) 0 0 / 640px 640px,
-    var(--felt);
-}
-
-/*
- * Oak: boards running away from you, their seams meeting towards a point
- * far beyond the top of the screen, so the surface lies flat under the box
- * instead of standing up behind it; grain and pores along the boards.
- */
 [data-backdrop="oak"] .scene,
+.scene[data-backdrop="evergreen"],
+.scene[data-backdrop="cranberry"],
 .scene[data-backdrop="oak"] {
   background:
     var(--room),
-    repeating-conic-gradient(
-      from 168deg at 50% -140%,
-      transparent 0deg 3.5deg,
-      rgb(0 0 0 / 0.26) 3.5deg 3.58deg,
-      rgb(255 236 210 / 0.06) 3.58deg 3.64deg
-    ),
-    var(--tx-wood) 0 0 / 260px 900px,
+    var(--tx-fibre) 0 0 / 180px 180px,
     var(--tx-mottle) 0 0 / 640px 640px,
     var(--felt);
 }
@@ -108,7 +94,7 @@
 }
 
 /*
- * Snow, where a parcel sits on the table. Near flakes are larger, softer and
+ * Snow, on midnight, where a parcel sits on the table. Near flakes are larger, softer and
  * fall faster; far flakes are small soft specks and slow, so the two layers
  * part as they fall. Each layer is one tile of flakes scattered at random
  * (no rows or grid), sized in pixels so the number of flakes grows with the
@@ -116,8 +102,8 @@
  * falls by exactly its tile height and loops without a seam, swaying a
  * little on its own slower beat.
  */
-.scene:has(.parcel3d, .parcel, .packing-table)::before,
-.scene:has(.parcel3d, .parcel, .packing-table)::after {
+:root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::before,
+:root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::after {
   content: "";
   position: fixed;
   z-index: -1;
@@ -125,7 +111,7 @@
   mix-blend-mode: normal;
   will-change: transform;
 }
-.scene:has(.parcel3d, .parcel, .packing-table)::before {
+:root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::before {
   inset: -600px -1rem 0 -1rem;
   opacity: 0.5;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='760' height='600'%3E%3Cdefs%3E%3CradialGradient id='f'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.9'/%3E%3Cstop offset='0.4' stop-color='%23fff' stop-opacity='0.4'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23f)'%3E%3Ccircle cx='402.3' cy='363.1' r='7.1' opacity='0.84'/%3E%3Ccircle cx='408.2' cy='56.2' r='8.8' opacity='0.81'/%3E%3Ccircle cx='128.3' cy='112.8' r='7.9' opacity='0.71'/%3E%3Ccircle cx='288.3' cy='348.3' r='6.5' opacity='0.65'/%3E%3Ccircle cx='436.9' cy='252.4' r='7.5' opacity='0.94'/%3E%3Ccircle cx='579.2' cy='194' r='8.5' opacity='0.85'/%3E%3Ccircle cx='48.7' cy='441.3' r='5.8' opacity='0.99'/%3E%3Ccircle cx='294.6' cy='24.4' r='8.6' opacity='0.63'/%3E%3Ccircle cx='282.2' cy='228.1' r='5.1' opacity='0.97'/%3E%3Ccircle cx='470.7' cy='524.3' r='7.3' opacity='0.98'/%3E%3Ccircle cx='574.3' cy='390' r='6.4' opacity='0.63'/%3E%3Ccircle cx='175.9' cy='427.1' r='7.6' opacity='0.73'/%3E%3Ccircle cx='616.6' cy='555.5' r='5.4' opacity='0.9'/%3E%3Ccircle cx='329.8' cy='506.4' r='4.5' opacity='0.83'/%3E%3Ccircle cx='51.3' cy='278' r='4.8' opacity='0.71'/%3E%3Ccircle cx='706.9' cy='329.5' r='4.9' opacity='0.83'/%3E%3Ccircle cx='704.3' cy='52' r='5.7' opacity='0.93'/%3E%3Ccircle cx='711.3' cy='184.2' r='7' opacity='0.79'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 760px 600px;
@@ -133,7 +119,7 @@
     snow-near 24s linear infinite,
     snow-sway-near 7s ease-in-out infinite alternate;
 }
-.scene:has(.parcel3d, .parcel, .packing-table)::after {
+:root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::after {
   inset: -400px -1rem 0 -1rem;
   opacity: 0.45;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='400'%3E%3Cdefs%3E%3CradialGradient id='f'%3E%3Cstop offset='0' stop-color='%23fff' stop-opacity='0.8'/%3E%3Cstop offset='0.35' stop-color='%23fff' stop-opacity='0.36'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cg fill='url(%23f)'%3E%3Ccircle cx='400' cy='89.8' r='2.3' opacity='0.85'/%3E%3Ccircle cx='307.4' cy='286.8' r='1.8' opacity='0.78'/%3E%3Ccircle cx='121.2' cy='310' r='2.5' opacity='0.9'/%3E%3Ccircle cx='10.4' cy='186.4' r='2.3' opacity='0.72'/%3E%3Ccircle cx='133.5' cy='10.8' r='2.4' opacity='0.92'/%3E%3Ccircle cx='512.6' cy='99.8' r='2.1' opacity='0.63'/%3E%3Ccircle cx='166.1' cy='163.7' r='2.5' opacity='0.99'/%3E%3Ccircle cx='201.4' cy='88.6' r='1.9' opacity='0.95'/%3E%3Ccircle cx='299.9' cy='127.3' r='2.3' opacity='0.91'/%3E%3Ccircle cx='7.4' cy='370' r='2.2' opacity='0.74'/%3E%3Ccircle cx='380.8' cy='379.1' r='1.7' opacity='0.71'/%3E%3Ccircle cx='494.4' cy='279.7' r='2.2' opacity='0.82'/%3E%3Ccircle cx='77.2' cy='134.4' r='1.7' opacity='0.73'/%3E%3Ccircle cx='402.6' cy='234' r='1.7' opacity='0.71'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 520px 400px;
@@ -163,14 +149,14 @@
  * falling at the same speed.
  */
 @media (max-width: 640px) {
-  .scene:has(.parcel3d, .parcel, .packing-table)::before {
+  :root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::before {
     inset: -450px -1rem 0 -1rem;
     background-size: 570px 450px;
     animation:
       snow-near-small 18s linear infinite,
       snow-sway-near 7s ease-in-out infinite alternate;
   }
-  .scene:has(.parcel3d, .parcel, .packing-table)::after {
+  :root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::after {
     inset: -300px -1rem 0 -1rem;
     background-size: 390px 300px;
     animation:
@@ -225,8 +211,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .scene:has(.parcel3d, .parcel, .packing-table)::before,
-  .scene:has(.parcel3d, .parcel, .packing-table)::after {
+  :root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::before,
+  :root[data-backdrop="midnight"] .scene:has(.parcel3d, .parcel, .packing-table)::after {
     display: none;
   }
 }

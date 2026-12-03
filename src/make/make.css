@@ -641,7 +641,10 @@
 }
 .mk-table-chip[data-backdrop="oak"] {
   background:
-    repeating-linear-gradient(180deg, transparent 0 0.9rem, rgb(0 0 0 / 0.22) 0.9rem calc(0.9rem + 1px)),
+    radial-gradient(1.2px 1.2px at 26% 40%, rgb(255 211 143 / 0.9) 50%, transparent 51%),
+    radial-gradient(1px 1px at 70% 28%, rgb(255 211 143 / 0.8) 50%, transparent 51%),
+    radial-gradient(1px 1px at 58% 66%, rgb(255 226 170 / 0.7) 50%, transparent 51%),
+    radial-gradient(1.1px 1.1px at 38% 74%, rgb(255 211 143 / 0.6) 50%, transparent 51%),
     radial-gradient(130% 110% at 50% 20%, var(--color-felt-lit), var(--color-felt) 55%, var(--color-felt-deep));
 }
 
