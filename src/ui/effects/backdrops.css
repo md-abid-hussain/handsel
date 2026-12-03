@@ -3,14 +3,21 @@
  * overriding the three felt colours, so everything that uses them (the
  * scene, the body behind it, the hole in a gift tag) follows.
  *
- * Every table is a place, not a flat colour: a surface (felt with a nap,
- * boards running away from you, a dark table under a night sky), the room
- * beyond falling into shadow at the top, and corners darkening away from the
- * lit middle. The 3D parcel adds the lamp's warm pool, its contact shadow and
- * the out-of-focus lights behind it; these layers are only the room around that.
+ * Every table is a place with a surface you could touch: felt with its
+ * fibres and uneven dye, oak boards with grain running away from you, a dark
+ * cloth under a night sky with thin cloud. The room beyond falls into shadow
+ * at the top and the corners darken. The 3D parcel adds the lamp's warm
+ * pool, its contact shadow and the out-of-focus lights behind it.
  *
- * Static gradients only, except midnight's motes and meteors, which move by
- * transform and opacity (no repaints) and stop for reduced motion.
+ * The textures are SVG noise drawn by the browser (no image files), each a
+ * small tile that repeats seamlessly; they are painted once and never move.
+ * Nothing here brightens the felt, so cream text keeps its contrast.
+ *
+ * Wherever a parcel is on the table (the gift page, the front page, the
+ * packing), snow falls gently in front of the room and behind the parcel and
+ * the words: soft, out-of-focus flakes at two depths, moved only by
+ * transform, and none at all for reduced motion. It belongs to the season,
+ * Christmas through New Year, without saying so.
  *
  * The attribute may sit on the root element (applyBackdrop does this) or on
  * a .scene itself.
@@ -32,14 +39,13 @@
   --color-felt-deep: #33200f;
 }
 
-/*
- * The room, shared by every table: the far side in shadow and darker
- * corners, around the lit middle where the parcel stands (the parcel's own
- * scene adds the lamp's warm pool under it). Nothing here brightens the
- * felt, so cream text keeps its contrast everywhere.
- */
+/* The room, shared by every table, and the textures the tables are made of. */
 :root .scene,
 .scene[data-backdrop] {
+  --tx-fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='a' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.8 0 0 0 -.37'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23a)'/%3E%3Cfilter id='b' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.7 0 0 0 -.36'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23b)'/%3E%3C/svg%3E");
+  --tx-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='640' height='640'%3E%3Cfilter id='m' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.005' numOctaves='2' seed='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .5 0 0 0 -.2'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23m)'/%3E%3C/svg%3E");
+  --tx-wood: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='900'%3E%3Cfilter id='w' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.05 .0025' numOctaves='4' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .05 0 0 0 0 .02 1.1 0 0 0 -.46'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23w)'/%3E%3Cfilter id='p' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7 .03' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.8 0 0 0 -.38'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23p)'/%3E%3C/svg%3E");
+  --tx-cloud: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='400'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='.35' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23000'/%3E%3C/linearGradient%3E%3Cmask id='k'%3E%3Crect width='100%' height='100%' fill='url(%23g)'/%3E%3C/mask%3E%3Cfilter id='c' x='0' y='0' width='100%' height='100%'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .011' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .8 0 0 0 0 1 0.75 0 0 0 -.36'/%3E%3C/filter%3E%3C/defs%3E%3Crect width='100%' height='100%' filter='url(%23c)' mask='url(%23k)'/%3E%3C/svg%3E");
   --room:
     linear-gradient(180deg, rgb(0 0 0 / 0.34) 0%, rgb(0 0 0 / 0.12) 14%, transparent 30%),
     radial-gradient(150% 110% at 48% 38%, transparent 52%, rgb(0 0 0 / 0.32) 100%);
@@ -48,8 +54,8 @@
 }
 
 /*
- * Felt (evergreen and cranberry): a faint nap, combed one way, that the lamp
- * catches near the pool and loses towards the edges.
+ * Felt (evergreen and cranberry): fine fibres, dark and pale, over dye that
+ * is never quite even.
  */
 :root:not([data-backdrop]) .scene,
 [data-backdrop="cranberry"] .scene,
@@ -57,15 +63,15 @@
 .scene[data-backdrop="cranberry"] {
   background:
     var(--room),
-    repeating-linear-gradient(97deg, rgb(255 255 255 / 0.011) 0 1.5px, transparent 1.5px 5px),
-    repeating-linear-gradient(83deg, rgb(0 0 0 / 0.02) 0 1px, transparent 1px 7px),
+    var(--tx-fibre) 0 0 / 180px 180px,
+    var(--tx-mottle) 0 0 / 640px 640px,
     var(--felt);
 }
 
 /*
  * Oak: boards running away from you, their seams meeting towards a point
  * far beyond the top of the screen, so the surface lies flat under the box
- * instead of standing up behind it. Grain streaks follow the boards.
+ * instead of standing up behind it; grain and pores along the boards.
  */
 [data-backdrop="oak"] .scene,
 .scene[data-backdrop="oak"] {
@@ -77,131 +83,104 @@
       rgb(0 0 0 / 0.26) 3.5deg 3.58deg,
       rgb(255 236 210 / 0.06) 3.58deg 3.64deg
     ),
-    repeating-conic-gradient(
-      from 168deg at 50% -140%,
-      rgb(255 236 210 / 0.03) 0deg 0.31deg,
-      transparent 0.31deg 0.83deg,
-      rgb(0 0 0 / 0.05) 0.83deg 0.9deg,
-      transparent 0.9deg 1.37deg
-    ),
+    var(--tx-wood) 0 0 / 260px 900px,
+    var(--tx-mottle) 0 0 / 640px 640px,
     var(--felt);
 }
 
 /*
- * Midnight: a window's worth of sky above the far edge of a dark table.
- * Stars only in the sky (the top band), a few of them warm.
+ * Midnight: a window's worth of sky above the far edge of a dark table, thin
+ * cloud drifting across it (still) and a few stars between; dark cloth below.
  */
 [data-backdrop="midnight"] .scene,
 .scene[data-backdrop="midnight"] {
   background:
-    radial-gradient(1.2px 1.2px at 12% 18%, rgb(245 235 221 / 0.85) 50%, transparent 51%) 0 0 / 23rem 34svh repeat-x,
-    radial-gradient(1.5px 1.5px at 71% 30%, rgb(245 235 221 / 0.7) 50%, transparent 51%) 0 0 / 29rem 34svh repeat-x,
-    radial-gradient(1px 1px at 38% 62%, rgb(245 235 221 / 0.6) 50%, transparent 51%) 0 0 / 17rem 34svh repeat-x,
-    radial-gradient(1.3px 1.3px at 88% 47%, rgb(239 167 43 / 0.65) 50%, transparent 51%) 0 0 / 31rem 34svh repeat-x,
-    radial-gradient(0.9px 0.9px at 55% 84%, rgb(245 235 221 / 0.5) 50%, transparent 51%) 0 0 / 13rem 34svh repeat-x,
-    radial-gradient(1px 1px at 24% 8%, rgb(200 214 255 / 0.6) 50%, transparent 51%) 0 0 / 19rem 34svh repeat-x,
-    linear-gradient(180deg, rgb(4 8 26 / 0.55) 0%, rgb(4 8 26 / 0.2) 22%, transparent 36%),
-    radial-gradient(62% 46% at 46% 42%, rgb(170 190 255 / 0.07) 0%, transparent 100%),
+    radial-gradient(1.2px 1.2px at 12% 18%, rgb(245 235 221 / 0.8) 50%, transparent 51%) 0 0 / 23rem 34svh repeat-x,
+    radial-gradient(1.5px 1.5px at 71% 30%, rgb(245 235 221 / 0.65) 50%, transparent 51%) 0 0 / 29rem 34svh repeat-x,
+    radial-gradient(1px 1px at 38% 62%, rgb(245 235 221 / 0.55) 50%, transparent 51%) 0 0 / 17rem 34svh repeat-x,
+    radial-gradient(1.3px 1.3px at 88% 47%, rgb(239 167 43 / 0.6) 50%, transparent 51%) 0 0 / 31rem 34svh repeat-x,
+    radial-gradient(1px 1px at 24% 8%, rgb(200 214 255 / 0.55) 50%, transparent 51%) 0 0 / 19rem 34svh repeat-x,
+    linear-gradient(180deg, rgb(4 8 26 / 0.6) 0%, rgb(4 8 26 / 0.25) 22%, transparent 36%),
+    var(--tx-cloud) 0 0 / 900px 40svh repeat-x,
+    var(--tx-fibre) 0 0 / 180px 180px,
     radial-gradient(150% 110% at 48% 38%, transparent 52%, rgb(0 0 0 / 0.35) 100%),
     var(--felt);
 }
 
 /*
- * Motes drifting up through the dark, very slowly: three sizes of speck on
- * one tall layer that rises by exactly its tile height, so it loops without
- * a seam. (The paper grain of the other tables is left off here.)
+ * Snow, where a parcel sits on the table. Near flakes are larger, softer and
+ * fall faster; far flakes are small and slow, so the two layers part as
+ * they fall. Each layer falls by exactly its tile height and loops without a
+ * seam, swaying a little on its own slower beat.
  */
-[data-backdrop="midnight"] .scene::before,
-.scene[data-backdrop="midnight"]::before {
-  position: fixed;
-  inset: 0 0 -48rem 0;
-  mix-blend-mode: normal;
-  opacity: 0.55;
-  background-image:
-    radial-gradient(1.4px 1.4px at 30% 40%, rgb(214 226 255 / 0.7) 50%, transparent 52%),
-    radial-gradient(1px 1px at 70% 15%, rgb(245 235 221 / 0.55) 50%, transparent 52%),
-    radial-gradient(2px 2px at 85% 70%, rgb(214 226 255 / 0.35) 50%, transparent 55%),
-    radial-gradient(1.1px 1.1px at 10% 85%, rgb(245 235 221 / 0.45) 50%, transparent 52%);
-  background-size:
-    21rem 16rem,
-    13rem 12rem,
-    34rem 24rem,
-    17rem 48rem;
-  animation: backdrop-motes 140s linear infinite;
-  will-change: transform;
-}
-@keyframes backdrop-motes {
-  to {
-    transform: translateY(-48rem);
-  }
-}
-
-/*
- * Meteors: one streak of light, bright at its head, that crosses the sky
- * three times in a long cycle, each time from a different place, low enough
- * to stay clear of the header and slow enough to be noticed, not watched.
- * Moved only by transform and opacity. The idea is Magic UI's Meteors; the
- * CSS is our own (see CREDITS.md).
- */
-[data-backdrop="midnight"] .scene::after,
-.scene[data-backdrop="midnight"]::after {
+.scene:has(.parcel3d, .parcel, .packing-table)::before,
+.scene:has(.parcel3d, .parcel, .packing-table)::after {
   content: "";
   position: fixed;
   z-index: -1;
-  top: 13svh;
-  left: 62vw;
-  width: 7.5rem;
-  height: 1.5px;
-  border-radius: 999px;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(255 252 244 / 0.95), rgb(214 226 255 / 0.45) 12%, transparent);
-  box-shadow: 0 0 6px 0.5px rgb(214 226 255 / 0.25);
-  opacity: 0;
-  transform-origin: 0 50%;
-  animation: backdrop-meteor 31s linear infinite;
-  animation-delay: 4s;
-  will-change: transform, opacity;
+  mix-blend-mode: normal;
+  will-change: transform;
 }
-@keyframes backdrop-meteor {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-146deg) translateX(0);
+.scene:has(.parcel3d, .parcel, .packing-table)::before {
+  inset: -30rem -1rem 0 -1rem;
+  opacity: 0.5;
+  background:
+    radial-gradient(circle at 22% 8%, rgb(255 255 255 / 0.9) 0, rgb(255 255 255 / 0.41) 3px, transparent 7px) 0 0 / 17rem 30rem,
+    radial-gradient(circle at 68% 37%, rgb(255 255 255 / 0.75) 0, rgb(255 255 255 / 0.34) 3.5px, transparent 9px) 0 0 / 23rem 30rem,
+    radial-gradient(circle at 41% 71%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 2.2px, transparent 5.5px) 0 0 / 29rem 30rem,
+    radial-gradient(circle at 86% 88%, rgb(255 255 255 / 0.55) 0, rgb(255 255 255 / 0.25) 4px, transparent 10px) 0 0 / 31rem 30rem,
+    radial-gradient(circle at 9% 55%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 2px, transparent 5px) 0 0 / 13rem 30rem,
+    radial-gradient(circle at 55% 20%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 2.6px, transparent 6.5px) 0 0 / 19rem 30rem,
+    radial-gradient(circle at 30% 46%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 1.8px, transparent 4.5px) 0 0 / 11rem 30rem;
+  animation:
+    snow-near 24s linear infinite,
+    snow-sway-near 7s ease-in-out infinite alternate;
+}
+.scene:has(.parcel3d, .parcel, .packing-table)::after {
+  inset: -18rem -1rem 0 -1rem;
+  opacity: 0.45;
+  background:
+    radial-gradient(circle at 15% 20%, rgb(255 255 255 / 0.9) 0, rgb(255 255 255 / 0.41) 0.6px, transparent 1.6px) 0 0 / 7rem 18rem,
+    radial-gradient(circle at 60% 45%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 0.8px, transparent 2px) 0 0 / 9rem 18rem,
+    radial-gradient(circle at 35% 80%, rgb(255 255 255 / 0.8) 0, rgb(255 255 255 / 0.36) 0.5px, transparent 1.4px) 0 0 / 11rem 18rem,
+    radial-gradient(circle at 80% 12%, rgb(255 255 255 / 0.85) 0, rgb(255 255 255 / 0.38) 0.7px, transparent 1.8px) 0 0 / 13rem 18rem,
+    radial-gradient(circle at 48% 62%, rgb(255 255 255 / 0.7) 0, rgb(255 255 255 / 0.32) 0.6px, transparent 1.5px) 0 0 / 17rem 18rem,
+    radial-gradient(circle at 92% 95%, rgb(255 255 255 / 0.75) 0, rgb(255 255 255 / 0.34) 0.9px, transparent 2.2px) 0 0 / 19rem 18rem;
+  animation:
+    snow-far 34s linear infinite,
+    snow-sway-far 11s ease-in-out infinite alternate;
+}
+@keyframes snow-near {
+  from {
+    transform: translateY(0);
   }
-  0.6% {
-    opacity: 0.85;
+  to {
+    transform: translateY(30rem);
   }
-  5% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-146deg) translateX(-34vw);
+}
+@keyframes snow-far {
+  from {
+    transform: translateY(0);
   }
-  5.01%,
-  37% {
-    opacity: 0;
-    transform: translate(-30vw, 6svh) rotate(-150deg) translateX(0);
+  to {
+    transform: translateY(18rem);
   }
-  37.6% {
-    opacity: 0.7;
+}
+@keyframes snow-sway-near {
+  from {
+    translate: -9px 0;
   }
-  42% {
-    opacity: 0;
-    transform: translate(-30vw, 6svh) rotate(-150deg) translateX(-28vw);
+  to {
+    translate: 9px 0;
   }
-  42.01%,
-  71% {
-    opacity: 0;
-    transform: translate(22vw, -3svh) rotate(-142deg) translateX(0);
+}
+@keyframes snow-sway-far {
+  from {
+    translate: -4px 0;
   }
-  71.6% {
-    opacity: 0.8;
-  }
-  76% {
-    opacity: 0;
-    transform: translate(22vw, -3svh) rotate(-142deg) translateX(-38vw);
-  }
-  76.01%,
-  100% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(-146deg) translateX(0);
+  to {
+    translate: 4px 0;
   }
 }
 
@@ -219,12 +198,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-backdrop="midnight"] .scene::before,
-  .scene[data-backdrop="midnight"]::before {
-    animation: none;
-  }
-  [data-backdrop="midnight"] .scene::after,
-  .scene[data-backdrop="midnight"]::after {
+  .scene:has(.parcel3d, .parcel, .packing-table)::before,
+  .scene:has(.parcel3d, .parcel, .packing-table)::after {
     display: none;
   }
 }
