@@ -1,0 +1,56 @@
+{
+  "id": "ai-wording",
+  "desc": "Drafting is optional: only when the sender presses the button do the names and their words about the person go to \"an outside AI writing service\"; pages never name the company or the model.",
+  "keywords": [
+    "outside ai writing service",
+    "anthropic",
+    "claude",
+    "ai",
+    "draft"
+  ],
+  "rev": 1,
+  "history": [
+    {
+      "rev": 1,
+      "desc": "Drafting is optional: only when the sender presses the button do the names and their words about the person go to \"an outside AI writing service\"; pages never name the company or the model.",
+      "at": "2026-12-03T13:05:42.757Z"
+    }
+  ],
+  "mentions": [
+    {
+      "id": "m1",
+      "kind": "text",
+      "path": "src/make/DraftAsk.tsx",
+      "rev": 1,
+      "note": "draft ask",
+      "anchor": "names to an outside AI writing service.",
+      "line": 70
+    },
+    {
+      "id": "m2",
+      "kind": "text",
+      "path": "src/make/StepsFinish.tsx",
+      "rev": 1,
+      "note": "last step",
+      "anchor": "For the draft, your names and the words about them went to an outside AI writing service.",
+      "line": 483
+    },
+    {
+      "id": "m3",
+      "kind": "text",
+      "path": "PLAN.md",
+      "rev": 1,
+      "anchor": "- **What the sender is told:** the names and the words about the person go to \"an outside AI writing service\", only when they press the button. Pages never name the company or the model (owner, Dec 3).",
+      "line": 127
+    },
+    {
+      "id": "m4",
+      "kind": "text",
+      "path": "HANDOFF.md",
+      "rev": 1,
+      "anchor": "Pages say the draft's words go to \"an outside AI writing service\", only when the sender presses the button, and never name the company or model.",
+      "line": 154
+    }
+  ],
+  "next": 5
+}

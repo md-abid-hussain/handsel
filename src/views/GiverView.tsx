@@ -4,6 +4,7 @@ import { canDelete, deleteGift, type DeleteOutcome } from "../gift/api";
 import type { Phase } from "../../shared/protocol";
 import { navigate, paths } from "../lib/router";
 import { useRoom } from "../live";
+import { openLimitLine } from "../make/copy";
 import { forgetSent, localStore } from "../make/sent";
 import { sfx } from "../sound";
 import { useBackdrop } from "../ui/effects";
@@ -246,6 +247,9 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
   const lockedUntil = openAt && new Date(openAt).getTime() > Date.now() ? openAt : null;
   const happenings = activity.entries;
   const link = useMemo(() => `${window.location.origin}${paths.open(id)}`, [id]);
+  const shareBody = openLimit
+    ? `${openLimitLine(openLimit)} Anyone with this link can see this page.`
+    : "Anyone with this link can open the gift and see this page.";
 
   let detail: string;
   if (opened) detail = "Everything they do with it shows up here as it happens.";
@@ -279,7 +283,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
           <SharePanel
             url={link}
             title="The link to send"
-            body="Anyone with this link can open the gift and see this page."
+            body={shareBody}
             copyLabel="Copy gift link"
             to={to}
             from={from}
@@ -315,7 +319,7 @@ function Following({ id, to, from, gift, state, openAt, openLimit, onDeleted }: 
               <SharePanel
                 url={link}
                 title="The link to the gift"
-                body="Anyone with this link can open the gift and see this page."
+                body={shareBody}
                 copyLabel="Copy gift link"
                 to={to}
                 from={from}

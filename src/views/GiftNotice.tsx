@@ -44,7 +44,7 @@ export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
           </button>
         }
       >
-        The address may be mistyped, or the gift is more than {days} days old.
+        The address may be mistyped, or the gift was deleted or is more than {days} days old.
       </GiftNotice>
     );
   }
@@ -57,7 +57,7 @@ export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
         </button>
       }
     >
-      The link may be mistyped, or the gift is more than {days} days old.
+      The link may be mistyped, or the gift was deleted or is more than {days} days old.
     </GiftNotice>
   );
 }

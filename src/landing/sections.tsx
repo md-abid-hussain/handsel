@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { GiftObjectView } from "../gift/objects";
+import { GIFT_LIMITS } from "../../shared/gift";
 import { SAMPLE_GIFT } from "../gift/sample";
+import { countWord } from "../make/copy";
 import { Prints, VoiceCard } from "./keepsakes";
 
 /** True once the element has been at least partly on screen. */
@@ -99,7 +101,7 @@ export function Inside({ titleId, reduced }: { titleId: string; reduced: boolean
           What goes in the box
         </h2>
         <p>
-          Up to six things, each one something they can hold for a moment: a letter in your words, photos of times you
+          Up to {countWord(GIFT_LIMITS.objectsMax)} things, each one something they can hold for a moment: a letter in your words, photos of times you
           shared, your voice, promises they can cash in, and the real present.
         </p>
       </article>
@@ -107,10 +109,10 @@ export function Inside({ titleId, reduced }: { titleId: string; reduced: boolean
         A letter in your own words. It arrives folded and opens when they pick it up.
       </Thing>
       <Thing type="photos" tilt={0.6} drawn={(seen) => <Prints play={seen} reduced={reduced} />}>
-        Up to four photos of moments you shared, each with a line written under it.
+        Up to {countWord(GIFT_LIMITS.photosMax)} photos of moments you shared, each with a line written under it.
       </Thing>
       <Thing type="voice" tilt={-0.8} drawn={(seen) => <VoiceCard play={seen} reduced={reduced} />}>
-        Your voice, up to 45 seconds, recorded right there in the browser.
+        Your voice, up to {GIFT_LIMITS.voiceSeconds} seconds, recorded right there in the browser.
       </Thing>
       <Thing type="coupons" tilt={1.1} play={(root) => press(root, /^Redeem/)}>
         Promises, as coupons. When they tear one off, you hear about it. Tear off another one yourself.

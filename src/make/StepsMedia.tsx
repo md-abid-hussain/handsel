@@ -216,7 +216,7 @@ export function PhotosStep({ draft, dispatch, uploads }: PhotosStepProps) {
           </div>
         )}
         <p className="mt-6 max-w-[46ch] text-[0.95rem] text-cream/70">
-          Made smaller here, then kept with the gift for {GIFT_LIMITS.keepDays} days; anyone with the link can see them.
+          Made smaller here, then kept with the gift for {GIFT_LIMITS.keepDays} days; whoever opens the gift can see them.
         </p>
       </div>
       <p className="sr-only" aria-live="polite">
@@ -476,7 +476,7 @@ export function VoiceStep({ draft, dispatch }: VoiceStepProps) {
                 Up to {GIFT_LIMITS.voiceSeconds} seconds. You can listen back and record again before anything goes in the box.
               </p>
               <p className="mt-2 max-w-[38ch] text-[0.9rem] text-ink/70">
-                Kept with the gift for {GIFT_LIMITS.keepDays} days; anyone with the link can play it.
+                Kept with the gift for {GIFT_LIMITS.keepDays} days; whoever opens the gift can play it.
               </p>
               <button type="button" className="btn btn-ink mt-5" onClick={() => void record()} disabled={mode === "asking"}>
                 {mode === "asking" ? "Waiting for the microphone" : "Start recording"}

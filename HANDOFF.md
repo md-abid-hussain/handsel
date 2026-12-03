@@ -8,7 +8,15 @@ Written Thu Dec 3 2026, 09:25 UTC, by the lead session, whose context was full. 
 
 ---
 
-## 0. Update, Thu Dec 3, 3:30 pm local (second lead). Read this before section 3
+## Now (Thu Dec 3, evening). Read this first
+
+- `main` is at `98a539a` (pull request 24): types clean, 852 tests pass. Nothing deployed.
+- The app is now called **Handsel**, tagline "a little something" (owner, Dec 3). Storage keys, request headers, environment variables, the repository and the Netlify project keep the old name on purpose (pull request 24 lists them).
+- Built since the 3:30 pm update below: confetti and share buttons; one reaction per person, replayed each time the sender opens their page; delete at any time (a gift, its photos, voice note and replies) and "Delete everything now"; an optional open limit of 1 to 20 browsers; Gifts you've sent (`/sent`) with a four-word code that brings the list back on another device; storage cut to 30 days; short privacy lines; drafts at high effort for the writing (about 19 s); a new look for the paper, tables and make flow; the logo. `PLAN.md` sections 11, 12 and 14 have the detail.
+- Product claims (name, tagline, keep days, who can open, delete, code, AI wording, limits) are tracked with claimkeeper in `.claims/`; run `claims_check` after changing what the product says about itself.
+- Still open with the owner: whether the sender's page should say "is opening it now" (`src/views/GiverView.tsx`).
+
+## 0. Update, Thu Dec 3, 3:30 pm local (second lead). Kept for history
 
 **State**
 - `main` is at `7d81817`, pushed, and the main folder is on it with nothing uncommitted. Types are clean and 693 tests pass. Nothing has been deployed.
@@ -114,7 +122,7 @@ All were started by the old lead. You can message any of them by id with `SendMe
 
 The five that share the main folder (all but landing-page) each edit only their own paths and run no git commands. Two sessions must never own the same files at the same time. `src/make/**` and `src/views/**` are currently lent to the landing session: do not brief another session on them until its branch is merged.
 
-## 5. Known problems, not yet assigned
+## 5. Known problems found before noon (all fixed Dec 3, see section 0)
 
 From the verification pass and the audit. Suggested owner in brackets.
 
@@ -132,14 +140,19 @@ From the verification pass and the audit. Suggested owner in brackets.
 - Validate the whole workflow again with real sample photos (skip audio), with a full screenshot check at desktop and phone size.
 - Confetti when the box opens; share buttons on the sender's page (WhatsApp, email, the phone's share sheet, copy link).
 - Look and feel: better use of big and small screens, better background and gift wrap, another look at the tearing animation, and the rest of the components the owner shared (confetti, text animate, direction-aware pickers, photo swap for the photo stack, pixel image, meteors in the midnight backdrop).
-- Light markup in the letter; a "gifts you've sent" list kept in the browser; more object types (waiting on the owner to say which).
+- Light markup in the letter; more object types (waiting on the owner to say which). (Gifts you've sent, confetti and share buttons are done.)
 - First preview deploy, then a production deploy by Dec 5 or 6 with `TEAR_HERE_ANTHROPIC_KEY` set in Netlify first. Both need the owner's go-ahead. Then rename the Netlify project (`under-wraps-889` → `tear-here` if free), record a 60 to 90 second two-window video, submit.
 
 ## 7. Decisions already made — do not reopen
 
 - A gift you open alone; no live unwrapping party, no live watching, no tear progress on the sender's page. The sender's page shows pending or opened, and what comes back.
-- No login or accounts. The link is the key.
-- Drafting on the owner's Anthropic key, Claude Haiku 5.5 at low effort, optional for the sender. Not Netlify's AI Gateway, not Agent Runners.
+- No login or accounts. The link is the key. A sender's gifts are listed in their browser (`/sent`), and a four-word code made on the first gift brings the list back on another device.
+- A sender can delete a gift, its photos and voice note and everything that came back, at any time; "Delete everything now" too.
+- Gifts, replies and sender lists are kept 30 days (`GIFT_LIMITS.keepDays`).
+- Anyone with the link can open a gift, unless the sender limits it to the first 1 to 20 browsers (optional, off by default).
+- One reaction per person; replies replay each time the sender opens their page.
+- Privacy and storage wording is short, one sentence where possible. Pages say the draft's words go to "an outside AI writing service", only when the sender presses the button, and never name the company or model.
+- Drafting on the owner's Anthropic key, Claude Haiku 5.5, optional for the sender: high effort for the brief and the writing, low for the tune, about 19 seconds a draft. Not Netlify's AI Gateway, not Agent Runners.
 - One featured primitive (Netlify Server) is enough.
 - Tambo and agent-native are not used.
 - Music-box object retired; the tune plays when the lid lifts. Tearing plays a rip sound.

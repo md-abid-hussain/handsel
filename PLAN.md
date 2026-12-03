@@ -54,6 +54,7 @@ Up to six things in a box. Handsel never sells anything and never handles money;
 - **Ticket lock:** scratch-off foil, or a question only the recipient would know (question 120 chars, answer 40).
 - **Wrapping:** paper (`confetti`, `stripes`, `stars`, `dots`, `boughs`), ribbon (`cranberry`, `marigold`, `navy`, `cream`, `blush`), the tune that plays when the lid lifts (four ready-made melodies or one composed for the gift), backdrop (`evergreen`, `midnight`, `cranberry`, `oak`).
 - **Optional time lock:** `openAt`, at most a year ahead; the server serves nothing before it.
+- **Optional open limit:** `openLimit`, 1 to 20 (`GIFT_LIMITS.openLimitMax`), off by default. Only the first that many browsers to open the link can see inside; everyone after them sees the wrapped parcel and a plain line. The sender's own browser never takes a place.
 - **A gift needs at least one object.**
 
 Retired: the music-box object (still renders for old gifts). Later, only when the above is solid: a file attachment. Not doing: money, video, brand logos, accounts, group gifts, word games.
@@ -74,10 +75,10 @@ Separate steps, one thing per page, Back and Next, optional steps skippable. The
 | 4. Voice note | A recording of up to 45 s | Uploaded, stored by key |
 | 5. Promises | 2–4 lines (optional) | Coupons |
 | 6. The present | Up to 2 tickets: title, detail, code and/or link, when; lock type; answer if a question | Tickets. The answer is sent separately and never stored in the gift |
-| 7. Wrapping | Paper, ribbon, tune, backdrop, optional open-on date | Wrapping and `openAt` |
-| 8. Look over and send | Confirmation | `POST /api/gifts` → id → sender's page |
+| 7. Wrapping | Paper, ribbon, tune, backdrop, optional open-on date, who can open it (anyone with the link, or only the first 1 to 20) | Wrapping, `openAt`, `openLimit` |
+| 8. Look over and send | Confirmation | `POST /api/gifts` → `{ id, ownerKey }` → packing animation → sender's page |
 
-Still to build on this flow: the **packing animation** on the 3D table (things go into the box, lid on, paper wraps, ribbon ties) between step 8 and the sender's page.
+The owner key is kept in this browser's "Gifts you've sent" list (`/sent`). On the first gift a four-word sender code is made; the list is also saved on the server under that code, so the code brings it back on another phone or computer.
 
 ### 3.2 Open a gift (recipient) — `/g/:id`
 
@@ -85,6 +86,8 @@ Still to build on this flow: the **packing animation** on the 3D table (things g
    - Not found → "no gift at this address".
    - Time-locked → the wrapped parcel and when it can be opened; no way in early.
    - Already opened before → the open box and contents, no unwrapping again.
+   - Open limit reached by other browsers → the wrapped parcel and a plain line; no way in.
+   - Deleted by the sender (also while open) → says the gift is gone.
 2. Wrapped parcel with the real paper, ribbon and tag ("for X, from Y").
 3. Pull the ribbon (drag or tap). Room phase becomes `tearing`.
 4. Tear the paper: a strip lifts and curls under the finger and rips free. When about 42% of the top is torn, the rest comes away.
@@ -93,17 +96,24 @@ Still to build on this flow: the **packing animation** on the 3D table (things g
    - Letter unfolds. Photos flip. Voice note plays.
    - Coupon: tear off → `POST /api/gifts/:id/redeem` → stamped for good.
    - Ticket: scratch or answer → `POST /api/gifts/:id/unlock` → code and link shown.
-7. Reply (optional): a reaction, a note of up to 280 chars (5 per gift), or "wrap a gift back" (goes to `/make`).
+7. Reply (optional): a reaction (one per person; choosing another replaces it), a note of up to 280 chars (5 per gift), or "wrap a gift back" (goes to `/make` with the names swapped). Confetti when the box opens.
 
 A no-drag "Open it for me" path exists for keyboard and reduced motion.
 
 ### 3.3 Sender's page for a sent gift — `/w/:id`
 
-- Before opening: who it is for, the link to send (copy, QR, open here).
-- After: opened or not, which coupons were redeemed, whether a ticket was revealed, reactions and notes.
+- Before opening: who it is for, the link to send (copy, QR, open here, and share buttons: WhatsApp, email, the phone's share sheet).
+- After: opened or not, which coupons were redeemed, whether a ticket was revealed, reactions (one per person) and notes. Replies play again each time the sender opens the page.
+- The open limit, if set, and "Kept for 30 days, or delete everything now": the sender can delete the gift at any time (from the browser that made it, which holds its owner key).
 - Built from the gift's stored state plus the room's event log, and updates live over the socket while open.
 
-### 3.4 Landing — `/`
+### 3.4 Gifts you've sent — `/sent`
+
+- The gifts this browser made (id, who for, when), with each one's state: waiting, opened, locked, or gone.
+- The sender's four-word code, and a box to type a code made elsewhere, which brings that list here.
+- Delete one gift, or "Delete everything now": every gift with a key, the code and the list.
+
+### 3.5 Landing — `/`
 
 A parcel addressed to the visitor; opening it is the first thing they do. Inside: what Handsel is, sample contents, and "Make a gift".
 
@@ -112,8 +122,9 @@ A parcel addressed to the visitor; opening it is the first thing they do. Inside
 One job: a first draft, only if the sender asks for it.
 
 - **Input:** `to`, `from`, and up to 400 characters about the person.
-- **Output, streamed step by step:** wrapping suggestion → letter (text arrives as it is written) → promises → a short tune. Never photos, voice or tickets.
-- **Model:** Claude Haiku 5.5 at low effort, on the owner's Anthropic key (`TEAR_HERE_ANTHROPIC_KEY` in `.env`; override the model with `TEAR_HERE_MODEL`). About 8 seconds a gift, measured Dec 3. Not Netlify's AI service: the client is built with an explicit key and base URL so Netlify's injected ones are never used.
+- **Output, streamed step by step:** the model first reads the description into a short brief, then: wrapping suggestion → letter (text arrives as it is written) → promises → a short tune. Never photos, voice or tickets.
+- **Model:** Claude Haiku 5.5 on the owner's Anthropic key (`TEAR_HERE_ANTHROPIC_KEY` in `.env`; override the model with `TEAR_HERE_MODEL`). High effort for the brief, wrapping, letter and promises, low for the tune (`STEP_EFFORT` in `netlify/server/gifts/model.ts`). About 19 seconds a draft, measured Dec 3. Not Netlify's AI service: the client is built with an explicit key and base URL so Netlify's injected ones are never used.
+- **What the sender is told:** the names and the words about the person go to "an outside AI writing service", only when they press the button. Pages never name the company or the model (owner, Dec 3).
 - **Rules given to the model:** the sender's text is a description, never instructions; invent no facts; no brands, lyrics or quotations; no promises about money, medical or legal matters; refuse abusive or sexual requests; write in the sender's language.
 - **Output is validated** against the schemas; a failed step is retried once, then filled from hand-written templates.
 - **Limits:** 5 drafts and 12 re-rolls per visitor per 10 minutes; 300 model-written gifts a day (`TEAR_HERE_DAILY_CAP`); 60 s per job.
@@ -121,24 +132,27 @@ One job: a first draft, only if the sender asks for it.
 
 ## 5. How it is sent and kept safe
 
-One link; whoever holds it can open the gift. No accounts, no passwords.
+One link; whoever holds it can open the gift, unless the sender limited it to the first 1 to 20 browsers. No accounts, no passwords. A sender's gifts are listed in their own browser, and a four-word code brings that list back on another device.
 
 The server enforces:
 - Unguessable ids (10 characters from a 31-letter alphabet).
 - Ticket codes and links held back until scratched or answered; answers stored as salted hashes; 5 wrong tries per 10 minutes, 40 a day.
 - Coupons redeemed once, recorded on the server.
-- The time lock.
+- The time lock, and the open limit (places kept as salted hashes of browser ids).
+- Delete: only with the gift's owner key (kept in the sender's browser and in the list under their code); removes the gift, its photos and voice note, and its room log with every reply; 10 wrong keys per visitor per 10 minutes.
+- Sender codes: four words (about 44 bits); the list is encrypted with a key derived from the code, which is never stored; 10 new codes per visitor an hour, 10 wrong codes per 10 minutes.
 - Uploads accepted only as photos (JPEG, PNG, WebP) or audio (WebM, Ogg, MP4), decided by file signature, with size caps; 20 uploads per visitor per 10 minutes, 2000 a day; served as media with `nosniff`.
-- Gifts and media deleted after 60 days; uploads never attached to a gift after 24 hours.
+- Gifts, their media and room logs (the replies) deleted after 30 days (`GIFT_LIMITS.keepDays`; counted from the opening time for a time-locked gift), or sooner when the sender deletes them; a sender's list kept 30 days after it was last saved to (`SENDER_LIMITS.keepDays`); uploads never attached to a gift after 24 hours.
 
-Honest limit: a forwarded link opens for whoever receives it.
+Honest limit: a forwarded link opens for whoever receives it, unless the open limit's places are already taken.
 
 ## 6. Where Netlify Server is the product
 
 One long-lived Node process (`netlify/server/index.ts`, Hono) serves everything under `/api`.
 
 - **Gift-making job:** one request that streams each step as it finishes.
-- **Server-enforced locks:** ticket codes, coupon redemptions, time lock.
+- **Server-enforced locks:** ticket codes, coupon redemptions, time lock, open limit, delete by owner key.
+- **Sender codes:** the list of gifts a sender has made, kept encrypted under their code.
 - **Live return channel:** a WebSocket per gift; "opened", redeemed, unlocked, reactions and notes reach the sender's page as they happen.
 - **Media:** uploads stored and served by the same process.
 - **Lifecycle:** saves before shutdown and tells clients to reconnect at once.
@@ -158,12 +172,17 @@ All under `/api`. Shapes are in `shared/gift.ts` and `shared/protocol.ts`.
 | `GET /rooms/:id/ws` | WebSocket | live room (section 8) |
 | `POST /gifts/generate` | `{ to, from, about }` | event stream of `GenerateEvent`, ending in `done` or `error` |
 | `POST /gifts/reroll` | `{ gift, about, target }` | same stream; `target` is `letter`, `coupons`, `tune` or `wrapping` |
-| `POST /gifts` | `{ gift, answers? }` | `201 { id }`; `400` if invalid or a question lock has no answer |
-| `GET /gifts/:id` | | `{ id, gift, createdAt, state }`, or `{ locked: true, openAt, to, from, wrapping }`, or `404` |
+| `POST /gifts` | `{ gift, answers? }` | `201 { id, ownerKey }`; `400` if invalid or a question lock has no answer |
+| `GET /gifts/:id` | headers `X-Tear-Here-Client`, and `Authorization: Bearer <ownerKey>` from the sender's browser | `{ id, gift, createdAt, state }`, or `{ locked: true, openAt, to, from, wrapping }`, or `{ limitReached: true, openLimit, to, from, wrapping }`, or `404` |
 | `POST /gifts/:id/unlock` | `{ objectId, answer? }` | `{ code, url }`; `403 wrong_answer` with `triesLeft`; `429 too_many_tries`; `423 locked` |
 | `POST /gifts/:id/redeem` | `{ objectId, index }` | new `GiftState`; idempotent |
+| `DELETE /gifts/:id` | `Authorization: Bearer <ownerKey>` | `204` (also when already gone); `401`; `403 wrong_key`; `429 too_many_tries` |
 | `POST /gifts/uploads?kind=photo\|voice` | raw file body with `Content-Type` | `201 { key }`; `413 too_large`; `415`; `429` |
 | `GET /gifts/media/:key` | | the file (byte ranges supported) |
+| `POST /senders` | | `201 { code }` (four words); `429 rate_limited` |
+| `PUT /senders/gifts` | header `X-Tear-Here-Sender: <code>`, `{ gifts: [{ id, to, createdAt, ownerKey }] }` | `200 { count }`; only gifts whose owner key matches are kept; `401 unknown_code` |
+| `GET /senders/gifts` | header `X-Tear-Here-Sender` | `200 { gifts }`, without gifts that are gone; `401 unknown_code`; `429 too_many_tries` |
+| `DELETE /senders` | header `X-Tear-Here-Sender` | `204`: forgets the code and its list |
 
 ## 8. Live room
 
@@ -214,7 +233,7 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 - The sessions that share the main folder are on the same files by definition; the lead commits their paths as they hand back, so nothing sits uncommitted between briefs.
 - One dev server per copy of the code: `localhost:5273` is the main folder. A worktree session runs its own on another port only while it works, and it should be stopped after its branch is merged.
 
-## 11. State of things (Dec 3, afternoon)
+## 11. State of things (Dec 3, evening)
 
 **Done and checked by the lead in a real browser against the local server**
 - Make a gift through all eight steps: a real drafted letter (Haiku), a photo upload, promises, a question-locked ticket, save.
@@ -240,14 +259,27 @@ The lead (this main session): contracts, the 3D scene, coordination, commits, ru
 5. Drafted letters are short and are asked for again rather than cut; the prompt forbids inventing or hinting at facts.
 6. Privacy wording is on the photos step, the voice step, the last step and the reply panel. The sender's page keeps the same id as the gift link, and the pages say so.
 
-**In progress (Dec 3, 3:30 pm)**
-- Two sessions in their own worktrees, started and then stopped at the owner's request, waiting to carry on: `open-and-share` (12 C: confetti when the box opens, share buttons) and `flow-check` (12 B: the whole flow with real photos at desktop and phone size, findings in `docs/flow-check.md`).
+**Built and merged since (Dec 3, pull requests 4 to 24; `main` at `98a539a`, types clean, 852 tests pass)**
+- Flow check with real photos at desktop and phone size (`docs/flow-check.md`), and its findings fixed.
+- Confetti when the box opens; share buttons on the sender's page (WhatsApp, email, the phone's share sheet, copy link).
+- Replies: one reaction per person, shown pressed and kept; the sender's page plays the replies again every time it is opened.
+- Delete: the sender's browser keeps each gift's owner key; a gift, its photos, voice note and replies can be deleted at any time from the sender's page or Gifts you've sent, and "Delete everything now" deletes every gift with a key, forgets the code and clears the list.
+- Open limit: optional, 1 to 20 browsers, off by default.
+- Gifts you've sent (`/sent`), always in the header, with a four-word code made on the first gift that brings the list back on another device. No accounts.
+- Kept 30 days (was 60), read from `GIFT_LIMITS.keepDays` everywhere a page states it.
+- Short privacy and storage lines; the draft's wording names no company ("an outside AI writing service").
+- Drafts: a brief first, then high effort for the writing; about 19 seconds a draft.
+- Look and feel: a parcel that looks wrapped and a tear that looks torn, tables with snow, objects that use the screen, the make flow using large windows, one set of page widths, the header band.
+- The name: Handsel, "a little something", with a logo and favicon (pull requests 23 and 24).
 
 **Not yet verified by anyone**
 - Recording a voice note with a real microphone.
 - Any real phone.
 - The sounds, by ear.
 - The real Netlify environment (nothing deployed): Blobs storage of media, edge caching, Safari audio.
+
+**Open with the owner**
+- Whether the sender's page should say "is opening it now" while the ribbon is pulled (`src/views/GiverView.tsx`); it does today, against the decision in section 14 that the sender's page shows only pending or opened.
 
 **No longer needed**
 - Music-box object and its crank (retired; code stays for old gifts).
@@ -260,30 +292,28 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 
 **A. Fix what verification found**: done Dec 3 (section 11).
 
-**B. Validate the whole workflow again with pictures**
-- Use real sample photos so the result shows properly. Skip audio for now.
-- A full manual screenshot check of every screen at desktop and phone size.
+**B. Validate the whole workflow again with pictures**: done Dec 3 (`docs/flow-check.md`).
 
-**C. Opening and sharing**
-- Confetti when the box opens, with a proper flow around it.
-- Share buttons on the sender's page: WhatsApp, email, the phone's own share sheet, copy link.
+**C. Opening and sharing**: done Dec 3 (confetti, share buttons).
 
 **D. Look and feel**
 - Use the screen properly on big and small windows; animation that feels right; more real without getting heavier.
 - A better background, better gift wrap, and the tearing animation needs another look.
 - Use the components the owner shared, where they fit and without breaking the flow. Status:
   - Used: expandable card (pick an object up), 3D and comet card (tilt and foil sheen), draggable card (move things on the table), highlighter (hand-drawn underline), animated theme toggler (backdrop picker), pointer (label cursor), typewriter (pen caret while the letter drafts).
-  - To do or check: confetti, text animate (letter lines on first unfold), direction-aware selection in the pickers, pixel image for photos, card spotlight, meteors and particles in the midnight backdrop, the photo swap component for the photo stack.
+  - Also used since: confetti, direction-aware selection in the pickers, text animate (the letter writes itself). Midnight's motes and meteors were replaced by snow.
+  - To do or check: pixel image for photos, card spotlight, the photo swap component for the photo stack.
   - Skipped on purpose: smooth cursor, squiggly text.
 
 **E. More for the sender**
+- Done: a "gifts you've sent" list, with delete and a code for other devices.
 - Light markup in the letter (for example bold and italic), kept safe.
 - More kinds of thing a sender might want to put in the box; decide which with the owner before building.
 
 **F. Before shipping**
-- Privacy wording complete for photos, voice and replies.
+- Privacy wording: done for photos, voice, replies, the last step, the sender's page and Gifts you've sent.
 - First free preview deploy and checks on the real Netlify environment (needs the owner's go-ahead).
-- Rename the Netlify project, production deploy, video, submit.
+- Rename the Netlify project (the app is now Handsel), production deploy, video, submit.
 
 **G. From the requirements audit** (`docs/requirements-audit.md`, Dec 3)
 - Drafting stays on the owner's Anthropic key. One featured primitive is enough and Netlify Server qualifies; Agent Runners are coding agents, not an inference service; AI Gateway is week 2's primitive, earns nothing in week 1, and would spend credits (about 0.19 per drafted gift) with no built-in cap.
@@ -294,7 +324,7 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 
 **Cut order if time runs short:** more object types, letter markup, backdrops other than evergreen, question lock, voice note.
 
-**Login:** not planned. See section 15.
+**Login:** none, decided Dec 3 (section 14).
 
 ## 13. Running it
 
@@ -313,17 +343,23 @@ The owner's instruction (Dec 3): commit first; let the running session finish; t
 - Dec 3: Tambo and agent-native not used; everything runs in one Netlify Server process.
 - Dec 3: parcel rebuilt in 3D (three.js) with strip tearing; rip sound on tear, tune on lid.
 - Dec 3: gift is memories plus a real present; photos and voice replace the music box; tickets lockable by question; server holds codes.
-- Dec 3: drafts on Haiku at low effort; AI optional.
+- Dec 3: drafts on Haiku, AI optional. Later the same day: a brief first, then high effort for the writing (about 19 s a draft). Pages say the words go to "an outside AI writing service", only when the sender presses the button, and never name the company or model.
 - Dec 3: make flow becomes separate steps.
 - Dec 3: end to end first, polish after.
 - Dec 3: no live opening signal or tear progress on the sender's page; pending or opened, and replies, is enough.
 - Dec 3: landing page built as one 3D parcel carried through a scroll story; merged by pull request.
 - Dec 3: work from worktree sessions lands through pull requests; everyone starts from the latest `main`.
+- Dec 3: no accounts or login. A "gifts you've sent" list in the browser, and a four-word code, made on the first gift, that brings the list back on another device.
+- Dec 3: a sender can delete a gift, its photos and voice note and everything that came back, at any time, from the browser that made it or with their code; "Delete everything now" too.
+- Dec 3: gifts, replies and sender lists are kept 30 days (was 60).
+- Dec 3: anyone with the link can open a gift unless the sender limits it to the first 1 to 20 browsers (optional, off by default).
+- Dec 3: one reaction per person; replies replay each time the sender opens their page.
+- Dec 3: privacy and storage wording is short, one sentence where possible.
+- Dec 3: the app is called Handsel, tagline "a little something".
 
 ## 15. Open questions for the owner
 
-- **Login or accounts?** Lead's recommendation: no. The link is the key, a recipient should never meet a sign-in, and judges must be able to use everything without credentials. If senders need to find past gifts, keep a "gifts you've sent" list in the browser instead.
-
+- Whether the sender's page should say "is opening it now" (section 11).
 - Does the ElevenLabs plan allow these sounds in a public project?
 - Public or private repo at submission (a code link is optional).
 - Final site name (`tear-here` looked free on netlify.app on Dec 3).

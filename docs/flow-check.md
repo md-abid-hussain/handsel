@@ -1,5 +1,7 @@
 # Flow check — Handsel (then Tear Here), end to end (Dec 3 2026)
 
+> **Snapshot.** This describes the app as of the afternoon of Dec 3 2026, before the fixes it led to. Since then its findings were worked through (pull requests 11 to 22), the app was renamed Handsel, and delete, the open limit, Gifts you've sent with a sender code, and 30-day storage were added. `PLAN.md` has the current state.
+
 Checker session `flow-check`, against `http://localhost:5273` (main folder). Started on `74c57f0`; from 15:39 the server ran `7d81817`, from ~15:51 `43d3b4e`. No source changed. The dev server was down twice during the run (≈15:50–15:51 and from ≈15:56), restarted by other sessions.
 
 Status: **complete** (16:15). Run at 1440×900 and 375×812, with checks at 360×740 and 768×1024.
