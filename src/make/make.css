@@ -1670,17 +1670,26 @@
   -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent);
   mask-image: radial-gradient(closest-side, #000 72%, transparent);
 }
+@media (min-width: 768px) {
+  .mk-wrap-panel {
+    grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  }
+  .mk-wrap-parcel {
+    position: sticky;
+    top: 1.5rem;
+  }
+  .mk-wrap-parcel .parcel-preview {
+    width: 100%;
+  }
+}
 @media (min-width: 1024px) {
   .mk-wrap-panel {
     grid-template-columns: minmax(0, 24rem) minmax(0, 1fr);
   }
-  .mk-wrap-parcel .parcel-preview {
-    width: min(100%, 24rem);
-  }
 }
 
-/* 8. The last look: on a wide screen the things in the box lie two by two. */
-@media (min-width: 1024px) {
+/* 8. The last look: given the width, the things in the box lie two by two. */
+@media (min-width: 768px) {
   .mk-review {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;

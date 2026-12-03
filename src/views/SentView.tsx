@@ -105,6 +105,14 @@ export function SentView() {
   const keep = useRef<HTMLButtonElement>(null);
   const clearButton = useRef<HTMLButtonElement>(null);
   const [said, setSaid] = useState("");
+  // Where keyboard focus goes once the list has re-rendered: a tag, the heading, or a button.
+  const [focusTo, setFocusTo] = useState<(() => HTMLElement | null) | null>(null);
+
+  useEffect(() => {
+    if (!focusTo) return;
+    (focusTo() ?? heading.current)?.focus();
+    setFocusTo(null);
+  }, [focusTo]);
 
   useEffect(() => {
     document.title = "Gifts you've sent · Tear Here";
@@ -113,26 +121,20 @@ export function SentView() {
     };
   }, []);
 
-  useEffect(() => {
-    if (confirming) keep.current?.focus();
-  }, [confirming]);
 
   function remove(gift: SentGift, index: number) {
     const next = list[index + 1] ?? list[index - 1];
     forgetSent(localStore(), gift.id);
     setSaid(`${gift.to || "That gift"} removed from the list.`);
     // Focus stays in the list: the tag that took its place, else the one before, else the heading.
-    requestAnimationFrame(() => {
-      const target = next ? document.getElementById(`sent-${next.id}`) : null;
-      (target ?? heading.current)?.focus();
-    });
+    setFocusTo(() => () => (next ? document.getElementById(`sent-${next.id}`) : null));
   }
 
   function clearAll() {
     clearSent(localStore());
     setConfirming(false);
     setSaid("The list is cleared.");
-    requestAnimationFrame(() => heading.current?.focus());
+    setFocusTo(() => () => heading.current);
   }
 
   const count = list.length;
@@ -219,7 +221,7 @@ export function SentView() {
                       className="sent-plain"
                       onClick={() => {
                         setConfirming(false);
-                        requestAnimationFrame(() => clearButton.current?.focus());
+                        setFocusTo(() => () => clearButton.current);
                       }}
                     >
                       Keep it
@@ -227,7 +229,10 @@ export function SentView() {
                   </div>
                 </div>
               ) : (
-                <button ref={clearButton} type="button" className="sent-plain" onClick={() => setConfirming(true)}>
+                <button ref={clearButton} type="button" className="sent-plain" onClick={() => {
+                    setConfirming(true);
+                    setFocusTo(() => () => keep.current);
+                  }}>
                   Clear the list
                 </button>
               )}
