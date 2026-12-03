@@ -89,3 +89,14 @@ describe("the story", () => {
     expect(keepOpened(WRAPPED, null, 0.2)).toEqual(WRAPPED);
   });
 });
+
+describe("the hero zone", () => {
+  it("hands over to the story without a jump", async () => {
+    const { HERO_ZONE, storyBeat } = await import("../../src/landing/useStory");
+    expect(storyBeat(0)).toBe(0);
+    expect(storyBeat(HERO_ZONE)).toBe(0);
+    expect(storyBeat(1)).toBe(1);
+    expect(storyBeat(0.999)).toBeCloseTo(1, 2);
+    expect(storyBeat(3.4)).toBe(3.4);
+  });
+});

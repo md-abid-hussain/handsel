@@ -268,6 +268,7 @@ export class ParcelScene {
   private disposed = false;
   private pose: Pose = { ...WRAPPED };
   private frameShift: [number, number] = [0, 0];
+  private viewZoom = 1;
   private onScreen = true;
   private readonly visibility: IntersectionObserver;
 
@@ -819,8 +820,10 @@ export class ParcelScene {
    * Slides the picture across the screen without changing the perspective,
    * as fractions of its width and height (positive: right and up), so the
    * parcel can sit beside the words on a wide screen and above them on a phone.
+   * `zoom` widens the staged views (`setView`) by that factor.
    */
-  setFrame(x: number, y: number) {
+  setFrame(x: number, y: number, zoom = 1) {
+    this.viewZoom = zoom;
     if (x === this.frameShift[0] && y === this.frameShift[1]) return;
     this.frameShift = [x, y];
     this.fit();
@@ -939,7 +942,7 @@ export class ParcelScene {
     const goal = new THREE.Vector3(...to.target);
     const promise = this.tween(1.0 * d * this.speed(false), easeInOut, (k) => {
       this.elevation = from.elevation + (THREE.MathUtils.degToRad(to.elevation) - from.elevation) * k;
-      this.focusRadius = from.radius + (to.radius - from.radius) * k;
+      this.focusRadius = from.radius + (to.radius * this.viewZoom - from.radius) * k;
       this.target.lerpVectors(from.target, goal, k);
     });
     const last = this.tweens[this.tweens.length - 1];

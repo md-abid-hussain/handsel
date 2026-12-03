@@ -3,8 +3,13 @@ import type { ParcelControl } from "../parcel3d/Parcel3D";
 import { WRAPPED, type Pose } from "../parcel3d/pose";
 import { beatAt, keepOpened, momentAt, type Layout } from "./story";
 
+/** The story starts where the hero zone ends, so taking the parcel over is seamless. */
+export function storyBeat(beat: number): number {
+  return beat < 1 ? Math.max(0, (beat - HERO_ZONE) / (1 - HERO_ZONE)) : beat;
+}
+
 /** Below this beat the parcel is the visitor's to open; above it the scroll poses it. */
-export const HERO_ZONE = 0.04;
+export const HERO_ZONE = 0.15;
 
 interface Options {
   control: RefObject<ParcelControl | null>;
@@ -50,8 +55,8 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
       const c = control.current;
       if (!c) return;
       const beat = beatAt(window.scrollY + window.innerHeight / 2, centres);
-      const moment = momentAt(beat, layout, reduced);
-      c.scene.setFrame(moment.frame.x, moment.frame.y);
+      const moment = momentAt(storyBeat(beat), layout, reduced);
+      c.scene.setFrame(moment.frame.x, moment.frame.y, moment.frame.zoom);
 
       if (beat <= HERO_ZONE) {
         if (held) {
@@ -90,7 +95,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     const c = control.current;
     if (c) {
       const first = momentAt(0, layout, reduced);
-      c.scene.setFrame(first.frame.x, first.frame.y);
+      c.scene.setFrame(first.frame.x, first.frame.y, first.frame.zoom);
       c.scene.setCamera({ ...first.camera, radius: first.camera.radius * first.frame.zoom });
       c.scene.setPose(WRAPPED);
     }
