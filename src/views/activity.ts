@@ -12,7 +12,8 @@ export type Entry =
   | { key: "opened"; kind: "opened" }
   | { key: string; kind: "redeemed"; objectId: string; index: number }
   | { key: string; kind: "unlocked"; objectId: string }
-  | { key: string; kind: "note"; text: string }
+  /** `by`: who wrote it (their browser in the room), when known. */
+  | { key: string; kind: "note"; text: string; by?: string }
   /**
    * Someone's reaction: one entry per person (per browser in the room), the
    * one they have chosen now. Choosing another moves it to the end, under a
@@ -35,7 +36,7 @@ export type LiveEvent =
   | { k: "redeem"; objectId: string; index: number }
   | { k: "unlock"; objectId: string }
   | { k: "react"; kind: Reaction; by: string }
-  | { k: "note"; text: string };
+  | { k: "note"; text: string; by?: string };
 
 const OPENED: Entry = { key: "opened", kind: "opened" };
 
@@ -126,7 +127,7 @@ export function applySync(state: GiftState | null, events: readonly RoomEvent[],
         break;
       }
       case "note":
-        entries.push({ key: noteKey(notes++), kind: "note", text: event.text });
+        entries.push({ key: noteKey(notes++), kind: "note", text: event.text, by: event.by });
         break;
       case "react":
         entries = withReaction(entries, event.by, event.kind);
@@ -158,7 +159,7 @@ export function applyLive(activity: Activity, event: LiveEvent): Activity {
     }
     case "note": {
       const notes = activity.entries.filter((e) => e.kind === "note").length;
-      const entry: Entry = { key: noteKey(notes), kind: "note", text: event.text };
+      const entry: Entry = { key: noteKey(notes), kind: "note", text: event.text, ...(event.by ? { by: event.by } : {}) };
       return { ...activity, entries: withOpened([...activity.entries, entry], activity.phase) };
     }
     case "react": {
@@ -170,6 +171,54 @@ export function applyLive(activity: Activity, event: LiveEvent): Activity {
 
 export function isReply(entry: Entry): entry is Reply {
   return entry.kind === "note" || entry.kind === "reacted";
+}
+
+/**
+ * One moment of the sender's page playing a reply: a person's notes and
+ * their reaction shown together, with one burst, their reaction's, or none
+ * when they chose no reaction.
+ */
+export interface ReplyStep {
+  entries: Reply[];
+  reaction: Reaction | null;
+}
+
+/** Each reply on its own: how live arrivals play. Notes pop nothing; a reaction pops. */
+export function stepOf(reply: Reply): ReplyStep {
+  return { entries: [reply], reaction: reply.kind === "reacted" ? reply.reaction : null };
+}
+
+/**
+ * Replies grouped by who sent them, one step per person, in the order of
+ * each person's latest reply. Notes of unknown authorship stand alone.
+ */
+export function replySteps(replies: readonly Reply[]): ReplyStep[] {
+  const groups = new Map<string, Reply[]>();
+  const order: string[] = [];
+  replies.forEach((reply, i) => {
+    const who = reply.by ?? `unknown:${i}`;
+    const group = groups.get(who);
+    if (group) {
+      group.push(reply);
+      order.splice(order.indexOf(who), 1);
+    } else groups.set(who, [reply]);
+    order.push(who);
+  });
+  return order.map((who) => {
+    const entries = groups.get(who) ?? [];
+    const reacted = entries.find((e) => e.kind === "reacted");
+    return { entries, reaction: reacted?.kind === "reacted" ? reacted.reaction : null };
+  });
+}
+
+/**
+ * On opening the page: the replies not yet played here, one step per
+ * person, newest `most` people only; the rest are passed over.
+ */
+export function stepsToPlay(entries: readonly Entry[], seen: ReadonlySet<string>, most: number): { steps: ReplyStep[]; skip: Reply[] } {
+  const steps = replySteps(entries.filter(isReply).filter((e) => !seen.has(e.key)));
+  const cut = Math.max(0, steps.length - Math.max(0, most));
+  return { steps: steps.slice(cut), skip: steps.slice(0, cut).flatMap((step) => step.entries) };
 }
 
 /**

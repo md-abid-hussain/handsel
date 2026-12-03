@@ -106,8 +106,7 @@ export function ReplyPanel({ to, giftId, onReact, onNote, onGiftBack, canWrite =
           Send something back to {to}
         </h2>
         <p className="mt-1 text-sm opacity-70">
-          Your reaction and notes go to {to}, on their page for this gift. They're kept with the gift and deleted with it
-          after {GIFT_LIMITS.keepDays} days, and anyone who has this gift's link can see them.
+          Kept with the gift for {GIFT_LIMITS.keepDays} days. Anyone with this link can see them.
         </p>
 
         <p id="reaction-label" className="mt-3 text-sm font-semibold">

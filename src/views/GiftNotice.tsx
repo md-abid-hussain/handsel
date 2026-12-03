@@ -44,8 +44,7 @@ export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
           </button>
         }
       >
-        The address may be mistyped. Gifts are also cleared away after {days} days, along with anything that came
-        back.
+        The address may be mistyped, or the gift is more than {days} days old.
       </GiftNotice>
     );
   }
@@ -58,8 +57,7 @@ export function NoGiftNotice({ reader }: { reader: NoGiftReader }) {
         </button>
       }
     >
-      The link may be mistyped, or the gift is more than {days} days old and has been cleared away. Ask whoever sent it
-      to share the link again.
+      The link may be mistyped, or the gift is more than {days} days old.
     </GiftNotice>
   );
 }
@@ -75,7 +73,7 @@ export function DeletedNotice() {
         </button>
       }
     >
-      Its letter, photos, voice note and everything sent back have gone with it.
+      Everything in it has gone too.
     </GiftNotice>
   );
 }
