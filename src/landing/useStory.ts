@@ -1,7 +1,10 @@
 import { useEffect, useRef, type RefObject } from "react";
 import type { ParcelControl } from "../parcel3d/Parcel3D";
-import { WRAPPED, type Pose } from "../parcel3d/pose";
+import { WRAPPED, mixCamera, smooth, type CameraPose, type Pose } from "../parcel3d/pose";
 import { beatAt, keepOpened, momentAt, type Layout } from "./story";
+
+/** How much of the first stretch the camera takes to come from where the visitor left it. */
+const HANDOVER = 0.3;
 
 /** The story starts where the hero zone ends, so taking the parcel over is seamless. */
 export function storyBeat(beat: number): number {
@@ -38,6 +41,7 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
     let layout: Layout = "wide";
     let held = false;
     let theirs: Pose | null = null;
+    let heldCamera: CameraPose | null = null;
 
     const measure = () => {
       layout = window.matchMedia("(min-width: 900px)").matches ? "wide" : "narrow";
@@ -72,13 +76,17 @@ export function useStory({ control, sections, reduced, ready, onLive }: Options)
         held = true;
         const pose = c.scene.getPose();
         theirs = pose.ribbon > 0 ? pose : null;
+        heldCamera = c.scene.getCamera();
         c.hold();
         liveRef.current(false);
       }
       if (beat >= 1) theirs = null;
       const pose = keepOpened(moment.pose, theirs, beat);
       c.scene.setPose(pose);
-      c.scene.setCamera({ ...moment.camera, radius: moment.camera.radius * moment.frame.zoom });
+      const camera = { ...moment.camera, radius: moment.camera.radius * moment.frame.zoom };
+      // Wherever the visitor left the camera, it eases into the story rather than jumping.
+      const s = storyBeat(beat);
+      c.scene.setCamera(heldCamera && s < HANDOVER ? mixCamera(heldCamera, camera, smooth(s / HANDOVER)) : camera);
       // Mend the paper while it is off the parcel, so the next wrapping is whole.
       if (pose.paper >= 1) c.freshPaper();
     };

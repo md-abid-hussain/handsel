@@ -27,9 +27,9 @@ export const SAMPLE_GIFT: Gift = {
     {
       type: "ticket",
       id: "sampletkt",
-      title: "The real present goes here",
-      detail: "A gift card, a booking or a subscription you bought elsewhere, with its code under foil.",
-      code: "SCRATCHED-IT",
+      title: "A gift card for the bookshop",
+      detail: "Spend it on something you would never buy for yourself.",
+      code: "BOOK-4F7K-2Q9M",
       url: "",
       when: "",
     },

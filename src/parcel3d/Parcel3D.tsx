@@ -38,6 +38,8 @@ interface Parcel3DProps {
   onTear?(strokeId: number, pts: number[]): void;
   onOpen?(): void;
   onStage?(stage: Stage): void;
+  /** The things inside stay risen above the open box instead of coming forward onto the page. */
+  keepContents?: boolean;
   /** Called with the scene once it is running, and with null when it goes. Never called for the flat parcel. */
   onControl?(control: ParcelControl | null): void;
 }
@@ -97,7 +99,7 @@ export const Parcel3D = forwardRef<ParcelHandle, Parcel3DProps>(function Parcel3
         later(() => sfx.shimmer(), 200);
         // A music box plays when its lid is lifted.
         later(() => void musicBox.playThrough(), 350);
-        void scene.openBox().then(() => {
+        void scene.openBox(false, !live.current.keepContents).then(() => {
           if (stageRef.current !== "lifting") return;
           setStage("contents");
           sfx.tissue();

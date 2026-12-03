@@ -428,3 +428,94 @@
     transition: none;
   }
 }
+
+/* ---------- Drawn keepsakes: photo prints and a voice note ---------- */
+
+.land-prints {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+.land-prints-stack {
+  position: relative;
+  width: min(78vw, 19rem);
+  aspect-ratio: 4 / 4.1;
+}
+.land-print {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0.7rem 0.7rem 0;
+  background: var(--color-core);
+  border-radius: 2px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 10px 22px rgb(0 0 0 / 0.35);
+}
+.land-print svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+}
+.land-print figcaption {
+  padding: 0.45rem 0.2rem 0;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+.land-paper-btn {
+  padding: 0.35rem 0.85rem;
+  border: 1.5px solid rgb(245 235 221 / 0.5);
+  border-radius: 999px;
+  background: rgb(8 39 36 / 0.55);
+  color: var(--color-cream);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.land-voice {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: min(100%, 22rem);
+  padding: 1rem 1.1rem;
+  background-color: var(--color-core);
+  background-image: var(--grain);
+  background-blend-mode: multiply;
+  color: var(--color-navy);
+  border-radius: 4px;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 24px rgb(0 0 0 / 0.35);
+}
+.land-voice-reel {
+  flex: none;
+  width: 3.2rem;
+  height: 3.2rem;
+  color: var(--color-cranberry);
+}
+.land-voice-body {
+  flex: 1;
+  min-width: 0;
+}
+.land-voice-title {
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--color-ink);
+}
+.land-voice-wave {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 30px;
+  margin-top: 0.35rem;
+}
+.land-voice-wave i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--color-navy);
+  transition: opacity 0.2s;
+}
+.land-voice-time {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: rgb(27 26 23 / 0.6);
+}

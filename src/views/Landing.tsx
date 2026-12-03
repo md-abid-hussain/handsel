@@ -3,7 +3,7 @@ import { useReducedMotion } from "motion/react";
 import { giftMelody } from "../gift/objects";
 import { SAMPLE_GIFT } from "../gift/sample";
 import { lookOf } from "../gift/wrapping";
-import { Inside, Reply, Uses } from "../landing/sections";
+import { Inside, Reply, Uses, forgetSample } from "../landing/sections";
 import { useStory } from "../landing/useStory";
 import "../landing/landing.css";
 import { navigate, paths } from "../lib/router";
@@ -15,7 +15,7 @@ const HINT: Record<Stage, string> = {
   paper: "Now tear the paper off with your finger.",
   falling: "",
   lifting: "",
-  contents: "That's how it feels on their side. Scroll on to see how you make one.",
+  contents: "That's how it feels on their side. Scroll to see what's inside.",
 };
 
 const LOOK = lookOf(SAMPLE_GIFT.wrapping);
@@ -42,6 +42,8 @@ export function Landing() {
   const [live, setLive] = useState(true);
   const reduced = Boolean(useReducedMotion());
   const muted = useMuted();
+  // Before the objects first render: the sample's coupon and ticket play afresh on every visit.
+  useState(forgetSample);
 
   useEffect(() => {
     musicBox.setMelody(giftMelody(SAMPLE_GIFT));
@@ -67,6 +69,7 @@ export function Landing() {
           ribbonColor={LOOK.ribbonColor}
           tag={TAG}
           interactive
+          keepContents
           onStage={setStage}
           onControl={onControl}
         />
@@ -111,7 +114,7 @@ export function Landing() {
         </section>
 
         <section ref={at(1)} className="land-beat land-inside" aria-labelledby="inside-title">
-          <Inside titleId="inside-title" />
+          <Inside titleId="inside-title" reduced={reduced} />
         </section>
 
         <section ref={at(2)} className="land-beat" data-side="left" aria-labelledby="packed-title">

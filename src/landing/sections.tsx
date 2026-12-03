@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { GiftObjectView } from "../gift/objects";
 import { SAMPLE_GIFT } from "../gift/sample";
+import { Prints, VoiceCard } from "./keepsakes";
 
 /** True once the element has been at least partly on screen. */
 function useSeen<T extends Element>(margin = "-25% 0px") {
@@ -26,22 +27,66 @@ const objectOf = (type: string) => SAMPLE_GIFT.objects.find((o) => o.type === ty
 
 /* ---------- What goes in the box ---------- */
 
-function Thing({ type, children, tilt }: { type: string; children: ReactNode; tilt: number }) {
+/**
+ * The sample's coupon and ticket remember in this browser that they were
+ * torn or scratched. Forget that on each visit, so they play again.
+ */
+export function forgetSample() {
+  try {
+    const ids = SAMPLE_GIFT.objects.map((o) => o.id);
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith("tear-here:") && ids.some((id) => key.includes(`:${id}`))) window.localStorage.removeItem(key);
+    }
+  } catch {
+    // No storage: nothing was remembered.
+  }
+}
+
+/** Presses one of the object's own buttons, by its text, to show what it does. */
+function press(root: HTMLElement, label: RegExp) {
+  const button = [...root.querySelectorAll("button")].find((b) => label.test(b.textContent ?? ""));
+  button?.click();
+}
+
+interface ThingProps {
+  type: string;
+  tilt: number;
+  children: ReactNode;
+  /** Shows what the object does, once, after it comes into view. */
+  play?(root: HTMLElement): void;
+  /** Draws the thing instead of the real object (photos and voice, which load from the server). */
+  drawn?(seen: boolean): ReactNode;
+}
+
+function Thing({ type, tilt, children, play, drawn }: ThingProps) {
   const object = objectOf(type);
   const [ref, seen] = useSeen<HTMLDivElement>();
-  if (!object) return null;
+  const playRef = useRef(play);
+  playRef.current = play;
+  useEffect(() => {
+    const root = ref.current;
+    if (!seen || !root || !playRef.current) return;
+    const timer = window.setTimeout(() => playRef.current?.(root), 900);
+    return () => window.clearTimeout(timer);
+  }, [seen, ref]);
+  if (!object && !drawn) return null;
   return (
     <div ref={ref} className="land-thing">
       <div className="land-thing-object" style={{ rotate: `${tilt}deg` }}>
-        {/* The letter is "picked up" as it comes into view, and unfolds in the hand. */}
-        <GiftObjectView object={object} gift={SAMPLE_GIFT} held={type === "letter" ? seen : undefined} />
+        {drawn
+          ? drawn(seen)
+          : object && (
+              // The letter is "picked up" as it comes into view, and unfolds in the hand.
+              <GiftObjectView object={object} gift={SAMPLE_GIFT} held={type === "letter" ? seen : undefined} />
+            )}
       </div>
       <p className="land-caption">{children}</p>
     </div>
   );
 }
 
-export function Inside({ titleId }: { titleId: string }) {
+export function Inside({ titleId, reduced }: { titleId: string; reduced: boolean }) {
   return (
     <div className="land-inside-col">
       <article className="sheet land-note" style={{ rotate: "0.8deg" }}>
@@ -50,18 +95,24 @@ export function Inside({ titleId }: { titleId: string }) {
         </h2>
         <p>
           Up to six things, each one something they can hold for a moment: a letter in your words, photos of times you
-          shared with a line under each, your voice for up to 45 seconds, promises they can cash in, and the real present.
+          shared, your voice, promises they can cash in, and the real present.
         </p>
       </article>
       <Thing type="letter" tilt={-1.2}>
-        The letter arrives folded and opens when they pick it up.
+        A letter in your own words. It arrives folded and opens when they pick it up.
       </Thing>
-      <Thing type="coupons" tilt={1.1}>
-        Promises are coupons. When they tear one off, you hear about it. Try it.
+      <Thing type="photos" tilt={0.6} drawn={(seen) => <Prints play={seen} reduced={reduced} />}>
+        Up to four photos of moments you shared, each with a line written under it.
       </Thing>
-      <Thing type="ticket" tilt={-0.7}>
-        The real present is something you bought anywhere: a gift card, concert tickets, a booking. Its code or link goes
-        under foil, or behind a question only they can answer. Scratch it.
+      <Thing type="voice" tilt={-0.8} drawn={(seen) => <VoiceCard play={seen} reduced={reduced} />}>
+        Your voice, up to 45 seconds, recorded right there in the browser.
+      </Thing>
+      <Thing type="coupons" tilt={1.1} play={(root) => press(root, /^Redeem/)}>
+        Promises, as coupons. When they tear one off, you hear about it. Tear off another one yourself.
+      </Thing>
+      <Thing type="ticket" tilt={-0.7} play={(root) => press(root, /^Reveal/)}>
+        The real present, bought wherever you like: a gift card, concert tickets, a booking. Its code or link waits
+        under foil, or behind a question only they can answer.
       </Thing>
     </div>
   );

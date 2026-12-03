@@ -51,7 +51,7 @@ const upFar: Frame = { x: 0, y: 0.24, zoom: 1.28 };
 const OPEN_EMPTY: Partial<Pose> = { ribbon: 1, paper: 1, lid: 1, items: 0 };
 
 const KEYS: Key[] = [
-  { at: 0, pose: WRAPPED, camera: VIEWS.hero, wide: right, narrow: up },
+  { at: 0, pose: WRAPPED, camera: VIEWS.hero, wide: { ...right, zoom: 1.12 }, narrow: up },
   // Let's look inside: ribbon off, paper away, lid up, things rise.
   { at: 0.3, pose: { ribbon: 1 }, camera: TEAR, wide: right, narrow: up },
   { at: 0.6, pose: { ribbon: 1, paper: 1 }, camera: TEAR, wide: { ...left, x: 0 }, narrow: up },

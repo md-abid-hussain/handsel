@@ -41,6 +41,11 @@ const H = 0.4;
 const RIBBON_W = 0.13;
 /** Where the ribbons cross, measured along z (38% of the way down the top). */
 const BOW_Z = (0.38 - 0.5) * D;
+/** The paper rounds over the top edges with this radius, then tucks under the top sheet. */
+const CURL = 0.012;
+/** The top sheet: inside the rounded edges, overlapping the tucked lips. */
+const TOP_W = W - 0.012;
+const TOP_D = D - 0.012;
 const KRAFT = 0xb98b5e;
 const CORE = 0xfbf7f0;
 
@@ -176,6 +181,76 @@ function radialTexture(stops: Array<[number, string]>): THREE.CanvasTexture {
  * cupped so it catches a highlight down its middle like satin under tension.
  * `notch` cuts a V into the far end.
  */
+/**
+ * A sheet that stands up in its own x–y plane, facing +z, then rounds over
+ * backwards (towards -z) with radius `r` and runs on flat for `flat`: paper
+ * or ribbon turning over the top edge of the box. The texture runs on round
+ * the bend.
+ */
+function curlGeometry(width: number, straight: number, r: number, flat: number, segments = 7): THREE.BufferGeometry {
+  const rows: Array<[number, number]> = [
+    [0, 0],
+    [straight, 0],
+  ];
+  for (let i = 1; i <= segments; i++) {
+    const a = (i / segments) * (Math.PI / 2);
+    rows.push([straight + r * Math.sin(a), -r + r * Math.cos(a)]);
+  }
+  if (flat > 0) rows.push([straight + r, -r - flat]);
+  const lengths = [0];
+  for (let i = 1; i < rows.length; i++) {
+    const [y0, z0] = rows[i - 1] as [number, number];
+    const [y1, z1] = rows[i] as [number, number];
+    lengths.push((lengths[i - 1] as number) + Math.hypot(y1 - y0, z1 - z0));
+  }
+  const total = lengths[lengths.length - 1] as number;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const index: number[] = [];
+  rows.forEach(([y, z], i) => {
+    const v = (lengths[i] as number) / total;
+    positions.push(-width / 2, y, z, width / 2, y, z);
+    uvs.push(0, v, 1, v);
+    if (i < rows.length - 1) {
+      const a = i * 2;
+      index.push(a, a + 1, a + 3, a, a + 3, a + 2);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(index);
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Woven satin: darker selvedges near both edges, fine ridges along the
+ * length. `along` says which texture axis runs down the ribbon.
+ */
+function satinTexture(along: "u" | "v"): THREE.CanvasTexture {
+  const across = 128;
+  const length = 8;
+  const [canvas, ctx] = along === "u" ? makeCanvas(length, across) : makeCanvas(across, length);
+  for (let i = 0; i < across; i++) {
+    const t = i / (across - 1);
+    const edge = Math.min(t, 1 - t);
+    let shade = 240 + Math.sin(i * 0.31) * 3;
+    if (edge < 0.03) shade -= 46;
+    else if (edge < 0.05) shade += 8;
+    else if (edge < 0.065) shade -= 18;
+    const c = Math.max(0, Math.min(255, Math.round(shade)));
+    ctx.fillStyle = `rgb(${c},${c},${c})`;
+    if (along === "u") ctx.fillRect(0, i, length, 1);
+    else ctx.fillRect(i, 0, 1, length);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function ribbonGeometry(
   path: THREE.Vector3[],
   across: THREE.Vector3,
@@ -577,7 +652,7 @@ export class ParcelScene {
     this.disposables.push(this.paperTexture);
     const topMaterial = paperMaterial(options.top, this.paperTexture);
     topMaterial.alphaTest = 0.5;
-    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(W + 0.006, D + 0.006), topMaterial);
+    this.paperTop = new THREE.Mesh(new THREE.PlaneGeometry(TOP_W, TOP_D), topMaterial);
     this.paperTop.rotation.x = -Math.PI / 2;
     this.paperTop.position.y = H + 0.003;
     this.paperTop.receiveShadow = true;
@@ -592,8 +667,8 @@ export class ParcelScene {
     for (const [face, width, yaw, x, z] of sides) {
       const map = texture(face.map);
       this.disposables.push(map);
-      const geometry = new THREE.PlaneGeometry(width, H + 0.003);
-      geometry.translate(0, (H + 0.003) / 2, 0);
+      // Up the side, round the edge, and tucked under the top sheet.
+      const geometry = curlGeometry(width, H - 0.004 - CURL, CURL, 0.022);
       const outer = new THREE.Mesh(geometry, paperMaterial(face, map));
       outer.castShadow = outer.receiveShadow = true;
       const inner = new THREE.Mesh(geometry, core);
@@ -611,50 +686,69 @@ export class ParcelScene {
     /* ----- Ribbon, bow and tag ----- */
 
     const ribbonColor = new THREE.Color(options.ribbonColor);
-    const satin = new THREE.MeshPhysicalMaterial({
-      color: ribbonColor.clone().multiplyScalar(0.86),
-      roughness: 0.42,
-      sheen: 0.22,
-      sheenRoughness: 0.55,
-      sheenColor: ribbonColor.clone().lerp(new THREE.Color(0xffffff), 0.25),
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.5,
-      envMapIntensity: 1.1,
-      side: THREE.DoubleSide,
-    });
-    this.disposables.push(satin);
+    // Satin: a long, soft highlight running down the ribbon (anisotropic),
+    // woven selvedges, and a pale sheen at grazing angles.
+    const satinFor = (along: "u" | "v") => {
+      const weave = satinTexture(along);
+      const material = new THREE.MeshPhysicalMaterial({
+        color: ribbonColor.clone().multiplyScalar(0.9),
+        map: weave,
+        bumpMap: weave,
+        bumpScale: 0.12,
+        roughness: 0.32,
+        anisotropy: 0.8,
+        anisotropyRotation: along === "u" ? 0 : Math.PI / 2,
+        sheen: 0.35,
+        sheenRoughness: 0.4,
+        sheenColor: ribbonColor.clone().lerp(new THREE.Color(0xffffff), 0.35),
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.45,
+        envMapIntensity: 1.25,
+        side: THREE.DoubleSide,
+      });
+      this.disposables.push(weave, material);
+      return material;
+    };
+    const satin = satinFor("u");
+    const satinV = satinFor("v");
     const lift = 0.007;
-    const strip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
-      const geometry = new THREE.PlaneGeometry(w, h);
-      // Anchor one end at the origin so the strip can be whisked away from it.
-      if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
-      else geometry.translate(0, (sign * h) / 2, 0);
-      const mesh = new THREE.Mesh(geometry, satin);
+    const add = (geometry: THREE.BufferGeometry, material: THREE.Material, axis: "x" | "y") => {
+      const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
       this.ribbon.add(mesh);
-      this.ribbonParts.push({ mesh, axis: anchor });
+      this.ribbonParts.push({ mesh, axis });
       return mesh;
     };
-    const topZ = strip(RIBBON_W, D + 0.02, "y", -1);
+    /** Flat along the top, anchored at one end so it can be whisked away from it. */
+    const flatStrip = (w: number, h: number, anchor: "x" | "y", sign: number) => {
+      const geometry = new THREE.PlaneGeometry(w, h);
+      if (anchor === "x") geometry.translate((sign * w) / 2, 0, 0);
+      else geometry.translate(0, (sign * h) / 2, 0);
+      return add(geometry, anchor === "x" ? satin : satinV, anchor);
+    };
+    /** Up a side from the table and round the edge to meet the top run at `top`. */
+    const r = CURL + lift - 0.003;
+    const sideStrip = (top: number) => add(curlGeometry(RIBBON_W, top - r, r, 0), satinV, "y");
+    const runZ = D + 2 * lift - 2 * r;
+    const runX = W + 2 * lift - 2 * r;
+    const topZ = flatStrip(RIBBON_W, runZ, "y", -1);
     topZ.rotation.x = -Math.PI / 2;
-    topZ.position.set(0, H + lift, -(D + 0.02) / 2);
-    const frontZ = strip(RIBBON_W, H, "y", 1);
+    topZ.position.set(0, H + lift, -runZ / 2);
+    const frontZ = sideStrip(H + lift);
     frontZ.position.set(0, 0, D / 2 + lift);
-    const backZ = strip(RIBBON_W, H, "y", 1);
+    const backZ = sideStrip(H + lift);
     backZ.rotation.y = Math.PI;
     backZ.position.set(0, 0, -D / 2 - lift);
-    const topX = strip(W + 0.02, RIBBON_W, "x", 1);
+    const topX = flatStrip(runX, RIBBON_W, "x", 1);
     topX.rotation.x = -Math.PI / 2;
-    topX.position.set(-(W + 0.02) / 2, H + lift + 0.002, BOW_Z);
-    const rightX = strip(RIBBON_W, H, "y", 1);
+    topX.position.set(-runX / 2, H + lift + 0.002, BOW_Z);
+    const rightX = sideStrip(H + lift + 0.002);
     rightX.rotation.y = Math.PI / 2;
     rightX.position.set(W / 2 + lift, 0, BOW_Z);
-    const leftX = strip(RIBBON_W, H, "y", 1);
+    const leftX = sideStrip(H + lift + 0.002);
     leftX.rotation.y = -Math.PI / 2;
     leftX.position.set(-W / 2 - lift, 0, BOW_Z);
 
-    // The bow: two full loops in a shallow V, two smaller ones behind, two
-    // notched tails and a knot.
     const zAxis = new THREE.Vector3(0, 0, 1);
     const addLoop = (side: number, size: number, yaw: number, pitch: number, lower: number) => {
       const path: THREE.Vector3[] = [];
@@ -829,6 +923,15 @@ export class ParcelScene {
     this.fit();
   }
 
+  /** Where the camera is now, without the slow drift. */
+  getCamera(): CameraPose {
+    return {
+      elevation: THREE.MathUtils.radToDeg(this.elevation),
+      radius: this.focusRadius,
+      target: [this.target.x, this.target.y, this.target.z],
+    };
+  }
+
   /** The parcel's state as progress values; see `Pose`. */
   getPose(): Pose {
     return { ...this.pose };
@@ -864,9 +967,10 @@ export class ParcelScene {
 
   /**
    * The lid lifts away, the tissue folds back, light spills out, and what is
-   * inside rises, turns to face the viewer and is handed forward.
+   * inside rises, turns to face the viewer and is handed forward (unless
+   * `handOff` is false: then it stays risen above the box).
    */
-  async openBox(instant = false): Promise<void> {
+  async openBox(instant = false, handOff = true): Promise<void> {
     const d = this.speed(instant);
     const count = this.items.length;
     const lid = this.animatePose("lid", 1, LID_SECONDS * d);
@@ -874,6 +978,7 @@ export class ParcelScene {
     const look = this.wait(0.34 * d).then(() => this.setView("open", instant));
     const rise = this.wait(ITEMS_DELAY * d).then(() => this.animatePose("items", 1, itemsSeconds(count) * d));
     await Promise.all([lid, look, rise]);
+    if (!handOff) return;
     // Handed forward: each one comes towards the viewer and gives way to the
     // real thing on the page.
     await this.wait(HANDOFF_PAUSE * d);
@@ -1303,7 +1408,7 @@ export class ParcelScene {
       this.flap.visible = false;
       return;
     }
-    const half = this.options.stripHalfWidth * W;
+    const half = this.options.stripHalfWidth * TOP_W;
     const height = Math.min(0.15, Math.max(0.03, length * 0.45));
     const positions = this.flapPositions;
     const uvs = this.flapUvs;
@@ -1313,13 +1418,13 @@ export class ParcelScene {
       const here = this.pointAt(stroke, arc);
       const ahead = this.pointAt(stroke, front + length * Math.min(1, s + 0.04));
       const behind = this.pointAt(stroke, front + length * Math.max(0, s - 0.04));
-      let tx = (ahead[0] - behind[0]) * W;
-      let tz = (ahead[1] - behind[1]) * D;
+      let tx = (ahead[0] - behind[0]) * TOP_W;
+      let tz = (ahead[1] - behind[1]) * TOP_D;
       const norm = Math.hypot(tx, tz) || 1;
       tx /= norm;
       tz /= norm;
-      const x = (here[0] - 0.5) * W;
-      const z = (here[1] - 0.5) * D;
+      const x = (here[0] - 0.5) * TOP_W;
+      const z = (here[1] - 0.5) * TOP_D;
       const y = H + 0.006 + height * Math.sin(Math.PI * Math.pow(s, 0.55)) * (1 - 0.3 * s) + 0.03 * s;
       // Ragged where it tore: the width wanders with position along the path,
       // so the edge stays put as the strip grows instead of shimmering.
@@ -1336,10 +1441,10 @@ export class ParcelScene {
       // Print taken from the paper the strip came off.
       const source = this.pointAt(stroke, front * (1 - s));
       const q = row * 4;
-      uvs[q] = source[0] - (tz * w) / W;
-      uvs[q + 1] = 1 - (source[1] + (tx * w) / D);
-      uvs[q + 2] = source[0] + (tz * w) / W;
-      uvs[q + 3] = 1 - (source[1] - (tx * w) / D);
+      uvs[q] = source[0] - (tz * w) / TOP_W;
+      uvs[q + 1] = 1 - (source[1] + (tx * w) / TOP_D);
+      uvs[q + 2] = source[0] + (tz * w) / TOP_W;
+      uvs[q + 3] = 1 - (source[1] - (tx * w) / TOP_D);
     }
     (this.flapGeometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (this.flapGeometry.attributes.uv as THREE.BufferAttribute).needsUpdate = true;
